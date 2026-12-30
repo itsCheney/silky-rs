@@ -1225,6 +1225,10 @@ impl Session {
         if self.rt.scene.pan.take().is_some() {
             self.base = None;
         }
+        if self.rt.scene.riruka.settle() {
+            self.base = None;
+            self.frame = None;
+        }
         // The intro's picture becomes the background as the script runs on.
         if self.rt.scene.intro.is_some() {
             self.base = None;

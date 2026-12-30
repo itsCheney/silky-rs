@@ -6,7 +6,7 @@
 use silky_vm::{Flow, Vm};
 
 use crate::games::Call;
-use crate::host::{Extras, Pause, Runtime};
+use crate::host::{Extras, Pause, Runtime, Transition};
 use crate::scene::Character;
 
 /// リルカは幾重に夜を彩る's own commands.
@@ -26,6 +26,21 @@ mod cmd {
 }
 
 impl Runtime {
+    /// Holds the script while an effect moves, with the screen still live;
+    /// a click ends it early.
+    fn riruka_wait(&mut self, ms: u32) -> Flow {
+        if ms == 0 {
+            return Flow::Continue;
+        }
+        self.pause = Some(Pause::Transition(Transition {
+            ms,
+            rule: None,
+            spin: None,
+            live: true,
+        }));
+        Flow::Yield
+    }
+
     /// `None` for the calls that go on to the common set.
     pub(crate) fn riruka_game(&mut self, vm: &mut Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
         let scene = &mut self.scene;
@@ -66,18 +81,18 @@ impl Runtime {
                 scene.overlays.clear();
                 scene.riruka.show((c.int(1), c.int(0)));
             }
-            // (time, loop, to y, to x, from y, from x, name): a pan; loop
-            // -1 runs it again and again.
+            // (time, group, to y, to x, from y, from x, name): a pan, run
+            // once; the script waits for it. The second argument only picks
+            // the program's animation group.
             (cmd::EFFECT, 2, 7) => {
                 scene.background = c.str(6);
                 scene.overlays.clear();
                 let ms = self.effect_ms(c.int(0));
-                self.scene.riruka.pan(
-                    (c.int(5), c.int(4)),
-                    (c.int(3), c.int(2)),
-                    ms,
-                    c.int(1) == -1,
-                );
+                self.scene
+                    .riruka
+                    .pan((c.int(5), c.int(4)), (c.int(3), c.int(2)), ms);
+                self.handled += 1;
+                return Some(Ok(self.riruka_wait(ms)));
             }
             // (time, 0, y, x, name): a crossfade to a close-up.
             (cmd::EFFECT, 3, 5) => {
@@ -93,11 +108,15 @@ impl Runtime {
                 let ms = self.effect_ms(c.int(0));
                 if let Some(name) = c.str(2) {
                     self.scene.riruka.cut_in(name, c.int(1), ms);
+                    self.handled += 1;
+                    return Some(Ok(self.riruka_wait(ms)));
                 }
             }
             (cmd::EFFECT, 5, 3) => {
                 let ms = self.effect_ms(c.int(0));
                 self.scene.riruka.cut_out(c.int(1), ms);
+                self.handled += 1;
+                return Some(Ok(self.riruka_wait(ms)));
             }
             // Effect 4 asks about the movie player; the script goes on
             // when the answer is not 1.

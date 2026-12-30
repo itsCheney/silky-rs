@@ -791,9 +791,12 @@ impl Runtime {
     /// Game state for a save file: interpreter, scene and text table. Take
     /// it while a message is shown ([`Pause::Text`]).
     pub fn save_state(&self, vm: &Vm) -> SaveState {
+        let mut scene = self.scene.clone();
+        // A state taken mid-effect keeps where the effect ends.
+        scene.riruka.settle();
         SaveState {
             vm: vm.snapshot(),
-            scene: self.scene.clone(),
+            scene,
             text_table: self.text_table.as_ref().map(|t| t.0.clone()),
             last_text: self.last_text,
             town: self

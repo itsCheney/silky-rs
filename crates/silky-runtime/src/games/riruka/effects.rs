@@ -29,7 +29,6 @@ struct Pan {
     from: (i32, i32),
     to: (i32, i32),
     ms: u32,
-    looped: bool,
     elapsed: u32,
 }
 
@@ -42,7 +41,8 @@ struct Slide {
     elapsed: u32,
 }
 
-/// How far off its place a cut-in starts, by the call's direction.
+/// How far off its place a cut-in starts, by the call's direction. It
+/// leaves by moving on that way: to the opposite side of its place.
 fn offset(direction: i32) -> (i32, i32) {
     match direction {
         1 => (-100, 0),
@@ -69,7 +69,7 @@ impl State {
         self.pan = None;
     }
 
-    pub fn pan(&mut self, from: (i32, i32), to: (i32, i32), ms: u32, looped: bool) {
+    pub fn pan(&mut self, from: (i32, i32), to: (i32, i32), ms: u32) {
         if ms == 0 {
             return self.show(to);
         }
@@ -78,7 +78,6 @@ impl State {
             from,
             to,
             ms,
-            looped,
             elapsed: 0,
         });
     }
@@ -104,31 +103,32 @@ impl State {
             self.slide = None;
             return;
         }
+        let (x, y) = offset(direction);
         self.slide = Some(Slide {
-            from: offset(direction),
+            from: (-x, -y),
             ms,
             leaving: true,
             elapsed: 0,
         });
     }
 
+    /// Ends a pan and a cut-in's motion; true if the picture changed.
+    pub fn settle(&mut self) -> bool {
+        self.advance(u32::MAX / 2)
+    }
+
     /// Moves on by `ms`; true if the picture changed.
     pub fn advance(&mut self, ms: u32) -> bool {
         let mut changed = false;
         if let Some(p) = &mut self.pan {
-            p.elapsed += ms;
-            let done = !p.looped && p.elapsed >= p.ms;
-            if p.looped {
-                p.elapsed %= p.ms;
-            }
-            let t = p.elapsed.min(p.ms);
+            p.elapsed = (p.elapsed + ms).min(p.ms);
             let at = (
-                between(p.from.0, p.to.0, t, p.ms),
-                between(p.from.1, p.to.1, t, p.ms),
+                between(p.from.0, p.to.0, p.elapsed, p.ms),
+                between(p.from.1, p.to.1, p.elapsed, p.ms),
             );
             changed |= self.view != Some(at);
             self.view = Some(at);
-            if done {
+            if p.elapsed == p.ms {
                 self.pan = None;
             }
         }
@@ -167,21 +167,23 @@ mod tests {
     #[test]
     fn pans_and_cut_ins() {
         let mut s = State::default();
-        s.pan((2200, 1404), (1800, 1404), 500, false);
+        s.pan((2200, 1404), (1800, 1404), 500);
         assert!(s.advance(250));
         assert_eq!(s.view, Some((2000, 1404)));
         s.advance(1000);
         assert_eq!(s.view, Some((1800, 1404)));
         assert!(!s.advance(16));
-        s.pan((0, 0), (100, 0), 500, true);
-        s.advance(625);
-        assert_eq!(s.view, Some((25, 0)));
+        s.pan((0, 0), (100, 0), 500);
+        assert!(s.settle());
+        assert_eq!(s.view, Some((100, 0)));
         s.cut_in("cut01.akb".into(), 2, 500);
         assert_eq!(s.cut.as_ref().map(|c| (c.at, c.alpha)), Some(((100, 0), 0)));
         s.advance(500);
         assert_eq!(s.cut.as_ref().map(|c| (c.at, c.alpha)), Some(((0, 0), 255)));
         s.cut_out(1, 500);
-        s.advance(500);
+        s.advance(250);
+        assert_eq!(s.cut.as_ref().map(|c| c.at), Some((50, 0)));
+        s.advance(250);
         assert!(s.cut.is_none());
     }
 }

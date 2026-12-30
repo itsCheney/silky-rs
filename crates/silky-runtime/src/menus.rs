@@ -1506,6 +1506,8 @@ pub fn reset(st: &mut Settings, page: Page) {
                 st.voice_group_on,
                 st.voice_group,
                 st.cut_voice,
+                st.heffects_on,
+                st.heffects,
             );
             let language = st.language;
             *st = d;
@@ -1522,6 +1524,8 @@ pub fn reset(st: &mut Settings, page: Page) {
                 st.voice_group_on,
                 st.voice_group,
                 st.cut_voice,
+                st.heffects_on,
+                st.heffects,
             ) = sound;
         }
         Page::Sound => {
