@@ -212,6 +212,19 @@ impl Settings {
             // colour 19, 32, 46 and transparency 21 of 100.
             s.window_color = [0.19, 0.32, 0.46];
             s.window_opacity = 0.79;
+            s.text_speed = 0.8;
+            s.punctuation_pause = true;
+            s.auto_save_at_choices = true;
+            s.tooltips = true;
+            s.keep_auto_after_choices = true;
+            s.keep_skip_after_choices = true;
+            s.fixed_window = true;
+            s.cut_voice = false;
+            s.skip_read_only = false;
+            s.music = 0.7;
+            s.effects = 1.0;
+            s.heffects = 0.9;
+            crate::games::riruka::settings::voice_defaults(&mut s);
         } else if title == silky_format::game::Title::Doukyuusei {
             // The message band's own opacity (161 of 255) and the other
             // defaults of its settings screen, as a new install shows them

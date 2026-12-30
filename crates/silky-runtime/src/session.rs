@@ -2811,6 +2811,10 @@ impl Session {
             self.family_settings();
             return;
         }
+        self.menus.set_voice_state(
+            &self.rt.assets,
+            self.vm.var_b(crate::games::riruka::settings::REVEAL_BYTE),
+        );
         self.screen = Some(Screen::Settings(SettingsScreen {
             opened: self.ui.clock,
             ..SettingsScreen::new()
@@ -3818,6 +3822,9 @@ impl Session {
                 let page = s.page;
                 let old = self.rt.system.settings.clone();
                 menus::reset(&mut self.rt.system.settings, page);
+                if self.layout.is_riruka() {
+                    crate::games::riruka::settings::reset(&mut self.rt.system.settings, page);
+                }
                 self.settings_changed(old);
             }
             set_ids::BACK => self.close_screen(),

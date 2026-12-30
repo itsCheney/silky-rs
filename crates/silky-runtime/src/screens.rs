@@ -187,6 +187,37 @@ const FUYUKURU_SAVE: SaveStyle = SaveStyle {
     field_fill: 156,
 };
 
+/// `saveload_p.akb` of リルカは幾重に夜を彩る: the same parts as
+/// ふゆから、くるる。 in other places; the save and load tabs have a column
+/// each.
+const RIRUKA_SAVE: SaveStyle = SaveStyle {
+    save_bg: "save_bg.akb",
+    load_bg: "load_bg.akb",
+    sheet: "saveload_p.akb",
+    localized: false,
+    save_mode: Cells::new(0, 0, 192, 125, 125),
+    load_mode: Cells::new(192, 0, 192, 125, 125),
+    arrow: Cells::new(272, 504, 40, 40, 40),
+    delete_all: Cells::new(312, 692, 64, 64, 64),
+    delete: Cells::new(312, 500, 64, 64, 64),
+    back: Cells::new(0, 500, 184, 72, 72),
+    row: Cells::new(384, 0, 970, 82, 82),
+    tab_manual: Cells::new(384, 738, 168, 67, 67),
+    tab_other: Cells::new(720, 738, 168, 67, 67),
+    digit_y: 940,
+    digit_h: 17,
+    slash: (804, 12),
+    colon: (818, 8),
+    digits: (684, 12, 12),
+    track: (1010, 121, 26, 511),
+    gem: None,
+    help_pos: (96.0, 694.0),
+    help_ink: INK,
+    ink: INK,
+    label_x: (249.0, 249.0),
+    field_fill: 156,
+};
+
 /// `saveload_p.akb` of きまぐれテンプテーション2. The rows have the same
 /// inner layout as in ふゆから、くるる。; the third tab column holds the
 /// row delete button (rows 0..4) and "delete all" (rows 4..8).
@@ -663,6 +694,8 @@ pub struct Screens {
     apeiria: bool,
     /// なないろリンカネーション: its own dialog.
     nanairo: bool,
+    /// リルカは幾重に夜を彩る: its own save rows and tabs.
+    riruka: bool,
 }
 
 pub(crate) fn area_file(assets: &Assets, name: &str) -> Vec<Area> {
@@ -730,6 +763,7 @@ impl Screens {
             },
             family: crate::games::apeiria::system::Tables::of(assets.game().title),
             savenote: if douk
+                || assets.game().title == silky_format::game::Title::Riruka
                 || crate::games::apeiria::system::Tables::of(assets.game().title).is_some()
             {
                 area_file(assets, "savenote.area")
@@ -737,7 +771,11 @@ impl Screens {
                 Vec::new()
             },
             kimaten2: assets.game().title == silky_format::game::Title::Kimaten2,
-            stars: assets.game().title == silky_format::game::Title::Fuyukuru,
+            stars: matches!(
+                assets.game().title,
+                silky_format::game::Title::Fuyukuru | silky_format::game::Title::Riruka
+            ),
+            riruka: assets.game().title == silky_format::game::Title::Riruka,
             douk,
             apeiria: assets.game().title.is_apeiria(),
             nanairo,
@@ -750,6 +788,9 @@ impl Screens {
     }
 
     fn save_style(&self) -> &'static SaveStyle {
+        if self.riruka {
+            return &RIRUKA_SAVE;
+        }
         match self.kimaten2 {
             true => &KIMATEN2_SAVE,
             false => &FUYUKURU_SAVE,
@@ -833,9 +874,18 @@ impl Screens {
                 UP => sl.arrow.draw(canvas, &sheet, state(id, false), a),
                 DOWN => sl.arrow.draw(canvas, &sheet, 4 + state(id, false), a),
                 TAB_MANUAL => {
-                    let base = if s.mode == Mode::Save { 0 } else { 4 };
+                    let mut tab = sl.tab_manual;
                     let st = state(id, s.tab == Kind::Manual);
-                    sl.tab_manual.draw(canvas, &sheet, base + st, a)
+                    let base = match (s.mode, self.riruka) {
+                        (Mode::Save, _) => 0,
+                        // The load tab is the next column.
+                        (Mode::Load, true) => {
+                            tab.x += tab.w;
+                            0
+                        }
+                        (Mode::Load, false) => 4,
+                    };
+                    tab.draw(canvas, &sheet, base + st, a)
                 }
                 // ふゆから、くるる。 shows them only when loading.
                 TAB_AUTO | TAB_QUICK if self.stars && s.mode == Mode::Save => {}
@@ -843,8 +893,14 @@ impl Screens {
                     .tab_other
                     .draw(canvas, &sheet, state(id, s.tab == Kind::Auto), a),
                 TAB_QUICK => {
-                    sl.tab_other
-                        .draw(canvas, &sheet, 4 + state(id, s.tab == Kind::Quick), a)
+                    let mut tab = sl.tab_other;
+                    let st = state(id, s.tab == Kind::Quick);
+                    if self.riruka {
+                        tab.x += tab.w;
+                        tab.draw(canvas, &sheet, st, a)
+                    } else {
+                        tab.draw(canvas, &sheet, 4 + st, a)
+                    }
                 }
                 _ => {}
             }
@@ -861,6 +917,29 @@ impl Screens {
             match item {
                 Item::Create => {
                     canvas.draw_part(&sheet, sl.row.part(st), x, y, false, 255);
+                }
+                Item::Slot(r) if self.riruka => {
+                    // The newest save comes first on the sheet.
+                    let cell = if r.newest { 3 } else { 6 } + st;
+                    canvas.draw_part(&sheet, sl.row.part(cell), x, y, false, 255);
+                    if let Some(t) = &r.thumb {
+                        canvas.draw(t, x + ROW_THUMB.0 - 2, y + ROW_THUMB.1 - 2, false);
+                    }
+                    let mut nx = x + sl.label_x.0 as i32 + 1;
+                    for d in format!("{:03}", r.number).bytes() {
+                        let i = (d - b'0') as u32;
+                        let part = (384 + 25 * i, 938, 25, 30);
+                        canvas.draw_part(&sheet, part, nx, y + 6, false, 255);
+                        nx += 25;
+                    }
+                    let date = format_time_seconds(r.saved_at);
+                    let left = x + 392;
+                    let right = left + digits_width(sl, &date);
+                    draw_digits(canvas, &sheet, sl, &date, right, y + 19);
+                    if let Some(a) = area(&self.save_load, DELETE + row as i32) {
+                        sl.delete
+                            .draw(canvas, &sheet, state(DELETE + row as i32, false), a);
+                    }
                 }
                 Item::Slot(r) if self.stars => {
                     let cell = if r.newest { 6 } else { 3 } + st;
@@ -949,12 +1028,13 @@ impl Screens {
                     let max = s.max_scroll().max(1);
                     draw_gem_thumb(canvas, &sheet, gem, sl.track, s.scroll, max, pressed, hover);
                 }
-                None if self.stars => {
+                None if self.stars && !self.riruka => {
                     if s.max_scroll() > 0 {
                         let max = s.max_scroll();
                         draw_star_thumb(canvas, &sheet, SAVE_STAR, sl.track, s.scroll, max);
                     }
                 }
+                None if self.riruka && s.max_scroll() == 0 => {}
                 None => draw_scroll_thumb(canvas, sl.track, s.scroll, s.len(), SAVE_ROWS),
             }
         }
@@ -980,6 +1060,9 @@ impl Screens {
         pos: (f32, f32),
         ink: [u8; 4],
     ) {
+        if self.riruka {
+            return crate::games::riruka::draw_help(tr, canvas, line);
+        }
         if self.stars {
             return draw_fuyukuru_help(tr, canvas, line);
         }
@@ -1304,7 +1387,10 @@ impl Screens {
     /// rectangle (the clear button) carries the id of the confirm button
     /// in the game's data, so a click there confirms.
     pub fn dialog_areas(&self, d: &Dialog) -> &[Area] {
-        if (self.douk || self.family.is_some()) && d.commenting && !self.savenote.is_empty() {
+        let riruka = self.riruka && crate::games::riruka::dialog::has_comment(&d.action);
+        if ((self.douk || self.family.is_some()) && d.commenting || riruka)
+            && !self.savenote.is_empty()
+        {
             &self.savenote
         } else {
             &self.dialog
@@ -1349,6 +1435,11 @@ impl Screens {
                 state,
                 (d.alpha(ui.clock), font),
             );
+            return Ok(());
+        }
+        if self.riruka {
+            let sheet = assets.image("dialog_p.akb")?;
+            crate::games::riruka::dialog::draw(canvas, &sheet, ui, d, self.dialog_areas(d));
             return Ok(());
         }
         if self.apeiria {
@@ -1692,6 +1783,7 @@ mod tests {
             douk: true,
             apeiria: false,
             nanairo: false,
+            riruka: false,
         };
         let d = |commenting| Dialog {
             action: Action::Save(None),

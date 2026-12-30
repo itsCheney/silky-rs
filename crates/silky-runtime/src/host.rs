@@ -1003,7 +1003,9 @@ impl Runtime {
             .set_volume(Bus::Effect, v(st.effects_on, st.effects));
         let heffect = if self.assets.game().title == silky_format::game::Title::Nanairo {
             crate::games::nanairo::heffect_gain(crate::games::nanairo::HEFFECT_DEFAULT)
-        } else if crate::games::apeiria::system::Tables::of(self.assets.game().title).is_some() {
+        } else if crate::games::apeiria::system::Tables::of(self.assets.game().title).is_some()
+            || self.assets.game().title == silky_format::game::Title::Riruka
+        {
             v(st.heffects_on, st.heffects)
         } else {
             v(true, HEFFECT_VOLUME)
@@ -1468,6 +1470,9 @@ impl Runtime {
                     }
                     silky_format::game::Title::Doukyuusei => {
                         crate::system::Settings::voice_group_of_doukyuusei(file)
+                    }
+                    silky_format::game::Title::Riruka => {
+                        crate::games::riruka::settings::voice_group_of(file)
                     }
                     _ => crate::system::Settings::voice_group_of(file),
                 };

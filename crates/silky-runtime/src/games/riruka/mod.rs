@@ -4,6 +4,20 @@
 
 pub mod characters;
 pub(crate) mod commands;
+pub(crate) mod dialog;
 pub mod effects;
+pub(crate) mod settings;
 pub mod title;
 pub(crate) mod window;
+
+/// The help line of the system screens, at the bottom.
+pub(crate) fn draw_help(
+    tr: &crate::text::TextRenderer,
+    canvas: &mut crate::render::Canvas,
+    line: &str,
+) {
+    let size = 19.0;
+    tr.with_wide_advance(23.0 / size, |tr| {
+        tr.draw_outlined(canvas, line, 170.0, 699.0, size, [255; 4], [0, 0, 0, 255])
+    });
+}

@@ -63,6 +63,9 @@ pub const AUTO_MODE: i32 = 1536;
 /// きまぐれテンプテーション2's E-mote animation toggle (4352 in its
 /// `config00.area`, where ふゆから、くるる。 has the language buttons).
 pub const EMOTE_ANIMATION: i32 = 4608;
+/// Scene sound effects of the sound page (リルカは幾重に夜を彩る).
+pub const HEFFECT_TOGGLE: i32 = 2000;
+pub const HEFFECT_SLIDER: i32 = 2001;
 
 // Settings sheets (`system_p`, `sound_p`).
 const TAB_SYSTEM: Cells = Cells::new(0, 0, 186, 117, 117);
@@ -302,6 +305,9 @@ pub struct Menus {
     kimaten2: bool,
     /// 景の海のアペイリア: its own extras.
     apeiria: bool,
+    /// リルカは幾重に夜を彩る: the reveal state the sound page is laid
+    /// out for.
+    riruka: Option<u8>,
 }
 
 fn find(areas: &[Area], x: i32, y: i32) -> Option<&Area> {
@@ -335,6 +341,10 @@ impl Menus {
                 };
             }
         }
+        let riruka = (assets.game().title == silky_format::game::Title::Riruka).then_some(0);
+        if riruka.is_some() {
+            sound = crate::games::riruka::settings::sound_areas(assets, 0);
+        }
         Self {
             language,
             system,
@@ -346,7 +356,21 @@ impl Menus {
             sound_help: HelpLines::load(assets, "soundconfighelp"),
             kimaten2,
             apeiria,
+            riruka,
         }
+    }
+
+    /// Lays the sound page out for the reveal byte, when the settings open.
+    pub fn set_voice_state(&mut self, assets: &Assets, state: u8) {
+        if self.riruka.is_some() {
+            let state = state.min(2);
+            self.riruka = Some(state);
+            self.sound = crate::games::riruka::settings::sound_areas(assets, state);
+        }
+    }
+
+    pub fn voice_state(&self) -> u8 {
+        self.riruka.unwrap_or(0)
     }
 
     /// Whether the game has the extras screens this runtime knows (the
@@ -369,7 +393,7 @@ impl Menus {
 
     // Settings.
 
-    fn settings_areas(&self, page: Page) -> &[Area] {
+    pub(crate) fn settings_areas(&self, page: Page) -> &[Area] {
         match page {
             Page::System => &self.system,
             Page::Sound => &self.sound,
@@ -377,6 +401,9 @@ impl Menus {
     }
 
     fn cover_y(&self, page: Page) -> i32 {
+        if self.riruka.is_some() {
+            return crate::games::riruka::settings::cover_at(page).1;
+        }
         match (self.kimaten2, page) {
             (false, Page::System) => SYSTEM_COVER_Y,
             (false, Page::Sound) => SOUND_COVER_Y,
@@ -385,8 +412,10 @@ impl Menus {
         }
     }
 
-    fn view(&self) -> (i32, i32) {
-        if self.kimaten2 {
+    fn view(&self, page: Page) -> (i32, i32) {
+        if self.riruka.is_some() {
+            crate::games::riruka::settings::view(page)
+        } else if self.kimaten2 {
             K2_VIEW
         } else if self.apeiria {
             VIEW
@@ -397,6 +426,9 @@ impl Menus {
 
     /// Scroll bar track of the settings screen.
     pub fn track(&self) -> (i32, i32, i32, i32) {
+        if self.riruka.is_some() {
+            return crate::games::riruka::settings::TRACK;
+        }
         match self.kimaten2 {
             true => K2_TRACK,
             false => SETTINGS_TRACK,
@@ -405,6 +437,9 @@ impl Menus {
 
     /// Page picture of the settings screen.
     fn cover(&self, assets: &mut Assets, page: Page) -> Result<Arc<Image>> {
+        if let Some(state) = self.riruka {
+            return assets.image(crate::games::riruka::settings::cover_name(page, state));
+        }
         match (self.kimaten2, page) {
             (false, Page::System) => self.sheet(assets, "system_cover.akb"),
             (false, Page::Sound) => self.sheet(assets, "sound_cover.akb"),
@@ -415,15 +450,15 @@ impl Menus {
 
     pub fn max_scroll(&self, assets: &mut Assets, page: Page) -> i32 {
         let h = self.cover(assets, page).map_or(0, |i| i.height as i32);
-        (h + self.cover_y(page) - self.view().1).max(0)
+        (h + self.cover_y(page) - self.view(page).1).max(0)
     }
 
     /// Area of a control on screen (page controls move with the scroll).
-    fn on_screen(&self, a: &Area, scroll: i32) -> Option<Area> {
+    fn on_screen(&self, a: &Area, page: Page, scroll: i32) -> Option<Area> {
         if is_fixed(a.id) {
             return Some(*a);
         }
-        let view = self.view();
+        let view = self.view(page);
         let (top, bottom) = (a.top - scroll, a.bottom - scroll);
         (top >= view.0 && bottom <= view.1).then_some(Area { top, bottom, ..*a })
     }
@@ -431,7 +466,7 @@ impl Menus {
     pub fn hit_settings(&self, s: &SettingsScreen, x: i32, y: i32) -> Option<(Button, Area)> {
         self.settings_areas(s.page)
             .iter()
-            .filter_map(|a| self.on_screen(a, s.scroll))
+            .filter_map(|a| self.on_screen(a, s.page, s.scroll))
             .find(|a| a.contains(x, y))
             .map(|a| (Button::Screen(a.id), a))
     }
@@ -452,6 +487,17 @@ impl Menus {
         if self.kimaten2 {
             return self.draw_settings_kimaten2(canvas, assets, ui, s, data, max_scroll, text);
         }
+        if self.riruka.is_some() {
+            let draw = crate::games::riruka::settings::Draw {
+                menus: self,
+                ui,
+                s,
+                data,
+                max_scroll,
+                text,
+            };
+            return draw.draw(canvas, assets);
+        }
         let (bg, sheet) = match s.page {
             Page::System => ("system_bg.akb", "system_p.akb"),
             Page::Sound => ("sound_bg.akb", "sound_p.akb"),
@@ -463,7 +509,7 @@ impl Menus {
         }
         let sheet = self.sheet(assets, sheet)?;
         for a in self.settings_areas(s.page) {
-            let Some(a) = self.on_screen(a, s.scroll) else {
+            let Some(a) = self.on_screen(a, s.page, s.scroll) else {
                 continue;
             };
             let b = Button::Screen(a.id);
@@ -539,7 +585,7 @@ impl Menus {
         sample: (i32, i32, u32, u32),
     ) -> Result<()> {
         let cover = self.cover(assets, s.page)?;
-        let view = self.view();
+        let view = self.view(s.page);
         let cy = self.cover_y(s.page);
         let src_top = (view.0 - cy + s.scroll).max(0) as u32;
         let dst_top = src_top as i32 + cy - s.scroll;
@@ -579,7 +625,7 @@ impl Menus {
             return;
         }
         let (x, y, w, h) = WINDOW_SAMPLE;
-        let view = self.view();
+        let view = self.view(s.page);
         let y = y + self.cover_y(s.page) - s.scroll;
         if y < view.0 || y + h as i32 > view.1 {
             return;
@@ -659,7 +705,7 @@ impl Menus {
         self.draw_cover(canvas, assets, s, st, K2_WINDOW_SAMPLE)?;
         let sheet = assets.image("systemsound_p.akb")?;
         for a in self.settings_areas(s.page) {
-            let Some(a) = self.on_screen(a, s.scroll) else {
+            let Some(a) = self.on_screen(a, s.page, s.scroll) else {
                 continue;
             };
             let id = a.id;
@@ -869,7 +915,7 @@ impl Menus {
         }
     }
 
-    fn settings_help(&self, page: Page, id: i32) -> Option<&str> {
+    pub(crate) fn settings_help(&self, page: Page, id: i32) -> Option<&str> {
         let groups = self.voice_groups();
         let (help, index) = match page {
             Page::System => (
@@ -899,6 +945,31 @@ impl Menus {
                     ids::RESET => 21,
                     ids::BACK => 22,
                     EMOTE_ANIMATION => 23,
+                    _ => return None,
+                },
+            ),
+            Page::Sound if self.riruka.is_some() && matches!(id, 1024..=1290) => return None,
+            Page::Sound if self.riruka.is_some() => (
+                &self.sound_help,
+                match id {
+                    0 => 0,
+                    1 => 1,
+                    256 => 2,
+                    257 => 3,
+                    512 => 4,
+                    513 => 5,
+                    768 => 6,
+                    769 => 7,
+                    1792 => 16,
+                    ids::UP => 17,
+                    ids::DOWN => 18,
+                    ids::SCROLL => 19,
+                    ids::SYSTEM_TAB => 20,
+                    ids::SOUND_TAB => 21,
+                    ids::RESET => 22,
+                    ids::BACK => 23,
+                    HEFFECT_TOGGLE => 26,
+                    HEFFECT_SLIDER => 27,
                     _ => return None,
                 },
             ),
@@ -935,7 +1006,7 @@ impl Menus {
         self.settings_areas(s.page)
             .iter()
             .find(|a| a.id == id)
-            .and_then(|a| self.on_screen(a, s.scroll))
+            .and_then(|a| self.on_screen(a, s.page, s.scroll))
     }
 
     pub fn settings_track(&self, x: i32, y: i32) -> Option<f32> {
@@ -1346,8 +1417,9 @@ pub fn sound_toggle(st: &Settings, id: i32) -> Option<bool> {
         256 => st.music_on,
         512 => st.effects_on,
         768 => st.voice_on,
-        1024..=1033 => st.voice_group_on[(id - 1024) as usize],
+        1024..=1034 => st.voice_group_on[(id - 1024) as usize],
         1792 => st.cut_voice,
+        HEFFECT_TOGGLE => st.heffects_on,
         _ => return None,
     })
 }
@@ -1358,7 +1430,8 @@ pub fn sound_slider(st: &Settings, id: i32) -> Option<f32> {
         257 => st.music,
         513 => st.effects,
         769 => st.voice,
-        1280..=1289 => st.voice_group[(id - 1280) as usize],
+        HEFFECT_SLIDER => st.heffects,
+        1280..=1290 => st.voice_group[(id - 1280) as usize],
         _ => return None,
     })
 }
@@ -1393,13 +1466,15 @@ pub fn apply(st: &mut Settings, page: Page, id: i32, value: f32) -> bool {
             256 => st.music_on ^= true,
             512 => st.effects_on ^= true,
             768 => st.voice_on ^= true,
-            1024..=1033 => st.voice_group_on[(id - 1024) as usize] ^= true,
+            1024..=1034 => st.voice_group_on[(id - 1024) as usize] ^= true,
             1792 => st.cut_voice ^= true,
+            HEFFECT_TOGGLE => st.heffects_on ^= true,
+            HEFFECT_SLIDER => st.heffects = value,
             1 => st.master = value,
             257 => st.music = value,
             513 => st.effects = value,
             769 => st.voice = value,
-            1280..=1289 => st.voice_group[(id - 1280) as usize] = value,
+            1280..=1290 => st.voice_group[(id - 1280) as usize] = value,
             _ => return false,
         },
     }
@@ -1410,7 +1485,7 @@ pub fn apply(st: &mut Settings, page: Page, id: i32, value: f32) -> bool {
 pub fn is_slider(page: Page, id: i32) -> bool {
     match page {
         Page::System => matches!(id, 1 | 1025 | 1537 | 2048..=2051),
-        Page::Sound => matches!(id, 1 | 257 | 513 | 769 | 1280..=1289),
+        Page::Sound => matches!(id, 1 | 257 | 513 | 769 | 1280..=1290 | HEFFECT_SLIDER),
     }
 }
 
@@ -1465,7 +1540,7 @@ pub fn reset(st: &mut Settings, page: Page) {
     }
 }
 
-fn right_click_option(k: usize) -> RightClick {
+pub(crate) fn right_click_option(k: usize) -> RightClick {
     match k {
         0 => RightClick::HideWindow,
         1 => RightClick::Settings,
