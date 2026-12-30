@@ -330,3 +330,29 @@ Portraits (10), pictures (12), characters (13) and the text calls follow the com
 | `210.3(time, 0, y, x, name)` | | Crossfade to a close-up | Read |
 | `210.5(time, direction, name, 0)`, `210.5(time, direction, 1)` | | Show a cut-in sliding from a side, take it away | Read |
 | `210.4` | 0 | Asks about the movie player; answered with 0 | Guess |
+
+## シンソウノイズ ～受信探偵の事件簿～
+
+Pictures (12) and the text calls follow the common set. These are its own (`games/shinsounoise/`). See [games/shinsounoise.md](games/shinsounoise.md).
+
+| Call | Returns | Does | Source |
+| --- | --- | --- | --- |
+| `10.4` to `10.10` | | Message window modes; `10.6(x)` and `10.7(x)` pick the sheet (0 `message_p.akb`, 1 `message_sinsou_p.akb` for inner voices), the rest is the window's frame animation and set-up | Read |
+| `12.10`, `12.12` | | A whole picture or a layer of it; marks the picture seen | Read |
+| `12.13(n)` | | Marks CG `n` seen (byte 3300 + n / 8, bit n % 8; sets bytes 3001 and 3002) | Read |
+| `13.0(?, size, name, slot)` | | Makes a standing character | Read |
+| `13.1(time, slot, face)` | | Another face of the character | Read |
+| `13.2` | | Applies the character changes over the longest time given; waits | Read |
+| `13.3(time, slot)`, `13.4(time)` | | Removes one character, or all | Read |
+| `13.5(name, slot)`, `13.6(name, slot)` | | A picture laid over the character | Read |
+| `13.7(pixels, kind, slot)` | | Hop or shake | Read |
+| `13.8(y, x, slot)` | | Moves the character by the offsets | Read |
+| `13.9` to `13.12` | | Sprite order and motions; passed over | Read |
+| `14` | | Auto save point | Read |
+| `15.0(a, b)`, `15.1` | | A screen effect the runtime does not draw | Read |
+| `30` to `32` | | CG, scene and music modes; passed over, so the extras menu returns at once | Read |
+| `33` | -1 | Ending list; answered as if the player left it | Read |
+| `110` | 1 new game, 257 to 260 CG, scene, music, ending list | Title menu | Read |
+| `111` | | Screen effect list, subs 0 to 14; passed over | Read |
+| `113`, `114` | | Heartbeat and flash effects; passed over | Read |
+| `960`, `989` to `1011` | 0 for `1009`; 0 for `1006.0` | Effect and system-screen helpers of the extras; the runtime draws its own screens or lets them pass | Read |

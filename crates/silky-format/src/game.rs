@@ -126,6 +126,8 @@ pub enum Title {
     Kanoseka,
     /// リルカは幾重に夜を彩る (Silky's Plus, 2026).
     Riruka,
+    /// シンソウノイズ ～受信探偵の事件簿～ (Azurite, 2016).
+    ShinsouNoise,
     /// A game not known yet: it gets the shared engine and the common
     /// `Game` commands only.
     Unknown,
@@ -170,6 +172,7 @@ impl Title {
             ("kotonatsu.exe", Title::Kotonatsu),
             ("kanoseka.exe", Title::Kanoseka),
             ("riruka.exe", Title::Riruka),
+            ("shinsounoise_boot.exe", Title::ShinsouNoise),
         ] {
             if let Some(file) = files.open_file(exe)? {
                 return Ok((title, Some(file)));

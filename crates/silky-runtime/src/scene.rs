@@ -197,6 +197,11 @@ impl Scene {
 pub struct Scene {
     /// Background or event picture (game command 12, sub 0).
     pub background: Option<String>,
+    /// シンソウノイズ: which message window sheet is up: 0
+    /// `message_p.akb`, 1 `message_sinsou_p.akb` (the inner-voice window;
+    /// `Game.10.6` and `Game.10.7` switch it).
+    #[serde(default)]
+    pub shinsou_sheet: i32,
     /// Position of the background's top left corner (command 12, sub 4),
     /// for close-ups of event pictures.
     pub background_offset: (i32, i32),

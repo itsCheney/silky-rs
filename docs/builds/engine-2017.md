@@ -2,7 +2,7 @@
 
 English | [简体中文](engine-2017.zh-CN.md)
 
-The engine of eight programs, all linked with Visual Studio 2013. Read from the executable unless marked.
+The engine of nine programs, all linked with Visual Studio 2013. Read from the executable unless marked.
 
 | Program | Version | Linked (UTC) | SHA-256 |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ The engine of eight programs, all linked with Visual Studio 2013. Read from the 
 | `kotonatsu.exe` (言の葉舞い散る夏の風鈴, package disc) | 1.0.0.0 | 2018-12-09 23:04:52 | `f573c3ad5ac4e9424b7cd993e40f67b7ad7346acaa5f7bd8b22cba352e749247` |
 | `kotonatsu.exe` (update 1.0.1.0) | 1.0.1.0 | 2018-12-11 04:48:07 | `16ceb65bcb5e04f63d9d9f83a79234a25c4aab7c6f15b6394db7f2670c7a4cfc` |
 | `kanoseka.exe` (缶詰少女ノ終末世界) | 1.0.0.0 | 2019-04-14 20:41:37 | `326974a0ae9d52dc1ff624d0ffeb36f6dccd7ee34932b1c306fb9007bd5b41ff` |
+| `shinsounoise_boot.exe` (シンソウノイズ ～受信探偵の事件簿～) | 1.0.0.0 | 2016-12-27 03:42:07 | `1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d` |
 
 `casablanca.exe` is 1,559,040 bytes. Its engine code is the same as that of `apeiria.exe`, so the differences below hold for both. The trace probe addresses are given for `apeiria.exe`, `casablanca.exe`, `nanairo.exe`, `kimaten.exe` `ButterflySeeker.exe` 1.0.1.0, `ChaosNightmare.exe`, `kotonatsu.exe` 1.0.1.0 and `kanoseka.exe`.
 
@@ -35,6 +36,8 @@ Its `Game` commands are described in [butterflyseeker.md](../games/butterflyseek
 `ChaosNightmare.exe`, its fan disc, is 3,503,104 bytes and has the same engine calls with the same four differences. What its `Game` commands add is in [chaosnightmare.md](../games/chaosnightmare.md).
 
 `kotonatsu.exe` (言の葉舞い散る夏の風鈴) is built from nearly the same code as `apeiria.exe`. It is 1,913,344 bytes on the disc and 1,912,320 in 1.0.1.0. Over the whole game its engine calls agree with those of silky-rs under this profile; its `Game` commands are described in [kotonatsu.md](../games/kotonatsu.md).
+
+`shinsounoise_boot.exe` (シンソウノイズ ～受信探偵の事件簿～) is 1,869,824 bytes, built before the other programs of this table. Its `Game` commands are described in [shinsounoise.md](../games/shinsounoise.md); the title menu is its own code (see that page), the rest of the engine calls follow this profile as far as the scripts read so far go.
 
 `kanoseka.exe` (缶詰少女ノ終末世界) is 1,885,184 bytes, and about 83 % of its functions match those of `kotonatsu.exe`. Over the whole story its engine calls agree with those of silky-rs under this profile, but for the few listed in [kanoseka.md](../games/kanoseka.md#compared-with-the-original); its `Game` commands are described there too.
 

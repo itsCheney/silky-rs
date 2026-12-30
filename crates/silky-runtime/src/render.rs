@@ -110,6 +110,19 @@ impl TextLayout {
                 edge: TextEdge::Drop,
                 cells: true,
             },
+            // シンソウノイズ: Font.0(30, 30) cells; the text box starts at
+            // (205, 537) and the first line's ink rows are 547 to 569 on
+            // the original's screen. A line holds 35 cells (1050 pixels).
+            Title::ShinsouNoise => Self {
+                left: 205.0,
+                baseline: 569.0,
+                width: 35.0 * 30.0,
+                line: 30.0,
+                size: 28.0,
+                wide_advance: 30.0 / 28.0,
+                edge: TextEdge::Drop,
+                cells: true,
+            },
             // リルカは幾重に夜を彩る, under Wine: the same cells and shadow,
             // from further left, lines 40 apart.
             Title::Riruka => Self {
@@ -319,6 +332,8 @@ pub struct Renderer {
     /// バタフライシーカー: the message window picture, by its fill colour
     /// and mask alpha.
     bs_window: Option<(([u8; 3], u8), Arc<Image>)>,
+    /// シンソウノイズ: the message window art, by sheet mode and colour.
+    shinsou_panel: Option<(i32, [u8; 3], Arc<Image>)>,
 }
 
 impl Renderer {
@@ -357,6 +372,7 @@ impl Renderer {
             effects: Default::default(),
             douk_font: None,
             bs_window: None,
+            shinsou_panel: None,
         };
         r.set_language(language);
         r
@@ -521,9 +537,12 @@ impl Renderer {
         // break counts as one).
         let mut lines = Vec::new();
         let mut at = 0;
+        let fixed = self.title == Title::ShinsouNoise;
         for para in plain.split('\n') {
             let wrapped = if self.title.is_butterfly() || self.title.is_apeiria() {
                 butterflyseeker::window::wrap(para, l.width, |c| tr.advance(c, l.size))
+            } else if fixed {
+                tr.with_fixed_cells(l.wide_advance, |tr| tr.wrap(para, l.size, l.width))
             } else {
                 tr.wrap(para, l.size, l.width)
             };
@@ -543,7 +562,13 @@ impl Renderer {
             let shown: String = line.chars().take(left).collect();
             let y = l.baseline + l.line * i as f32 + shift.1 as f32;
             let x = l.left + shift.0 as f32;
-            self.draw_edged(tr, canvas, &shown, x, y, l.size);
+            if fixed {
+                tr.with_fixed_cells(l.wide_advance, |tr| {
+                    self.draw_edged(tr, canvas, &shown, x, y, l.size)
+                });
+            } else {
+                self.draw_edged(tr, canvas, &shown, x, y, l.size);
+            }
             // A ruby starts above its text, at half the size, once that
             // text is shown; the script centres it with spaces.
             for (at, ruby) in &rubies {
@@ -793,6 +818,18 @@ impl Renderer {
             return self.render_slide(scene, slide, assets);
         }
         let mut canvas = self.canvas();
+        // シンソウノイズ: the title screen is drawn over white. Its pictures
+        // (`TitleTrial_base.akb`, `title_sinsou_a/b.akb`) are overlays with
+        // transparent backs, made to lie on the white fill the script puts
+        // under them (`Sprite.3`).
+        if self.title == Title::ShinsouNoise
+            && scene.background.as_deref().is_some_and(|bg| {
+                let name = bg.to_ascii_lowercase();
+                name.starts_with("titletrial") || name.starts_with("title_sinsou")
+            })
+        {
+            canvas.fill(0, 0, canvas.width, canvas.height, [255, 255, 255, 255]);
+        }
         if let (None, Some(town)) = (&scene.background, &scene.town) {
             town.draw(&mut canvas, assets, self.language)?;
         }
@@ -1445,6 +1482,40 @@ impl Renderer {
             }
         } else if scene.text.is_some() && window && self.title == Title::Kanoseka {
             self.kanoseka_window(&mut canvas, scene, assets, text)?;
+        } else if scene.text.is_some() && window && self.title == Title::ShinsouNoise {
+            use crate::games::shinsounoise::window;
+            let mode = scene.shinsou_sheet;
+            let (color, opacity) = self.window;
+            let key = color.map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8);
+            let parts = assets.image(window::sheet_name(mode))?;
+            let img = match &self.shinsou_panel {
+                Some((m, c, img)) if *m == mode && *c == key => img.clone(),
+                _ => {
+                    let img = Arc::new(window::panel_image(&parts, mode != 0, color));
+                    self.shinsou_panel = Some((mode, key, img.clone()));
+                    img
+                }
+            };
+            let alpha = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
+            canvas.draw_part(
+                &img,
+                (0, 0, img.width, img.height),
+                0,
+                window::TOP,
+                false,
+                alpha,
+            );
+            if text {
+                self.draw_text_at(&mut canvas, scene, None, (0, 0));
+            }
+            // The speaker's name is a line of its own above the text, on
+            // the same cells, 47 pixels above the first line's baseline.
+            if let (Some(name), Some(tr)) = (&scene.speaker_name, &self.text) {
+                let l = self.text_layout;
+                tr.with_fixed_cells(l.wide_advance, |tr| {
+                    self.draw_edged(tr, &mut canvas, name, l.left, l.baseline - 47.0, l.size)
+                });
+            }
         } else if scene.text.is_some() && window {
             let parts = assets.image("message_p.akb")?;
             let (color, opacity) = self.window;

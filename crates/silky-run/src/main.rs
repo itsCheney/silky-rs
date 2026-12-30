@@ -862,10 +862,19 @@ fn snap(
                                 silky_runtime::games::kanoseka::title::Title::settled(list)
                             })
                         };
+                        let shinsou = |list: bool| {
+                            (game_title == silky_format::game::Title::ShinsouNoise).then(|| {
+                                let cleared = (1002..=1009).all(|i| vm.var_b(i) == 1);
+                                silky_runtime::games::shinsounoise::title::Title::settled(
+                                    list, cleared,
+                                )
+                            })
+                        };
                         let ui = Ui {
                             title: Some(false),
                             koto: menu,
                             kano: kano(false),
+                            shinsou: shinsou(false),
                             clock: 10_000,
                             title_shown: 0,
                             title_opened: 10_000,
@@ -875,7 +884,11 @@ fn snap(
                         let path = out.join("title.png");
                         write_png(&path, &frame)?;
                         println!("{}", path.display());
-                        if layout.is_kimaten1() || bs_game || ui.koto.is_some() || ui.kano.is_some()
+                        if layout.is_kimaten1()
+                            || bs_game
+                            || ui.koto.is_some()
+                            || ui.kano.is_some()
+                            || ui.shinsou.is_some()
                         {
                             let mut frame =
                                 renderer.render_scene(&rt.scene, &mut rt.assets, false)?;
@@ -887,6 +900,7 @@ fn snap(
                                 title: Some(true),
                                 koto: menu,
                                 kano: kano(true),
+                                shinsou: shinsou(true),
                                 ..ui
                             };
                             layout.draw(&mut frame, &mut rt.assets, &ui, false, None)?;
@@ -948,6 +962,7 @@ fn snap(
                         let mut frame = renderer.render(&scene, &mut rt.assets)?;
                         let ui = Ui {
                             waiting: true,
+                            shinsou_sheet: rt.scene.shinsou_sheet,
                             plate: rt.plate(&vm),
                             jump_off: layout.is_kimaten2() && !rt.read_before,
                             menu_lock: st.menu_lock,

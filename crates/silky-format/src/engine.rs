@@ -272,6 +272,16 @@ pub const BUILDS: &[Build] = &[
         sha256: "326974a0ae9d52dc1ff624d0ffeb36f6dccd7ee34932b1c306fb9007bd5b41ff",
         profile: &ENGINE_2017,
     },
+    // シンソウノイズ ～受信探偵の事件簿～ (Azurite, 2016): Visual Studio
+    // 2013, linked 2016-12-27.
+    Build {
+        exe: "shinsounoise_boot.exe",
+        version: "1.0.0.0",
+        linked: 1482810127, // 2016-12-27 03:42:07
+        size: 1869824,
+        sha256: "1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d",
+        profile: &ENGINE_2017,
+    },
     // 先輩が私の妄想にドージンする. Size and SHA-256 not recorded yet:
     // the copy read was not the file as shipped. The time stamp is that of
     // the program; the version is its version resource.

@@ -2,7 +2,7 @@
 
 [English](engine-2017.md) | 简体中文
 
-八个程序所用的引擎，都用 Visual Studio 2013 链接。除特别标注外，均从可执行文件读出。
+九个程序所用的引擎，都用 Visual Studio 2013 链接。除特别标注外，均从可执行文件读出。
 
 | 程序 | 版本 | 链接时间（UTC） | SHA-256 |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@
 | `kotonatsu.exe`（言の葉舞い散る夏の風鈴，盒装版光盘） | 1.0.0.0 | 2018-12-09 23:04:52 | `f573c3ad5ac4e9424b7cd993e40f67b7ad7346acaa5f7bd8b22cba352e749247` |
 | `kotonatsu.exe`（更新 1.0.1.0） | 1.0.1.0 | 2018-12-11 04:48:07 | `16ceb65bcb5e04f63d9d9f83a79234a25c4aab7c6f15b6394db7f2670c7a4cfc` |
 | `kanoseka.exe`（缶詰少女ノ終末世界） | 1.0.0.0 | 2019-04-14 20:41:37 | `326974a0ae9d52dc1ff624d0ffeb36f6dccd7ee34932b1c306fb9007bd5b41ff` |
+| `shinsounoise_boot.exe`（シンソウノイズ ～受信探偵の事件簿～） | 1.0.0.0 | 2016-12-27 03:42:07 | `1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d` |
 
 `casablanca.exe` 大小为 1,559,040 字节。它的引擎代码和 `apeiria.exe` 相同，所以下面的差异对两者都成立。trace 探针地址只给出 `apeiria.exe`、`casablanca.exe`、`nanairo.exe`、`kimaten.exe`、`ButterflySeeker.exe` 1.0.1.0、`ChaosNightmare.exe`、`kotonatsu.exe` 1.0.1.0 和 `kanoseka.exe` 的。
 
@@ -35,6 +36,8 @@
 它的 Fan Disc `ChaosNightmare.exe` 大小为 3,503,104 字节，引擎调用相同，也有同样的四处不同。它的 `Game` 命令新增的部分见 [chaosnightmare.zh-CN.md](../games/chaosnightmare.zh-CN.md)。
 
 `kotonatsu.exe`（言の葉舞い散る夏の風鈴）的程序几乎和 `apeiria.exe` 出自同一份代码。盒装版大小为 1,913,344 字节，1.0.1.0 为 1,912,320 字节。在整个游戏中，它的引擎调用与 silky-rs 按本引擎配置给出的一致；它的 `Game` 命令见 [kotonatsu.zh-CN.md](../games/kotonatsu.zh-CN.md)。
+
+`shinsounoise_boot.exe`（シンソウノイズ ～受信探偵の事件簿～）大小为 1,869,824 字节，比本表其他程序都早。它的 `Game` 命令见 [shinsounoise.zh-CN.md](../games/shinsounoise.zh-CN.md)；标题菜单是它自己的代码（见该页），其余引擎调用就目前读到的脚本来看与本配置一致。
 
 `kanoseka.exe`（缶詰少女ノ終末世界）大小为 1,885,184 字节，约 83 % 的函数与 `kotonatsu.exe` 相同。在全部剧情中，它的引擎调用与 silky-rs 按本引擎配置给出的一致，只有 [kanoseka.zh-CN.md](../games/kanoseka.zh-CN.md#与原版的对照) 列出的几处不同；它的 `Game` 命令也见该页。
 

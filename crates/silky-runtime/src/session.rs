@@ -794,6 +794,7 @@ impl Session {
                         self.k1_sync_continue();
                         self.koto_title_opened();
                         self.kano_title_opened();
+                        self.shinsou_title_opened();
                         self.ui.auto = false;
                         self.ui.skip = false;
                         break;
@@ -1486,6 +1487,12 @@ impl Session {
                 return;
             }
         }
+        if let Some(Screen::ShinsouConfig(s)) = &self.screen {
+            if let Some(id) = s.dragging {
+                self.drag_shinsou_config(id, x);
+                return;
+            }
+        }
         if let Some(DoukPanel::Music(m)) = &self.ui.panel {
             if m.dragging {
                 self.drag_music_volume(x);
@@ -1762,6 +1769,18 @@ impl Session {
                 self.drag_douk_config(id, x);
             }
         }
+        let shinsou_drag = match (&mut self.screen, self.ui.pressed) {
+            (Some(Screen::ShinsouConfig(s)), Some(Button::Screen(id)))
+                if crate::games::shinsounoise::config::is_slider(s.page, id) =>
+            {
+                s.dragging = Some(id);
+                Some(id)
+            }
+            _ => None,
+        };
+        if let Some(id) = shinsou_drag {
+            self.drag_shinsou_config(id, x);
+        }
     }
 
     /// The volume slider of 同級生 Remake's music mode follows the pointer.
@@ -1880,6 +1899,11 @@ impl Session {
                     let voices = s.voices;
                     self.douk_sound_sample(voices, id);
                 }
+                return Ok(());
+            }
+        }
+        if let Some(Screen::ShinsouConfig(s)) = &mut self.screen {
+            if s.dragging.take().is_some() {
                 return Ok(());
             }
         }
@@ -2594,7 +2618,7 @@ impl Session {
             self.frame = None;
             return Ok(true);
         }
-        if self.koto_title_cancel() || self.kano_title_cancel() {
+        if self.koto_title_cancel() || self.kano_title_cancel() || self.shinsou_title_cancel() {
             return Ok(true);
         }
         if let Some(Screen::DoukFlag(s)) = &mut self.screen {
@@ -2806,9 +2830,101 @@ impl Session {
         self.run()
     }
 
+    /// シンソウノイズ: whether the game can be saved now, and whether the
+    /// backlog has entries.
+    pub(crate) fn shinsou_can(&self) -> (bool, bool) {
+        let in_game = matches!(self.state, State::Text | State::Choice);
+        let can_save = in_game && self.saves.is_some();
+        (can_save, !self.log.is_empty())
+    }
+
+    /// シンソウノイズ's settings screen system buttons: whether the game
+    /// can be saved, the backlog has entries, saves exist and the game is
+    /// running (returning to the title needs it).
+    pub(crate) fn shinsou_flags(&self) -> (bool, bool, bool, bool) {
+        let (can_save, has_log) = self.shinsou_can();
+        let in_game = matches!(self.state, State::Text | State::Choice);
+        (can_save, has_log, self.ui.has_saves, in_game)
+    }
+
+    /// Opens シンソウノイズ's own settings screen.
+    fn open_shinsou_config(&mut self) {
+        use crate::games::shinsounoise::config::Config;
+        let from_title = self.state == State::Title;
+        self.screen = Some(Screen::ShinsouConfig(Config::new(
+            self.ui.clock,
+            from_title,
+        )));
+        self.ui.hover = None;
+        self.frame = None;
+    }
+
+    /// A click on シンソウノイズ's settings screen.
+    pub(crate) fn press_shinsou_config(&mut self, id: i32, x: i32) -> Result<()> {
+        use crate::games::shinsounoise::config::Action;
+        let flags = self.shinsou_flags();
+        let defaults = Settings::for_title(self.rt.assets.game().title);
+        let old = self.rt.system.settings.clone();
+        let action = {
+            let Self { screen, ui, rt, .. } = self;
+            let Some(Screen::ShinsouConfig(s)) = screen else {
+                return Ok(());
+            };
+            s.press(id, x, &mut rt.system.settings, ui, &defaults, flags)
+        };
+        if self.rt.system.settings != old {
+            self.settings_changed(old);
+        }
+        self.frame = None;
+        match action {
+            Action::None => Ok(()),
+            Action::Close => {
+                self.close_screen();
+                Ok(())
+            }
+            Action::Save => {
+                self.close_screen();
+                self.open_save_load(Mode::Save);
+                Ok(())
+            }
+            Action::Load => {
+                self.close_screen();
+                self.open_save_load(Mode::Load);
+                Ok(())
+            }
+            Action::Log => {
+                self.close_screen();
+                self.open_backlog();
+                Ok(())
+            }
+            Action::Title => self.ask(crate::screens::Action::Title),
+            Action::Quit => self.ask(crate::screens::Action::Quit),
+        }
+    }
+
+    /// A slider of シンソウノイズ's settings screen follows the pointer.
+    pub(crate) fn drag_shinsou_config(&mut self, id: i32, x: i32) {
+        let old = self.rt.system.settings.clone();
+        {
+            let Self { screen, ui, rt, .. } = self;
+            let Some(Screen::ShinsouConfig(s)) = screen else {
+                return;
+            };
+            s.drag(id, x, &mut rt.system.settings, ui);
+        }
+        if self.rt.system.settings != old {
+            self.settings_changed(old);
+        }
+        self.frame = None;
+    }
+
     fn open_settings(&mut self) {
         if self.douk_system.is_some() {
             self.open_douk_settings(crate::games::doukyuusei::config::Page::System1);
+            return;
+        }
+        if self.rt.assets.game().title == silky_format::game::Title::ShinsouNoise {
+            self.open_shinsou_config();
             return;
         }
         if self.ap_system.is_some() {
@@ -2848,6 +2964,9 @@ impl Session {
             return Ok(to);
         }
         if let Some(to) = self.kano_title_arrow(key) {
+            return Ok(to);
+        }
+        if let Some(to) = self.shinsou_title_arrow(key) {
             return Ok(to);
         }
         if let Some(to) = self.nanairo_arrow(key) {
@@ -2953,7 +3072,12 @@ impl Session {
                 let max = self.archive.max_scroll(&mut self.rt.assets, s);
                 Archive::wheel(s, up, max);
             }
-            Some(Screen::Costume(_) | Screen::DoukSave(_) | Screen::DoukConfig(_)) => return Ok(()),
+            Some(
+                Screen::Costume(_)
+                | Screen::DoukSave(_)
+                | Screen::DoukConfig(_)
+                | Screen::ShinsouConfig(_),
+            ) => return Ok(()),
             Some(Screen::DoukFlag(s)) => {
                 s.wheel(up);
             }
@@ -3394,7 +3518,9 @@ impl Session {
 
     pub(crate) fn close_screen(&mut self) {
         match &self.screen {
-            Some(Screen::Settings(_) | Screen::DoukConfig(_)) => self.flush_system(),
+            Some(Screen::Settings(_) | Screen::DoukConfig(_) | Screen::ShinsouConfig(_)) => {
+                self.flush_system()
+            }
             Some(Screen::Archive(s)) if s.recording.is_some() => self.rt.stop_sound_voice(),
             // The costume screen writes its choice back when it closes.
             Some(Screen::Costume(c)) => {
@@ -3651,6 +3777,7 @@ impl Session {
             Some(Screen::Archive(_) | Screen::Costume(_)) => return self.press_archive(id, x, y),
             Some(Screen::DoukSave(_)) => return self.press_douk_save(id),
             Some(Screen::DoukConfig(_)) => return self.press_douk_config(id, x),
+            Some(Screen::ShinsouConfig(_)) => return self.press_shinsou_config(id, x),
             Some(Screen::DoukFlag(_)) => return self.press_douk_flag(id),
             _ => {}
         }
@@ -3787,7 +3914,8 @@ impl Session {
                 | Screen::Costume(_)
                 | Screen::DoukSave(_)
                 | Screen::DoukConfig(_)
-                | Screen::DoukFlag(_),
+                | Screen::DoukFlag(_)
+                | Screen::ShinsouConfig(_),
             ) => {}
         }
         if close {
@@ -4102,7 +4230,11 @@ impl Session {
             self.ui.side_menu = false;
         }
         if let Button::Title(i) = b {
-            if self.koto_title_press(i) || self.kano_title_press(i) || self.riruka_title_press(i) {
+            if self.koto_title_press(i)
+                || self.kano_title_press(i)
+                || self.shinsou_title_press(i)
+                || self.riruka_title_press(i)
+            {
                 return Ok(());
             }
         }
@@ -4310,6 +4442,13 @@ impl Session {
                 self.run()?;
             }
             Button::Bar(id) if self.is_nanairo() => self.nanairo_press_bar(id)?,
+            // シンソウノイズ: id 0 of `mes_open.area` folds the bar away
+            // and back.
+            Button::Bar(bar::MENU)
+                if self.rt.assets.game().title == silky_format::game::Title::ShinsouNoise =>
+            {
+                self.ui.shinsou_bar_closed = !self.ui.shinsou_bar_closed;
+            }
             Button::Bar(bar::MENU) => self.toggle_side_menu(),
             Button::Bar(bar::RING) if self.kanoseka_toggle_row() => {}
             Button::Bar(bar::RING) => {
@@ -4431,6 +4570,10 @@ impl Session {
             Some(Screen::DoukFlag(s)) => {
                 return s.hit(self.douk_system.as_ref()?, x, y).map(Button::Screen)
             }
+            Some(Screen::ShinsouConfig(s)) => {
+                let flags = self.shinsou_flags();
+                return s.hit(&self.rt.assets, x, y, flags).map(Button::Screen);
+            }
             None => {}
         }
         if matches!(self.state, State::Busy | State::Movie | State::Extras) {
@@ -4462,6 +4605,7 @@ impl Session {
             self.ui.voice = voice;
             self.ui.voice_since = self.ui.clock;
         }
+        self.ui.shinsou_sheet = self.rt.scene.shinsou_sheet;
         // Calls recorded for a trace carry the session clock.
         self.vm.set_trace_tick(self.ui.clock);
         if self.script_quit && self.dialog.is_none() {
@@ -4778,6 +4922,14 @@ impl Session {
         }
         self.koto_title_tick(before);
         self.kano_title_tick();
+        self.shinsou_title_tick();
+        let shinsou_changed = match (&mut self.screen, &self.ui, &self.rt.system.settings) {
+            (Some(Screen::ShinsouConfig(s)), ui, st) => s.tick(ui.clock, st, ui),
+            _ => false,
+        };
+        if shinsou_changed {
+            self.frame = None;
+        }
         let heard = self.kano_track_heard();
         if let Some(Screen::Extras(e)) = &mut self.screen {
             if let Some((scene, _)) = e.ap.preview {
@@ -5066,6 +5218,7 @@ impl Session {
                         _ => None,
                     };
                     let douk_can = self.douk_can();
+                    let shinsou_flags = self.shinsou_flags();
                     let dialog = self.dialog.as_ref().map(|d| d.opener);
                     let mut c = self.renderer.canvas();
                     let text = self.renderer.text();
@@ -5146,6 +5299,17 @@ impl Session {
                                     (under.as_ref(), ui.clock),
                                 )?;
                             }
+                        }
+                        Screen::ShinsouConfig(s) => {
+                            crate::games::shinsounoise::config::draw(
+                                &mut c,
+                                assets,
+                                s,
+                                &self.ui,
+                                &self.rt.system.settings,
+                                text,
+                                shinsou_flags,
+                            )?;
                         }
                         Screen::DoukSave(s) => {
                             if let Some(sys) = &self.douk_system {
@@ -5692,5 +5856,83 @@ mod k1_wait_tests {
         let b = busy(false, false);
         assert!(b.skippable());
         assert!(b.clickable());
+    }
+
+    /// シンソウノイズ's own settings screen: opened from the title menu
+    /// and from the message window's bar, its pages, a toggle, a slider and
+    /// leaving it. Needs the game folder in `SILKY_SHINSOU`.
+    #[test]
+    fn shinsounoise_settings_screen() {
+        use crate::games::shinsounoise::config::{ids, Page};
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let dir = std::env::temp_dir().join("silky-shinsou-config-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let game = silky_format::game::Game::open(&folder).unwrap();
+        let config = Config {
+            language: Language::Japanese,
+            ..Default::default()
+        };
+        let mut s = Session::new(game, config, None, "start.mes").unwrap();
+        s.set_saves(Saves::new(&dir));
+        for _ in 0..4000 {
+            if s.state == State::Title {
+                break;
+            }
+            s.tick(100).unwrap();
+        }
+        assert_eq!(s.state, State::Title);
+        // The title menu's settings button.
+        s.press(Button::Title(title::SETTINGS)).unwrap();
+        assert!(matches!(&s.screen, Some(Screen::ShinsouConfig(_))));
+        assert!(s.frame().is_ok());
+        // The speaker icon switches to the sound page.
+        let (x, y) = (137, 693);
+        s.pointer_move(x, y);
+        assert!(matches!(s.hit(x, y), Some(Button::Screen(ids::SOUND_TAB))));
+        s.pointer_down(x, y).unwrap();
+        s.pointer_up(x, y).unwrap();
+        assert!(matches!(&s.screen, Some(Screen::ShinsouConfig(c)) if c.page == Page::Sound));
+        // Master on/off.
+        let (x, y) = (354, 181);
+        s.pointer_down(x, y).unwrap();
+        s.pointer_up(x, y).unwrap();
+        assert!(!s.rt.system.settings.master_on);
+        // Drag the BGM bar to half.
+        let (x, y) = (354, 323);
+        s.pointer_down(x, y).unwrap();
+        s.pointer_move(x, y);
+        s.pointer_move(53 + 151, y);
+        s.pointer_up(53 + 151, y).unwrap();
+        assert!((s.rt.system.settings.music - 0.5).abs() < 0.02);
+        assert!(s.frame().is_ok());
+        // Back leaves the screen.
+        s.back().unwrap();
+        assert!(s.screen.is_none());
+        // From a message's window bar: the gear button.
+        for _ in 0..4000 {
+            match s.state {
+                State::Title => s.press(Button::Title(title::NEW_GAME)).unwrap(),
+                State::Text => break,
+                _ => {}
+            }
+            s.tick(100).unwrap();
+        }
+        assert_eq!(s.state, State::Text);
+        s.press(Button::Bar(bar::CONFIG)).unwrap();
+        assert!(
+            matches!(&s.screen, Some(Screen::ShinsouConfig(c)) if c.page == Page::Config && !c.from_title)
+        );
+        assert!(s.frame().is_ok());
+        // The text speed slider follows the pointer to the right end.
+        let (x, y) = (390, 190);
+        s.pointer_down(x, y).unwrap();
+        s.pointer_move(490, y);
+        s.pointer_up(490, y).unwrap();
+        assert!(s.rt.system.settings.text_speed > 0.95);
+        s.back().unwrap();
+        assert!(s.screen.is_none());
     }
 }

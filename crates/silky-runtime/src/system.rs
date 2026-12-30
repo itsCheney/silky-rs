@@ -266,6 +266,26 @@ impl Settings {
             // not set).
             s.fixed_window = true;
             s.tooltips = true;
+        } else if title == silky_format::game::Title::ShinsouNoise {
+            // The program's own configuration: window colour 0, 0, 50 and
+            // transparency 50 of 100; text speed 50 of 100; skip and auto
+            // off but kept through choices, auto save at choices on; help
+            // balloons and a fixed window on; effects at 90 of 100 and a
+            // click does not cut the voice.
+            s.window_color = [0.0, 0.0, 0.5];
+            s.window_opacity = 0.5;
+            s.text_speed = 0.5;
+            s.skip_speed = 1.0;
+            s.auto_speed = 0.5;
+            s.keep_auto_after_choices = true;
+            s.keep_skip_after_choices = true;
+            s.auto_save_at_choices = true;
+            s.tooltips = true;
+            s.fixed_window = true;
+            s.music = 0.7;
+            s.effects = 0.9;
+            s.voice = 1.0;
+            s.cut_voice = false;
         } else {
             s.window_opacity = 0.6;
         }
@@ -338,6 +358,21 @@ impl Settings {
             .first()
             .and_then(|c| LETTERS.iter().position(|l| *l == c.to_ascii_lowercase()))
             .unwrap_or(VOICE_GROUP_SLOTS - 1)
+    }
+
+    /// Voice group in シンソウノイズ (`sn_a0000.ogg`): the letter after
+    /// `sn_` names the speaker in sound page order (雪本さくら a, 桃園萌花
+    /// b, 風間夏希 c, 黒月沙彩 d, 大鳥百合子 e, 高永瞬太 f, 北上陽一 g,
+    /// 清川ひかり h, その他男性 v, その他女性 w, 心の声 i); any other
+    /// letter is a group of its own that is always on.
+    pub fn voice_group_of_shinsounoise(file: &str) -> usize {
+        match file.as_bytes().get(3).map(u8::to_ascii_lowercase) {
+            Some(c @ b'a'..=b'h') => (c - b'a') as usize,
+            Some(b'v') => 8,
+            Some(b'w') => 9,
+            Some(b'i') => 10,
+            _ => 11,
+        }
     }
 
     /// Voice group in きまぐれテンプテーション2 (`k2a0001.ogg`): the third

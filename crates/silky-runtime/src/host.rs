@@ -1477,6 +1477,9 @@ impl Runtime {
                     silky_format::game::Title::Riruka => {
                         crate::games::riruka::settings::voice_group_of(file)
                     }
+                    silky_format::game::Title::ShinsouNoise => {
+                        crate::system::Settings::voice_group_of_shinsounoise(file)
+                    }
                     _ => crate::system::Settings::voice_group_of(file),
                 };
                 let group = match family {
@@ -1981,6 +1984,7 @@ impl Host for Runtime {
                             | Title::Nanairo
                             | Title::Doujin
                             | Title::Riruka
+                            | Title::ShinsouNoise
                     ) || title.is_apeiria())
                 {
                     if let Some(r) = self.scene.store.call(sub, &args) {
@@ -2027,6 +2031,9 @@ impl Host for Runtime {
                     }
                     Title::Kimaten1 => crate::games::kimaten1::commands::nothing_to_do(class, sub),
                     Title::Nanairo => crate::games::nanairo::commands::nothing_to_do(class, sub),
+                    Title::ShinsouNoise => {
+                        crate::games::shinsounoise::commands::nothing_to_do(class, sub)
+                    }
                     Title::Doujin => crate::games::doujin::commands::nothing_to_do(class, sub),
                     Title::ButterflySeeker | Title::ChaosNightmare => {
                         crate::games::butterflyseeker::commands::nothing_to_do(class, sub)

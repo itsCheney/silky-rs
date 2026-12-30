@@ -26,6 +26,7 @@ pub mod kimaten2;
 pub mod kotonatsu;
 pub mod nanairo;
 pub mod riruka;
+pub mod shinsounoise;
 
 use silky_format::game::{Kind, Title};
 use silky_format::map::MapFile;
@@ -166,6 +167,11 @@ impl Runtime {
         }
         if title == Title::Riruka {
             if let Some(flow) = self.riruka_game(vm, &call) {
+                return flow;
+            }
+        }
+        if title == Title::ShinsouNoise {
+            if let Some(flow) = self.shinsounoise_game(vm, &call) {
                 return flow;
             }
         }

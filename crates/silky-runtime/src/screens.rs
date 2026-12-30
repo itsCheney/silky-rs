@@ -669,6 +669,8 @@ pub enum Screen {
     FamilyMenu(crate::games::apeiria::system::MenuScreen),
     /// The family's backlog, full screen or window.
     FamilyLog(crate::games::apeiria::system::LogScreen),
+    /// シンソウノイズ's own settings screen (config and sound pages).
+    ShinsouConfig(crate::games::shinsounoise::config::Config),
 }
 
 /// Layouts of the screens, loaded once per game.

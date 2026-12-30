@@ -208,6 +208,11 @@ pub struct Ui {
     /// The clock when `voice` last changed (きまぐれテンプテーション2's wait
     /// mark starts its frames again there).
     pub voice_since: u64,
+    /// シンソウノイズ: which message window sheet is up (see
+    /// `Runtime::shinsou_sheet`).
+    pub shinsou_sheet: i32,
+    /// シンソウノイズ: the message window's bar of buttons is folded away.
+    pub shinsou_bar_closed: bool,
     /// Animation clock in milliseconds.
     pub clock: u64,
     /// Whether there are saves to load (enables Continue and Load).
@@ -259,6 +264,8 @@ pub struct Ui {
     /// 缶詰少女ノ終末世界: its title menu, once it came up.
     pub kano: Option<crate::games::kanoseka::title::Title>,
     /// Buttons of きまぐれテンプテーション2's action menu, while it is up.
+    /// シンソウノイズ ～受信探偵の事件簿～'s title menu.
+    pub shinsou: Option<crate::games::shinsounoise::title::Title>,
     pub actions: Vec<crate::ActionButton>,
     /// きまぐれテンプテーション2's map, while it is up.
     pub map: Option<crate::games::kimaten2::map::Map>,
@@ -1047,6 +1054,9 @@ pub struct Layout {
     riruka: Option<crate::games::riruka::window::Bar>,
     /// バタフライシーカー's message window buttons.
     bs: Option<crate::games::butterflyseeker::window::Bar>,
+    /// シンソウノイズ ～受信探偵の事件簿～: its title menu and the bytes
+    /// kept across games (CG seen bits, unlock flags, endings).
+    shinsou: bool,
 }
 
 /// Message window buttons of 景の海のアペイリア, from the executable: the
@@ -2293,7 +2303,7 @@ impl Layout {
         #[allow(clippy::single_range_in_vec_init)]
         const OPEN: &[std::ops::Range<usize>] = &[GLOBAL_BYTES..usize::MAX];
         const DOUK: &[std::ops::Range<usize>] = &[1720..1900, 4000..7000];
-        if self.kimaten2.is_some() || self.ring.is_some() {
+        if self.kimaten2.is_some() || self.ring.is_some() || self.shinsou {
             OPEN
         } else if self.douk.is_some() {
             DOUK
@@ -2317,6 +2327,7 @@ impl Layout {
                 doujin: None,
                 riruka: None,
                 bs: None,
+                shinsou: false,
             });
         }
         if assets.game().title.is_apeiria() {
@@ -2341,6 +2352,7 @@ impl Layout {
                 doujin: None,
                 riruka: None,
                 bs: None,
+                shinsou: false,
             });
         }
         if assets.game().title == silky_format::game::Title::Doukyuusei {
@@ -2357,6 +2369,7 @@ impl Layout {
                 doujin: None,
                 riruka: None,
                 bs: None,
+                shinsou: false,
             });
         }
         if assets.game().title == silky_format::game::Title::Kimaten1 {
@@ -2373,6 +2386,7 @@ impl Layout {
                 doujin: None,
                 riruka: None,
                 bs: None,
+                shinsou: false,
             });
         }
         let nanairo = if assets.game().title == silky_format::game::Title::Nanairo {
@@ -2388,6 +2402,15 @@ impl Layout {
             | silky_format::game::Title::ChaosNightmare => {
                 Some(SheetTitle::load_butterflyseeker(assets)?)
             }
+            silky_format::game::Title::ShinsouNoise => Some(SheetTitle {
+                main: Vec::new(),
+                extras: Vec::new(),
+                sheet: crate::games::shinsounoise::title::TRIAL_SHEET,
+                localized: false,
+                unlocks: &crate::games::shinsounoise::title::UNLOCKS,
+                result: Some(crate::games::shinsounoise::title::result),
+                fade_ms: 0,
+            }),
             _ => None,
         };
         // A game not known yet may have no `mes_o.area`: no buttons then.
@@ -2428,6 +2451,7 @@ impl Layout {
             } else {
                 None
             },
+            shinsou: assets.game().title == silky_format::game::Title::ShinsouNoise,
         })
     }
 
@@ -2561,6 +2585,9 @@ impl Layout {
         if let (Some(_), Some(k)) = (ui.title, &ui.kano) {
             return k.hit(x, y);
         }
+        if let (Some(_), Some(k)) = (ui.title, &ui.shinsou) {
+            return k.hit(x, y);
+        }
         if ui.title.is_some() {
             if let Some(hit) = crate::games::riruka::title::chapter_hit(ui, x, y) {
                 return hit;
@@ -2605,6 +2632,11 @@ impl Layout {
         }
         if let Some(n) = &self.nanairo {
             return n.hit(ui, x, y);
+        }
+        if self.shinsou {
+            if let Some(b) = crate::games::shinsounoise::window::hit(ui, x, y) {
+                return Some(b);
+            }
         }
         self.bar
             .iter()
@@ -2864,6 +2896,9 @@ impl Layout {
         if let (Some(_), Some(k)) = (ui.title, &ui.kano) {
             return k.draw(canvas, assets, ui);
         }
+        if let (Some(_), Some(k)) = (ui.title, &ui.shinsou) {
+            return k.draw(canvas, assets, ui);
+        }
         if let (Some(_), Some(n)) = (ui.title, ui.title_chapters) {
             let menu = crate::games::riruka::title::chapter_menu(n);
             return menu.draw(canvas, assets, ui, false, self.language);
@@ -2871,7 +2906,10 @@ impl Layout {
         if let (Some(extras), Some(t)) = (ui.title, &self.sheet_title) {
             return t.draw(canvas, assets, ui, extras, self.language);
         }
-        if let Some(extras) = ui.title {
+        if let Some(extras) = ui
+            .title
+            .filter(|_| assets.game().title != silky_format::game::Title::ShinsouNoise)
+        {
             let sheet = assets.localized_image("title_p.akb", self.language)?;
             let l = title_layout(self.language);
             let shown = ui.clock.saturating_sub(ui.title_shown);
@@ -2932,6 +2970,12 @@ impl Layout {
         if let Some(r) = &self.riruka {
             let help = text.filter(|_| ui.tooltips).map(|t| (t, self.language));
             return r.draw(canvas, assets, ui, help);
+        }
+        if self.shinsou {
+            let name = crate::games::shinsounoise::window::sheet_name(ui.shinsou_sheet);
+            let parts = assets.image(name)?;
+            crate::games::shinsounoise::window::draw_bar(canvas, &parts, ui);
+            return Ok(());
         }
         let sheet = assets.image("message_p.akb")?;
         let old = assets.game().engine.profile.name == "engine-2021";
