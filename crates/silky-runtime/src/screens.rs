@@ -1168,6 +1168,19 @@ impl Screens {
         }
         canvas.draw(&self.sheet(assets, "log_bg.akb")?, 0, 0, false);
         let sheet = self.sheet(assets, "log_p.akb")?;
+        if self.riruka {
+            crate::games::riruka::log::draw(
+                canvas,
+                &sheet,
+                &self.backlog,
+                ui,
+                b,
+                log,
+                playing,
+                text,
+            );
+            return Ok(());
+        }
         let nameplate = self.sheet(assets, "nameplate.akb")?;
         let state = |id: i32, active: bool| {
             let btn = Button::Screen(id);
@@ -1253,6 +1266,9 @@ impl Screens {
     }
 
     fn log_track(&self) -> (i32, i32, i32, i32) {
+        if self.riruka {
+            return crate::games::riruka::log::TRACK;
+        }
         if self.douk {
             return crate::games::doukyuusei::log::TRACK;
         }

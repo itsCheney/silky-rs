@@ -6,6 +6,7 @@ pub mod characters;
 pub(crate) mod commands;
 pub(crate) mod dialog;
 pub mod effects;
+pub(crate) mod log;
 pub(crate) mod settings;
 pub mod title;
 pub(crate) mod window;
