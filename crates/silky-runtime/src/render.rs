@@ -1126,6 +1126,21 @@ impl Renderer {
             let part = (0, 0, img.width, img.height);
             canvas.draw_part(&img, part, cut.at.0, cut.at.1, false, cut.alpha);
         }
+        if scene.riruka.beam.is_some() {
+            let (cx, cy, scale, alpha) = scene.riruka.beam_place();
+            if let Some(beam) = &scene.riruka.beam {
+                let img = assets.image(&beam.name)?;
+                let hw = img.width as f32 * scale / 2.0;
+                let hh = img.height as f32 * scale / 2.0;
+                canvas.draw_sprite(
+                    Some(&img),
+                    (0, 0, img.width, img.height),
+                    [[cx - hw, cy - hh], [cx + hw, cy - hh], [cx - hw, cy + hh]],
+                    [255, 255, 255, alpha],
+                    false,
+                );
+            }
+        }
         if let Some((slot, c)) = &scene.white {
             let img = assets.image(&c.body)?;
             let s = c.scale as f32 / 100.0;

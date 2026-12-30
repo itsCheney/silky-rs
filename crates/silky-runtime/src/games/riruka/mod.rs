@@ -7,6 +7,7 @@ pub(crate) mod commands;
 pub(crate) mod dialog;
 pub mod effects;
 pub(crate) mod log;
+pub mod omake;
 pub(crate) mod settings;
 pub mod title;
 pub(crate) mod window;

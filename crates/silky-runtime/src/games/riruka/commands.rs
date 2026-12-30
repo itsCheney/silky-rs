@@ -23,6 +23,8 @@ mod cmd {
     pub const MUSIC_MODE: i32 = 52;
     /// Screen effects.
     pub const EFFECT: i32 = 210;
+    /// A white flash over the screen.
+    pub const FLASH: i32 = 42;
 }
 
 impl Runtime {
@@ -121,6 +123,23 @@ impl Runtime {
             // Effect 4 asks about the movie player; the script goes on
             // when the answer is not 1.
             (cmd::EFFECT, 4, 0) => vm.push(0),
+            // (name, frames, size, y, x): a light band over the screen
+            // that shrinks to 1:1 and fades out over its last third; the
+            // script waits for it (`FUN_00470cb0`).
+            (cmd::EFFECT, 0, 5) => {
+                if let Some(name) = c.str(0) {
+                    let ms = self.effect_ms(c.int(1).max(1));
+                    let (size, y, x) = (c.int(2), c.int(3), c.int(4));
+                    self.scene.riruka.beam(name, ms, size, y, x);
+                    self.handled += 1;
+                    return Some(Ok(self.riruka_wait(ms)));
+                }
+            }
+            // (0): captures the screen and flashes it white, coming back
+            // over 16 frames; the script goes on at once (`FUN_004a60a0`).
+            (cmd::FLASH, _, 0) => {
+                self.scene.riruka.white = crate::games::riruka::effects::WHITE_MS;
+            }
             // The program has no code for 13.18, which the scripts call
             // before characters change. 10.4 and 10.5 mark where a skip
             // to the next scene may stop and set it off.

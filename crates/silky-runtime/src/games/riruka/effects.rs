@@ -14,7 +14,36 @@ pub struct State {
     pan: Option<Pan>,
     #[serde(skip)]
     slide: Option<Slide>,
+    /// Milliseconds left of the white flash of `Game.42`.
+    #[serde(skip)]
+    pub white: u32,
+    /// `Game.210.0`: a picture over the screen that fades out at its end.
+    #[serde(skip)]
+    pub beam: Option<Beam>,
+    /// Scene mode: the page shown when a scene was picked, so coming back
+    /// from replaying it opens the same page (the executable's `+0x510`).
+    pub sc_page: usize,
 }
+
+/// A light band picture shown over the screen and shrunk as it fades
+/// (`Game.210.0`, `FUN_00470cb0`): drawn at `scale` times its size around
+/// `center`, moving from `y` to `target_y` and staying opaque for the
+/// first two thirds of its time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Beam {
+    pub name: String,
+    pub center_x: i32,
+    pub y: i32,
+    pub target_y: i32,
+    /// Initial scale in per cent (400 for 4 times the size).
+    pub scale_pct: u32,
+    pub alpha: u8,
+    ms: u32,
+    elapsed: u32,
+}
+
+/// Length of the white flash of `Game.42` in milliseconds (16 frames).
+pub const WHITE_MS: u32 = 267;
 
 /// A full screen picture over the characters.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -97,6 +126,33 @@ impl State {
         self.advance(0);
     }
 
+    /// `Game.210.0` (`(name, frames, size, y, x)`): shows `name` for
+    /// `ms`, shrinking from `size / 100` times its size to 1:1.
+    pub fn beam(&mut self, name: String, ms: u32, size: i32, y: i32, x: i32) {
+        self.beam = Some(Beam {
+            name,
+            center_x: x,
+            y,
+            target_y: 360,
+            scale_pct: size.max(1) as u32,
+            alpha: 255,
+            ms: ms.max(1),
+            elapsed: 0,
+        });
+    }
+
+    /// Where the band's centre is and how far it is scaled at the moment.
+    pub fn beam_place(&self) -> (f32, f32, f32, u8) {
+        let Some(b) = &self.beam else {
+            return (0.0, 0.0, 1.0, 0);
+        };
+        let t = (b.elapsed as f32 / b.ms as f32).min(1.0);
+        let s0 = b.scale_pct as f32 / 100.0;
+        let scale = s0 + (1.0 - s0) * t;
+        let y = b.y as f32 + (b.target_y - b.y) as f32 * t;
+        (b.center_x as f32, y, scale, b.alpha)
+    }
+
     pub fn cut_out(&mut self, direction: i32, ms: u32) {
         if ms == 0 {
             self.cut = None;
@@ -131,6 +187,27 @@ impl State {
             if p.elapsed == p.ms {
                 self.pan = None;
             }
+        }
+        if self.white > 0 {
+            self.white = self.white.saturating_sub(ms);
+            changed = true;
+        }
+        if let Some(b) = &mut self.beam {
+            b.elapsed = (b.elapsed + ms).min(b.ms);
+            // The executable holds for (frames / 3) * 2 frames and fades
+            // out over the frames left.
+            let frames = (b.ms as u64 * 60 + 500) / 1000;
+            let hold_frames = ((frames / 3) * 2).max(1);
+            let hold = (b.ms as u64 * hold_frames / frames.max(1)) as u32;
+            b.alpha = if b.elapsed <= hold {
+                255
+            } else {
+                (255 - ((b.elapsed - hold) as u64 * 255 / (b.ms - hold).max(1) as u64)) as u8
+            };
+            if b.elapsed >= b.ms {
+                self.beam = None;
+            }
+            changed = true;
         }
         if let Some(s) = &mut self.slide {
             s.elapsed = (s.elapsed + ms).min(s.ms);
@@ -185,5 +262,25 @@ mod tests {
         assert_eq!(s.cut.as_ref().map(|c| c.at), Some((50, 0)));
         s.advance(250);
         assert!(s.cut.is_none());
+    }
+
+    #[test]
+    fn white_flash_and_beam_run_out() {
+        let mut s = State::default();
+        s.white = WHITE_MS;
+        assert!(s.advance(100));
+        assert!(s.white > 0);
+        s.advance(WHITE_MS);
+        assert_eq!(s.white, 0);
+
+        s.beam("bg_07c6.akb".into(), 960, 400, 500, 815);
+        assert_eq!(s.beam.as_ref().unwrap().alpha, 255);
+        s.advance(100);
+        let (_, _, scale, alpha) = s.beam_place();
+        assert!(alpha == 255 && scale < 4.0);
+        s.advance(600);
+        assert!(s.beam.as_ref().unwrap().alpha < 255);
+        assert!(s.advance(300));
+        assert!(s.beam.is_none());
     }
 }

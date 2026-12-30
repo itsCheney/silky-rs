@@ -2267,7 +2267,7 @@ impl Layout {
 
     /// Whether the jump button is grey where it would not jump.
     pub fn greys_jump(&self) -> bool {
-        self.kimaten2.is_some() || self.ring.is_some() || self.is_fuyukuru()
+        self.kimaten2.is_some() || self.ring.is_some() || self.is_fuyukuru() || self.is_riruka()
     }
 
     pub fn is_riruka(&self) -> bool {

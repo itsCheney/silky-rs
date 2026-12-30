@@ -262,6 +262,7 @@ impl ExtrasScreen {
             playing: None,
             k2: crate::games::kimaten2::omake::Omake::default(),
             ap: crate::games::apeiria::omake::Omake::default(),
+            r: crate::games::riruka::omake::Omake::default(),
         }
     }
 
@@ -290,6 +291,8 @@ pub struct ExtrasScreen {
     pub k2: crate::games::kimaten2::omake::Omake,
     /// 景の海のアペイリア's screens, see [`crate::games::apeiria::omake`].
     pub ap: crate::games::apeiria::omake::Omake,
+    /// リルカは幾重に夜を彩る's screens, see [`crate::games::riruka::omake`].
+    pub r: crate::games::riruka::omake::Omake,
 }
 
 pub struct Menus {
@@ -385,6 +388,10 @@ impl Menus {
 
     pub fn is_apeiria(&self) -> bool {
         self.apeiria
+    }
+
+    pub fn is_riruka(&self) -> bool {
+        self.riruka.is_some()
     }
 
     fn sheet(&self, assets: &mut Assets, name: &str) -> Result<Arc<Image>> {
@@ -1088,6 +1095,12 @@ impl Menus {
                 areas, s.kind, s.page, s.scroll, &s.ap, bytes, x, y,
             );
         }
+        if self.riruka.is_some() {
+            let areas = self.extras_areas(s.kind);
+            return crate::games::riruka::omake::hit(
+                areas, s.kind, s.page, s.scroll, &s.r, bytes, x, y,
+            );
+        }
         if s.view.is_some() {
             return None;
         }
@@ -1150,6 +1163,22 @@ impl Menus {
                 text,
             };
             return crate::games::apeiria::omake::draw(canvas, assets, ui, &d);
+        }
+        if self.riruka.is_some() {
+            let volume = data.settings.music;
+            return crate::games::riruka::omake::draw(
+                canvas,
+                assets,
+                self.language,
+                ui,
+                s.kind,
+                s.page,
+                s.scroll,
+                s.playing,
+                &s.r,
+                bytes,
+                volume,
+            );
         }
         if let Some((entry, pos)) = s.view {
             return self.draw_picture(canvas, assets, entry, pos);

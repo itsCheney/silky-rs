@@ -1508,7 +1508,7 @@ impl Session {
             }
         }
         if let Some(Screen::Extras(e)) = &self.screen {
-            if e.k2.dragging_volume || e.ap.dragging_volume {
+            if e.k2.dragging_volume || e.ap.dragging_volume || e.r.dragging_volume {
                 self.drag_omake_volume(x);
                 return;
             }
@@ -1701,10 +1701,21 @@ impl Session {
             // ふゆから、くるる。: the volume bar.
             if !self.menus.is_apeiria()
                 && !self.menus.is_kimaten2()
+                && !self.menus.is_riruka()
                 && e.kind == Extras::Music
                 && id == extras_ids::PAGE
             {
                 e.ap.dragging_volume = true;
+                self.drag_omake_volume(x);
+                return;
+            }
+            // リルカは幾重に夜を彩る: the volume bar.
+            if self.menus.is_riruka()
+                && e.kind == Extras::Music
+                && e.r.view.is_none()
+                && id == crate::games::riruka::omake::ids::VOLUME
+            {
+                e.r.dragging_volume = true;
                 self.drag_omake_volume(x);
                 return;
             }
@@ -1915,10 +1926,15 @@ impl Session {
             return self.end_movie(true);
         }
         if let Some(Screen::Extras(e)) = &mut self.screen {
-            if e.k2.dragging_volume || e.ap.dragging_volume || e.ap.dragging_scroll {
+            if e.k2.dragging_volume
+                || e.ap.dragging_volume
+                || e.ap.dragging_scroll
+                || e.r.dragging_volume
+            {
                 e.k2.dragging_volume = false;
                 e.ap.dragging_volume = false;
                 e.ap.dragging_scroll = false;
+                e.r.dragging_volume = false;
                 return Ok(());
             }
             if let Some(v) = &mut e.ap.view {
@@ -1935,6 +1951,18 @@ impl Session {
                             v.page = p / 12;
                             v.picture = None;
                         }
+                    }
+                    self.ui.hover = None;
+                    return Ok(());
+                }
+            }
+            if let Some(v) = &mut e.r.view {
+                if let Some(p) = v.picture {
+                    v.picture = crate::games::riruka::omake::next_seen(&self.vm.bytes, v.entry, p);
+                    if v.picture.is_none()
+                        && crate::games::riruka::omake::CG_ENTRIES[v.entry].1 == 1
+                    {
+                        e.r.view = None;
                     }
                     self.ui.hover = None;
                     return Ok(());
@@ -2581,6 +2609,14 @@ impl Session {
             screen.page = self.ui.koto.as_ref().map_or(0, |k| k.scene_page)
                 + self.ui.kano.as_ref().map_or(0, |k| k.scene_page);
         }
+        if self.menus.is_riruka() && kind == Extras::Scenes {
+            screen.page = self
+                .rt
+                .scene
+                .riruka
+                .sc_page
+                .min(crate::games::riruka::omake::SCENE_PAGES - 1);
+        }
         self.screen = Some(Screen::Extras(screen));
         self.state = State::Extras;
         if self.menus.is_apeiria() {
@@ -2730,6 +2766,16 @@ impl Session {
         match &mut self.screen {
             Some(Screen::Extras(e)) if e.view.is_some() => {
                 e.view = None;
+                self.frame = None;
+            }
+            Some(Screen::Extras(e)) if e.r.view.is_some() => {
+                let v = e.r.view.as_mut().expect("checked");
+                if v.picture.take().is_none()
+                    || crate::games::riruka::omake::CG_ENTRIES[v.entry].1 == 1
+                {
+                    e.r.view = None;
+                }
+                self.ui.hover = None;
                 self.frame = None;
             }
             Some(Screen::Extras(e)) if e.k2.view.is_some() => {
@@ -3087,6 +3133,28 @@ impl Session {
             Some(Screen::Extras(e)) if self.menus.is_kimaten2() => {
                 if !crate::games::kimaten2::session::wheel_extras(e, up) {
                     return Ok(());
+                }
+            }
+            Some(Screen::Extras(e)) if self.menus.is_riruka() => {
+                if e.r.view.is_some() {
+                    return Ok(());
+                }
+                match e.kind {
+                    Extras::Music => {
+                        e.scroll = (e.scroll as isize + d)
+                            .clamp(0, crate::games::riruka::omake::MAX_SCROLL as isize)
+                            as usize;
+                    }
+                    Extras::Gallery => {
+                        e.page = (e.page as isize + d)
+                            .clamp(0, crate::games::riruka::omake::CG_PAGES as isize - 1)
+                            as usize;
+                    }
+                    Extras::Scenes => {
+                        e.page = (e.page as isize + d)
+                            .clamp(0, crate::games::riruka::omake::SCENE_PAGES as isize - 1)
+                            as usize;
+                    }
                 }
             }
             Some(Screen::Extras(e)) => match e.kind {
@@ -3759,10 +3827,26 @@ impl Session {
                 self.store_global_bytes();
             }
             Action::Unlock(kind) => {
-                for (i, v) in crate::games::kimaten2::omake::unlock_all(kind) {
-                    self.vm.set_var_b(i, v);
+                if self.rt.assets.game().title == silky_format::game::Title::Riruka {
+                    let page = match &self.screen {
+                        Some(Screen::Extras(e)) => e.page,
+                        _ => 0,
+                    };
+                    for (i, v) in crate::games::riruka::omake::unlock_all(kind, page) {
+                        self.vm.set_var_b(i, v);
+                    }
+                    if kind == Extras::Scenes {
+                        if let Some(Screen::Extras(e)) = &mut self.screen {
+                            e.page = 0;
+                        }
+                    }
+                } else {
+                    for (i, v) in crate::games::kimaten2::omake::unlock_all(kind) {
+                        self.vm.set_var_b(i, v);
+                    }
                 }
                 self.store_global_bytes();
+                self.frame = None;
             }
         }
         Ok(())
@@ -3987,6 +4071,9 @@ impl Session {
         if self.menus.is_apeiria() {
             return self.press_apeiria(id, x, y);
         }
+        if self.menus.is_riruka() {
+            return self.press_riruka(id, y);
+        }
         use crate::games::fuyukuru::tables::MUSIC;
         use extras_ids::*;
         let Some(Screen::Extras(s)) = &mut self.screen else {
@@ -4119,6 +4206,106 @@ impl Session {
         Ok(())
     }
 
+    /// A button of リルカは幾重に夜を彩る's extras.
+    fn press_riruka(&mut self, id: i32, y: i32) -> Result<()> {
+        use crate::games::riruka::omake::{self, ids::*, View};
+        let Some(Screen::Extras(s)) = &mut self.screen else {
+            return Ok(());
+        };
+        self.frame = None;
+        if let Some(v) = &mut s.r.view {
+            if id == omake::VIEW_CLOSE {
+                s.r.view = None;
+                self.ui.hover = None;
+            } else if id == PREVIOUS {
+                v.page = v.page.saturating_sub(1);
+                self.ui.hover = None;
+            } else if id == NEXT {
+                v.page = (v.page + 1).min(omake::view_pages(v.entry) - 1);
+                self.ui.hover = None;
+            } else if id >= omake::VIEW_CELL {
+                v.picture = Some(v.page * 12 + (id - omake::VIEW_CELL) as usize);
+                self.ui.hover = None;
+            }
+            return Ok(());
+        }
+        match id {
+            _ if (MODE..MODE + 3).contains(&id) => {
+                let kind = [Extras::Gallery, Extras::Scenes, Extras::Music][(id - MODE) as usize];
+                if kind != s.kind {
+                    self.rt.stop_music();
+                    *s = ExtrasScreen::new(kind);
+                }
+            }
+            BACK => return self.leave_extras(-1),
+            UNLOCK => {
+                let kind = s.kind;
+                return self.ask(Action::Unlock(kind));
+            }
+            _ if s.kind == Extras::Music => match id {
+                PREVIOUS => s.scroll = s.scroll.saturating_sub(1),
+                NEXT => s.scroll = (s.scroll + 1).min(omake::MAX_SCROLL),
+                SCROLL => s.scroll = omake::scroll_at(y),
+                VOLUME => s.r.dragging_volume = true,
+                _ if (0..8).contains(&id) => {
+                    let Some(t) = omake::item(Extras::Music, 0, s.scroll, id as usize) else {
+                        return Ok(());
+                    };
+                    if s.playing == Some(t) {
+                        s.playing = None;
+                        self.rt.stop_music();
+                    } else {
+                        s.playing = Some(t);
+                        self.rt.play_music(omake::track_file(t))?;
+                    }
+                }
+                _ => {}
+            },
+            PREVIOUS => s.page = s.page.saturating_sub(1),
+            NEXT => {
+                let pages = match s.kind {
+                    Extras::Gallery => omake::CG_PAGES,
+                    _ => omake::SCENE_PAGES,
+                };
+                s.page = (s.page + 1).min(pages - 1);
+            }
+            _ if (PAGE..PAGE + omake::CG_PAGES as i32).contains(&id) => {
+                let pages = match s.kind {
+                    Extras::Gallery => omake::CG_PAGES,
+                    _ => omake::SCENE_PAGES,
+                };
+                let p = (id - PAGE) as usize;
+                if p < pages {
+                    s.page = p;
+                }
+            }
+            _ if (0..12).contains(&id) => {
+                let Some(item) = omake::item(s.kind, s.page, 0, id as usize) else {
+                    return Ok(());
+                };
+                match s.kind {
+                    // The engine plays the scene without asking and
+                    // remembers the page for coming back.
+                    Extras::Scenes => {
+                        self.rt.scene.riruka.sc_page = s.page;
+                        return self.leave_extras(item as i32);
+                    }
+                    _ => {
+                        let single = omake::CG_ENTRIES[item].1 == 1;
+                        s.r.view = Some(View {
+                            entry: item,
+                            page: 0,
+                            picture: single.then_some(0),
+                        });
+                        self.ui.hover = None;
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// The music volume bar of きまぐれテンプテーション2 follows the pointer.
     fn drag_omake_volume(&mut self, x: i32) {
         let old = self.rt.system.settings.clone();
@@ -4127,6 +4314,8 @@ impl Session {
             crate::games::apeiria::omake::volume_at(t, x)
         } else if self.menus.is_kimaten2() {
             crate::games::kimaten2::omake::volume_at(x)
+        } else if self.menus.is_riruka() {
+            crate::games::riruka::omake::volume_at(x)
         } else {
             menus::music_volume_at(x)
         };
@@ -5387,6 +5576,14 @@ impl Session {
                 let (w, h) = self.renderer.size();
                 frame.fill(0, 0, w, h, [0, 0, 0, v.alpha(self.ui.clock)]);
             }
+            // リルカは幾重に夜を彩る: the white flash of Game.42.
+            let flash = self.rt.scene.riruka.white;
+            if flash > 0 {
+                let (w, h) = self.renderer.size();
+                let a = ((flash as f32 / crate::games::riruka::effects::WHITE_MS as f32) * 255.0)
+                    .clamp(0.0, 255.0) as u8;
+                frame.fill(0, 0, w, h, [255, 255, 255, a]);
+            }
             self.frame = Some(if frame.ops().is_some() {
                 frame
             } else {
@@ -5934,5 +6131,145 @@ mod k1_wait_tests {
         assert!(s.rt.system.settings.text_speed > 0.95);
         s.back().unwrap();
         assert!(s.screen.is_none());
+    }
+
+    /// リルカは幾重に夜を彩る: the extras' three modes switch from the
+    /// area ids, unlock-all opens the CG and scene questions of
+    /// `dialog_p.akb`, and picking a scene answers `Game.5x` with its
+    /// number so the script plays it. Needs the game folder in
+    /// `SILKY_RIRUKA`.
+    #[test]
+    fn riruka_extras_modes_unlocks_and_scene_pick() {
+        use crate::games::riruka::omake as ro;
+        let Ok(folder) = std::env::var("SILKY_RIRUKA") else {
+            return;
+        };
+        let dir = std::env::temp_dir().join("silky-riruka-extras-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let game = silky_format::game::Game::open(&folder).unwrap();
+        let config = Config {
+            language: Language::Japanese,
+            ..Default::default()
+        };
+        let mut s = Session::new(game, config, None, "start.mes").unwrap();
+        s.set_saves(Saves::new(&dir));
+        for _ in 0..4000 {
+            if s.state == State::Title {
+                break;
+            }
+            s.tick(100).unwrap();
+        }
+        assert_eq!(s.state, State::Title);
+
+        // Title -> Extras page -> music mode (`Game.28` returns 259 and
+        // `omake.mes` calls `Game.52`).
+        s.press(Button::Title(title::EXTRAS)).unwrap();
+        s.press(Button::Title(title::MUSIC_MODE)).unwrap();
+        for _ in 0..500 {
+            if s.state == State::Extras {
+                break;
+            }
+            s.tick(50).unwrap();
+        }
+        assert_eq!(s.state, State::Extras);
+        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Music));
+        assert!(s.frame().is_ok());
+
+        let click = |s: &mut Session, x: i32, y: i32| {
+            s.pointer_move(x, y);
+            s.pointer_down(x, y).unwrap();
+            s.pointer_up(x, y).unwrap();
+        };
+
+        // Switch to the CG mode with its left-hand mode button.
+        click(&mut s, 96, 256);
+        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Gallery));
+
+        // Unlock all CG: row 9 of the question column, all 576 pictures.
+        click(&mut s, 268, 650);
+        assert!(s.dialog.is_some(), "CG unlock asks for confirmation");
+        click(&mut s, 525, 351);
+        assert!(s.dialog.is_none());
+        assert!((0..ro::CG_PICTURES.len()).all(|p| ro::cg_seen(&s.vm.bytes, p)));
+        assert_eq!(s.vm.bytes[ro::CG_ANY], 1);
+        assert!(s.frame().is_ok());
+
+        // Viewer: grid of the entry's pictures, then one picture.
+        click(&mut s, 331, 147);
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
+        );
+        assert!(s.frame().is_ok());
+        s.back().unwrap();
+        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.r.view.is_none()));
+
+        // Scene mode on page 1: unlocking all opens only that page's
+        // scenes and goes back to page 0.
+        click(&mut s, 96, 388);
+        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Scenes));
+        click(&mut s, 681, 646);
+        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.page == 1));
+        // Unlock from page 1 asks with row 10's text.
+        click(&mut s, 268, 650);
+        assert!(s.dialog.is_some());
+        click(&mut s, 525, 351);
+        assert!(s.dialog.is_none());
+        assert!(!(0..12).any(|i| ro::scene_seen(&s.vm.bytes, i)));
+        assert!((12..ro::SCENES).all(|i| ro::scene_seen(&s.vm.bytes, i)));
+        assert_eq!(s.vm.bytes[ro::SCENE_ANY], 1);
+        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.page == 0));
+
+        // Pick scene 12 (page 1's first cell after turning the page).
+        click(&mut s, 681, 646);
+        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.page == 1));
+        click(&mut s, 331, 147);
+        assert_ne!(s.state, State::Extras);
+        assert_eq!(s.vm.var_g(19).int(), 1);
+        assert_eq!(s.vm.var_g(18).int(), 12);
+        assert_eq!(s.rt.scene.riruka.sc_page, 1);
+        for _ in 0..100 {
+            s.tick(100).unwrap();
+        }
+        assert!(s.frame().is_ok());
+
+        // Game.42's white flash and Game.210.0's band are dispatched.
+        s.rt.pause = None;
+        s.rt.scene.riruka.white = 0;
+        let handled = s.rt.riruka_game(
+            &mut s.vm,
+            &crate::games::Call {
+                command: 42,
+                sub: 0,
+                args: Vec::new(),
+            },
+        );
+        assert!(handled.is_some());
+        assert!(s.rt.scene.riruka.white > 0);
+        s.rt.scene.riruka.white = 0;
+
+        s.rt.pause = None;
+        let args = vec![
+            silky_vm::Value::Str("bg_07c6.akb".to_string()),
+            silky_vm::Value::Int(64),
+            silky_vm::Value::Int(400),
+            silky_vm::Value::Int(500),
+            silky_vm::Value::Int(815),
+        ];
+        let handled = s.rt.riruka_game(
+            &mut s.vm,
+            &crate::games::Call {
+                command: 210,
+                sub: 0,
+                args,
+            },
+        );
+        assert!(matches!(handled, Some(Ok(_))));
+        assert!(s.rt.scene.riruka.beam.is_some());
+        assert!(s.rt.pause.is_some(), "Game.210.0 holds the script");
+        s.rt.scene.riruka.advance(5000);
+        assert!(s.rt.scene.riruka.beam.is_none());
+        s.rt.pause = None;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

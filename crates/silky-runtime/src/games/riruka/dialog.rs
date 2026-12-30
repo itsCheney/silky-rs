@@ -30,7 +30,14 @@ pub fn draw(canvas: &mut Canvas, sheet: &Arc<Image>, ui: &Ui, d: &Dialog, areas:
     };
     canvas.draw_part(sheet, part, 352, top, false, 255);
     let (x, y, w, h) = QUESTION;
-    let row = (x, y + h * d.action.question() as u32, w, h);
+    // The CG and scene unlock questions are rows 9 and 10 of the sheet
+    // (`FUN_0046fc70(9, 5, 0)` and `FUN_0046fc70(10, 6, 0)`).
+    let q = match d.action {
+        Action::Unlock(crate::Extras::Gallery) => 9,
+        Action::Unlock(crate::Extras::Scenes) => 10,
+        _ => d.action.question() as u32,
+    };
+    let row = (x, y + h * q, w, h);
     canvas.draw_part(sheet, row, 640 - w as i32 / 2, top + 33, false, 255);
     for a in areas {
         let state = (ui.state(Button::Dialog(a.id), true, false) as u32).min(2);

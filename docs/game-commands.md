@@ -323,8 +323,10 @@ Portraits (10), pictures (12), characters (13) and the text calls follow the com
 | `13.17(y, x, time, size, name, slot)` | | Standing character off its slot position | Read |
 | `13.19(time, slot)` | | One character fades out | Read |
 | `14` | | Auto save point | Read |
-| `28` | item picked | Title menu | Read |
-| `50` to `52` | | CG, scene and music modes | Read |
+| `28` | item picked | Title menu (257 to 259 open CG, scene and music modes through `omake.mes`) | Read |
+| `42(0)` | | White flash over the captured screen; the script goes on | Read |
+| `50` to `52` | -1 or scene index | CG, scene and music modes; scene replay returns the scene index and sets G 19 to 1 so the script plays it | Read |
+| `210.0(name, frames, size, y, x)` | | Light band over the screen, shrinking from `size / 100` to 1:1 and fading in its last third; the script waits | Read |
 | `210.1(y, x, name)` | | Close-up: a screen-sized piece of a larger picture | Compared |
 | `210.2(time, group, to y, to x, from y, from x, name)` | | Pan, run once; the script waits for it | Read |
 | `210.3(time, 0, y, x, name)` | | Crossfade to a close-up | Read |
