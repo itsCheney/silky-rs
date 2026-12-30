@@ -60,6 +60,45 @@ impl Runtime {
                 self.character_time = self.character_time.max(c.int(0));
                 scene.characters.remove(&c.int(1));
             }
+            // (y, x, name): a close-up, a piece of a larger picture.
+            (cmd::EFFECT, 1, 3) => {
+                scene.background = c.str(2);
+                scene.overlays.clear();
+                scene.riruka.show((c.int(1), c.int(0)));
+            }
+            // (time, loop, to y, to x, from y, from x, name): a pan; loop
+            // -1 runs it again and again.
+            (cmd::EFFECT, 2, 7) => {
+                scene.background = c.str(6);
+                scene.overlays.clear();
+                let ms = self.effect_ms(c.int(0));
+                self.scene.riruka.pan(
+                    (c.int(5), c.int(4)),
+                    (c.int(3), c.int(2)),
+                    ms,
+                    c.int(1) == -1,
+                );
+            }
+            // (time, 0, y, x, name): a crossfade to a close-up.
+            (cmd::EFFECT, 3, 5) => {
+                scene.background = c.str(4);
+                scene.overlays.clear();
+                scene.riruka.show((c.int(3), c.int(2)));
+                self.handled += 1;
+                return Some(Ok(self.transition(c.int(0), None)));
+            }
+            // (time, direction, name, 0) shows a cut-in; (time, direction,
+            // 1) takes it away.
+            (cmd::EFFECT, 5, 4) => {
+                let ms = self.effect_ms(c.int(0));
+                if let Some(name) = c.str(2) {
+                    self.scene.riruka.cut_in(name, c.int(1), ms);
+                }
+            }
+            (cmd::EFFECT, 5, 3) => {
+                let ms = self.effect_ms(c.int(0));
+                self.scene.riruka.cut_out(c.int(1), ms);
+            }
             // Effect 4 asks about the movie player; the script goes on
             // when the answer is not 1.
             (cmd::EFFECT, 4, 0) => vm.push(0),
@@ -78,6 +117,14 @@ impl Runtime {
             _ => return None,
         }
         self.done()
+    }
+}
+
+impl Runtime {
+    /// Length of an effect given in frames: none while a skip runs.
+    fn effect_ms(&self, frames: i32) -> u32 {
+        let scale = self.system.settings.effect_scale();
+        (crate::host::frames_ms(frames) as f32 * scale) as u32
     }
 }
 

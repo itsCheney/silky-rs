@@ -517,6 +517,7 @@ fn settled(scene: &silky_runtime::Scene, ms: u64) -> silky_runtime::Scene {
         let step = left.min(16);
         left -= step;
         scene.effects.advance(step);
+        scene.riruka.advance(step as u32);
         for paint in scene.effects.take_painted() {
             scene.panels.paint(paint);
         }

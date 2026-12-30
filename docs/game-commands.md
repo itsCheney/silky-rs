@@ -325,4 +325,8 @@ Portraits (10), pictures (12), characters (13) and the text calls follow the com
 | `14` | | Auto save point | Read |
 | `28` | item picked | Title menu | Read |
 | `50` to `52` | | CG, scene and music modes | Read |
+| `210.1(y, x, name)` | | Close-up: a screen-sized piece of a larger picture | Compared |
+| `210.2(time, loop, to y, to x, from y, from x, name)` | | Pan; loop -1 repeats it | Read |
+| `210.3(time, 0, y, x, name)` | | Crossfade to a close-up | Read |
+| `210.5(time, direction, name, 0)`, `210.5(time, direction, 1)` | | Show a cut-in sliding from a side, take it away | Read |
 | `210.4` | 0 | Asks about the movie player; answered with 0 | Guess |

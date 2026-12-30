@@ -4788,6 +4788,10 @@ impl Session {
         }
         self.play_jolts();
         self.play_effects();
+        if self.rt.scene.riruka.advance(ms as u32) {
+            self.base = None;
+            self.frame = None;
+        }
         self.rt.nanairo_movie_clocks();
         if self.rt.scene.effects.advance(ms) {
             self.base = None;

@@ -814,8 +814,13 @@ impl Renderer {
                 img = Arc::new(whole);
             }
             let (w, h) = self.size();
-            let x = (w as i32 - img.width as i32) / 2 + scene.background_offset.0;
-            let y = (h as i32 - img.height as i32) / 2 + scene.background_offset.1;
+            let (x, y) = match scene.riruka.view {
+                Some((x, y)) => (-x, -y),
+                None => (
+                    (w as i32 - img.width as i32) / 2 + scene.background_offset.0,
+                    (h as i32 - img.height as i32) / 2 + scene.background_offset.1,
+                ),
+            };
             match scene.background_zoom {
                 0 | 100 => canvas.draw(&img, x, y, false),
                 z if z > 100 => canvas.draw_zoomed(&img, x as f32, y as f32, z as f32 / 100.0),
@@ -1078,6 +1083,11 @@ impl Renderer {
                 continue;
             }
             canvas.draw_scaled(&img, x, y, s);
+        }
+        if let Some(cut) = &scene.riruka.cut {
+            let img = assets.image(&cut.name)?;
+            let part = (0, 0, img.width, img.height);
+            canvas.draw_part(&img, part, cut.at.0, cut.at.1, false, cut.alpha);
         }
         if let Some((slot, c)) = &scene.white {
             let img = assets.image(&c.body)?;

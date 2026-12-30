@@ -4,5 +4,6 @@
 
 pub mod characters;
 pub(crate) mod commands;
+pub mod effects;
 pub mod title;
 pub(crate) mod window;

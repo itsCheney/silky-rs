@@ -209,6 +209,9 @@ pub struct Scene {
     /// (see [`crate::anime`]).
     #[serde(default)]
     pub anime: crate::anime::Anime,
+    /// リルカは幾重に夜を彩る: close-ups, pans and cut-ins (command 210).
+    #[serde(default)]
+    pub riruka: crate::games::riruka::effects::State,
     /// Standing characters by slot 0..3 (command 13).
     pub characters: BTreeMap<i32, Character>,
     /// Images loaded into sprite layers (class Sprite, sub 1); the title

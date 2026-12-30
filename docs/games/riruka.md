@@ -11,12 +11,13 @@ Support is new: the opening of the story plays, the screens after it are still b
 - All 126 scripts and all 1,356 images decode.
 - Title menu with New Game, Extras and the chapter page, which opens with the chapter flags.
 - Story text, backgrounds, standing characters (placed by character, the face laid over the body), voice and music.
+- Close-ups and pans over the large pictures, and the cut-in pictures (`Game.210`). A close-up matches the original pixel for pixel; pans and cut-ins follow the program and have not been compared on screen.
 - Message window: the band in the window colour under its pattern, speaker name, the button bar with its tooltips, the padlock and the click-wait arrow. Compared with the original under Wine, the window and the buttons are pixel for pixel the same; only the letters are drawn differently.
 - The engine calls of the first 644 compared calls of the story agree with the original.
 
 ## Not done yet
 
-- Screen effects (`Game.210`, `Game.42`).
+- The flash of `Game.42` and the one-off `Game.210.0`.
 - Save, load, backlog and settings screens use the runtime's common ones.
 - CG, scene and music modes and the endings have not been played through.
 - The bar's button that jumps back to a choice has not been checked against the program.
