@@ -110,6 +110,18 @@ impl TextLayout {
                 edge: TextEdge::Drop,
                 cells: true,
             },
+            // リルカは幾重に夜を彩る, under Wine: the same cells and shadow,
+            // from further left, lines 40 apart.
+            Title::Riruka => Self {
+                left: 219.0,
+                baseline: 583.0,
+                width: 61.0 * 14.0,
+                line: 40.0,
+                size: 24.0,
+                wide_advance: 28.0 / 24.0,
+                edge: TextEdge::Drop,
+                cells: true,
+            },
             // バタフライシーカー: the text box of the executable (27 cells
             // of 28 pixels, lines 40 apart), bold with a black edge; not
             // compared under Wine yet.
@@ -415,6 +427,8 @@ impl Renderer {
                 let top = assets.image(top)?;
                 if let Some(rows) = rows {
                     nanairo::stage::put_face(&mut canvas.rgba, canvas.width, &top, rows);
+                } else if self.title == Title::Riruka {
+                    crate::games::riruka::characters::put_face(&mut canvas.rgba, &top);
                 } else if keep_alpha && (i >= faces || self.title != Title::Doujin) {
                     crate::games::doujin::window::overlay_keep_alpha(&mut canvas, &top);
                 } else {
@@ -1031,6 +1045,8 @@ impl Renderer {
                 (dx, crate::games::kanoseka::window::top(&c.body, s))
             } else if self.title.is_apeiria() {
                 crate::games::apeiria::characters::place(*slot, &c.body, s)
+            } else if self.title == Title::Riruka {
+                crate::games::riruka::characters::place(*slot, &c.body, s)
             } else if self.title.is_butterfly() {
                 let last = if self.title == Title::ButterflySeeker {
                     b'i'
@@ -1329,6 +1345,34 @@ impl Renderer {
             crate::games::nanairo::stage::draw(&mut canvas, assets, scene, self.text(), fade, dy)?;
             if text {
                 self.draw_text_at(&mut canvas, scene, None, (0, dy));
+            }
+        } else if scene.text.is_some() && window && self.title == Title::Riruka {
+            use crate::games::riruka::window;
+            // The band's alpha masks the window colour; the pattern goes
+            // over it in full.
+            let (color, opacity) = self.window;
+            let alpha = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
+            let rgb = color.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
+            let parts = assets.image(window::SHEET)?;
+            let band = self.tinted(&parts, window::BAND, rgb);
+            let part = (0, 0, band.width, band.height);
+            canvas.draw_part(&band, part, 0, window::TOP, false, alpha);
+            canvas.draw_part(&parts, window::PATTERN, 0, window::TOP, false, 255);
+            if text {
+                self.draw_text_at(&mut canvas, scene, None, (0, 0));
+            }
+            // The speaker's name is a line of its own above the text; it is
+            // there before the text runs.
+            if let (Some(name), Some(tr)) = (&scene.speaker_name, &self.text) {
+                let size = self.text_layout.size;
+                self.draw_edged(
+                    tr,
+                    &mut canvas,
+                    name,
+                    window::NAME_LEFT,
+                    window::NAME_BASELINE,
+                    size,
+                );
             }
         } else if scene.text.is_some() && window && self.title == Title::Kimaten2 {
             self.kimaten2_window(&mut canvas, scene, assets)?;

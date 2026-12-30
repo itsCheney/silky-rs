@@ -181,7 +181,8 @@ impl Assets {
 
 /// Languages a game can be played in, the default first.
 pub fn languages(game: &Game) -> Vec<Language> {
-    if game.has_text_tables() {
+    // リルカは幾重に夜を彩る is Japanese only, though it has a `SYSTEM.MAP`.
+    if game.has_text_tables() && game.title != silky_format::game::Title::Riruka {
         return vec![
             Language::English,
             Language::SimplifiedChinese,

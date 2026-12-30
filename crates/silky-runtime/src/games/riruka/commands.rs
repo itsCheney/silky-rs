@@ -1,0 +1,89 @@
+//! リルカは幾重に夜を彩る's own `Game` commands. Portraits (10), pictures
+//! (12) and most of the standing characters (13) are numbered as in the
+//! common set and go on to it. Each is described in
+//! `docs/game-commands.md`.
+
+use silky_vm::{Flow, Vm};
+
+use crate::games::Call;
+use crate::host::{Extras, Pause, Runtime};
+use crate::scene::Character;
+
+/// リルカは幾重に夜を彩る's own commands.
+mod cmd {
+    /// `(name)`: the speaker's name plate.
+    pub const SPEAKER: i32 = 5;
+    /// Auto save point.
+    pub const AUTO_SAVE: i32 = 14;
+    /// Title menu; returns the item picked.
+    pub const TITLE: i32 = 28;
+    /// CG, scene and music modes.
+    pub const CG_MODE: i32 = 50;
+    pub const SCENE_MODE: i32 = 51;
+    pub const MUSIC_MODE: i32 = 52;
+    /// Screen effects.
+    pub const EFFECT: i32 = 210;
+}
+
+impl Runtime {
+    /// `None` for the calls that go on to the common set.
+    pub(crate) fn riruka_game(&mut self, vm: &mut Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        let scene = &mut self.scene;
+        match (c.command, c.sub, c.args.len()) {
+            (cmd::SPEAKER, _, 1) if c.str(0).is_some() => scene.speaker_name = c.str(0),
+            (cmd::AUTO_SAVE, -1, 0) => self.auto_save = true,
+            (cmd::TITLE, _, _) => return self.wait_for(Pause::Title),
+            (cmd::CG_MODE, _, _) => return self.wait_for(Pause::Extras(Extras::Gallery)),
+            (cmd::SCENE_MODE, _, _) => return self.wait_for(Pause::Extras(Extras::Scenes)),
+            (cmd::MUSIC_MODE, _, _) => return self.wait_for(Pause::Extras(Extras::Music)),
+            // (y, x, time, size, name, slot): a standing character shifted
+            // from its slot.
+            (crate::games::cmd::CHARACTER, 17, 6) => {
+                let Some(body) = c.str(4) else {
+                    return Some(Err(crate::host::host_error(
+                        "character load without a name",
+                    )));
+                };
+                self.character_time = self.character_time.max(c.int(2));
+                let character = Character {
+                    body,
+                    face: None,
+                    scale: c.int(3),
+                    offset: (c.int(1), c.int(0)),
+                    cheeks: None,
+                    alpha: 255,
+                };
+                scene.characters.insert(c.int(5), character);
+            }
+            // (time, slot): the character fades out, at the next apply.
+            (crate::games::cmd::CHARACTER, 19, 2) => {
+                self.character_time = self.character_time.max(c.int(0));
+                scene.characters.remove(&c.int(1));
+            }
+            // Effect 4 asks about the movie player; the script goes on
+            // when the answer is not 1.
+            (cmd::EFFECT, 4, 0) => vm.push(0),
+            // The program has no code for 13.18, which the scripts call
+            // before characters change. 10.4 and 10.5 mark where a skip
+            // to the next scene may stop and set it off.
+            (crate::games::cmd::CHARACTER, 18, _) => {}
+            (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {
+                if self.jump_scene_skip {
+                    self.jump_scene_skip = false;
+                    self.jump_stopped = true;
+                }
+            }
+            // A debugging command of the start up script writes a file.
+            (-1, _, _) => {}
+            _ => return None,
+        }
+        self.done()
+    }
+}
+
+/// Engine calls with nothing to do here: the ones ふゆから、くるる。 also
+/// leaves out, and `Anime.7` (stop every frame program; the game has no
+/// `.ax` file to start one from).
+pub(crate) fn nothing_to_do(class: i32, sub: i32) -> bool {
+    (class, sub) == (13, 7) || crate::games::fuyukuru::commands::nothing_to_do(class, sub)
+}

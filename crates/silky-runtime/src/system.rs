@@ -207,6 +207,11 @@ impl Settings {
         } else if title.is_apeiria() {
             s.window_color = [0.0, 0.25, 0.46];
             s.window_opacity = 0.7;
+        } else if title == silky_format::game::Title::Riruka {
+            // The defaults the program reads its configuration with:
+            // colour 19, 32, 46 and transparency 21 of 100.
+            s.window_color = [0.19, 0.32, 0.46];
+            s.window_opacity = 0.79;
         } else if title == silky_format::game::Title::Doukyuusei {
             // The message band's own opacity (161 of 255) and the other
             // defaults of its settings screen, as a new install shows them

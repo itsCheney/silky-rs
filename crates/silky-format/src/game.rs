@@ -124,6 +124,8 @@ pub enum Title {
     Kotonatsu,
     /// 缶詰少女ノ終末世界 (Silky's Plus, 2019).
     Kanoseka,
+    /// リルカは幾重に夜を彩る (Silky's Plus, 2026).
+    Riruka,
     /// A game not known yet: it gets the shared engine and the common
     /// `Game` commands only.
     Unknown,
@@ -167,6 +169,7 @@ impl Title {
             ("chaosnightmare.exe", Title::ChaosNightmare),
             ("kotonatsu.exe", Title::Kotonatsu),
             ("kanoseka.exe", Title::Kanoseka),
+            ("riruka.exe", Title::Riruka),
         ] {
             if let Some(file) = files.open_file(exe)? {
                 return Ok((title, Some(file)));

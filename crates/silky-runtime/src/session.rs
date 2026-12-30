@@ -4091,7 +4091,7 @@ impl Session {
             self.ui.side_menu = false;
         }
         if let Button::Title(i) = b {
-            if self.koto_title_press(i) || self.kano_title_press(i) {
+            if self.koto_title_press(i) || self.kano_title_press(i) || self.riruka_title_press(i) {
                 return Ok(());
             }
         }
@@ -4601,7 +4601,7 @@ impl Session {
         if self.layout.keeps_global_bytes() {
             self.store_global_bytes();
         }
-        if self.layout.is_kimaten2() || self.layout.is_doujin() {
+        if self.layout.is_kimaten2() || self.layout.is_doujin() || self.layout.is_riruka() {
             self.slide_bar(before);
         }
         if self.kanoseka_window_sync() {

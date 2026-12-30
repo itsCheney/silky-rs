@@ -312,3 +312,17 @@ This game runs 景の海のアペイリア's commands (`games/apeiria/commands.r
 | `1005.0`, `1005.1` | | Zoom and white flash, as Apeiria's; with 1 the white stays | Read |
 
 With the scene-skip setting on, `33`, `989`, `1001` and `1002` do nothing.
+
+## リルカは幾重に夜を彩る
+
+Portraits (10), pictures (12), characters (13) and the text calls follow the common set. These are its own (`games/riruka/`). See [games/riruka.md](games/riruka.md).
+
+| Call | Returns | Does | Source |
+| --- | --- | --- | --- |
+| `5(name)` | | Speaker name | Compared |
+| `13.17(y, x, time, size, name, slot)` | | Standing character off its slot position | Read |
+| `13.19(time, slot)` | | One character fades out | Read |
+| `14` | | Auto save point | Read |
+| `28` | item picked | Title menu | Read |
+| `50` to `52` | | CG, scene and music modes | Read |
+| `210.4` | 0 | Asks about the movie player; answered with 0 | Guess |

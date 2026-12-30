@@ -9,6 +9,7 @@
 ## 游戏
 
 - [ふゆから、くるる。](../games/fuyukuru.zh-CN.md)（下载版）
+- [リルカは幾重に夜を彩る](../games/riruka.zh-CN.md)
 
 ## 调用记录探针
 

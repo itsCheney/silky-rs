@@ -9,6 +9,7 @@ This is the base profile: the engine classes in `crates/silky-runtime/src/host.r
 ## Games
 
 - [ふゆから、くるる。](../games/fuyukuru.md) (download)
+- [リルカは幾重に夜を彩る](../games/riruka.md)
 
 ## Trace probe
 

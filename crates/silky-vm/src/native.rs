@@ -101,6 +101,9 @@ pub fn returns_value(title: Title, engine: &Engine, class: i32, sub: i32) -> boo
             // stack. 1006 pushes for its sub 0 only; its module answers it.
             // The same in 缶詰少女ノ終末世界.
             Title::Kotonatsu | Title::Kanoseka => matches!(sub, 30..=32 | 110 | 990 | 1009),
+            // リルカは幾重に夜を彩る: the handlers that push onto the script
+            // stack (23 is not called by its scripts).
+            Title::Riruka => matches!(sub, 23 | 28 | 50..=52),
             Title::Kimaten2 => matches!(
                 sub,
                 20 | 24

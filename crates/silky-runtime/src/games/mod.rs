@@ -25,6 +25,7 @@ pub mod kimaten1;
 pub mod kimaten2;
 pub mod kotonatsu;
 pub mod nanairo;
+pub mod riruka;
 
 use silky_format::game::{Kind, Title};
 use silky_format::map::MapFile;
@@ -160,6 +161,11 @@ impl Runtime {
         }
         if title == Title::Fuyukuru {
             if let Some(flow) = self.fuyukuru_game(&call) {
+                return flow;
+            }
+        }
+        if title == Title::Riruka {
+            if let Some(flow) = self.riruka_game(vm, &call) {
                 return flow;
             }
         }

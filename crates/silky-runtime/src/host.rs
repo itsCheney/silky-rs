@@ -1968,7 +1968,11 @@ impl Host for Runtime {
                 if class == SAVE
                     && (matches!(
                         title,
-                        Title::Fuyukuru | Title::Kimaten1 | Title::Nanairo | Title::Doujin
+                        Title::Fuyukuru
+                            | Title::Kimaten1
+                            | Title::Nanairo
+                            | Title::Doujin
+                            | Title::Riruka
                     ) || title.is_apeiria())
                 {
                     if let Some(r) = self.scene.store.call(sub, &args) {
@@ -2009,6 +2013,7 @@ impl Host for Runtime {
                 }
                 let no_op = match title {
                     Title::Fuyukuru => crate::games::fuyukuru::commands::nothing_to_do(class, sub),
+                    Title::Riruka => crate::games::riruka::commands::nothing_to_do(class, sub),
                     Title::Apeiria | Title::Casablanca | Title::Kotonatsu | Title::Kanoseka => {
                         crate::games::apeiria::commands::nothing_to_do(class, sub)
                     }

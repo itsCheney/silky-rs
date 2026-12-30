@@ -22,6 +22,7 @@ Each game carries its own copy of the engine, linked into its program file, and 
 | [engine-2024-08](engine-2024-08.md) | `doujin.exe` (先輩が私の妄想にドージンする) | 1.0.1.0 | 2024-08-30 07:40:15 | Visual Studio 2019 (linker 14.29) | not recorded |
 | [engine-2024](#engine-2024) | `kimaten2.exe` (きまぐれテンプテーション2) | 1.0.0.0 | 2024-10-15 01:13:11 | Visual Studio 2019 (linker 14.29) | `5cbd99107b94befe4935bbb7b8fdd7015d715a795945b434788657dee0a50d29` |
 | [engine-2026](engine-2026.md) | `fuyukuru.exe` (ふゆから、くるる。 download, Japanese, English and Chinese) | 1.0.1.0 | 2026-03-18 14:12:42 | Visual Studio 2022 (linker 14.44) | `eeaf1f25cfcc8105c0d0720a46266815c2bb3ee28696cc1374f863f8cdfdb707` |
+| [engine-2026](engine-2026.md) | `riruka.exe` (リルカは幾重に夜を彩る, engine program inside the launcher) | 1.0.1.0 | 2026-03-05 | Visual Studio 2022 (linker 14.44) | `23a8831930f03b38817b363229664af5deb4385cc072ce353c04a0e1dce86de3` |
 
 The version is the program's version resource; the engine has no version number of its own, so the profiles are named by the year the program was linked. The same game can come in builds of different years: the ふゆから、くるる。 download was linked again in 2026 with a newer engine than its 2021 package.
 

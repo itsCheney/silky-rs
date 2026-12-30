@@ -191,6 +191,17 @@ pub const BUILDS: &[Build] = &[
         sha256: "eeaf1f25cfcc8105c0d0720a46266815c2bb3ee28696cc1374f863f8cdfdb707",
         profile: &ENGINE_2026,
     },
+    // Download edition; the file is the licence launcher with the engine
+    // program inside: the time stamp is the launcher's, which has no
+    // version of its own, so the version is the engine program's.
+    Build {
+        exe: "riruka.exe",
+        version: "1.0.1.0",
+        linked: 1303101765, // 2011-04-18 04:42:45
+        size: 3085312,
+        sha256: "23a8831930f03b38817b363229664af5deb4385cc072ce353c04a0e1dce86de3",
+        profile: &ENGINE_2026,
+    },
     // Steam release; the program carries Steam's DRM wrapper.
     Build {
         exe: "doukyuusei.exe",

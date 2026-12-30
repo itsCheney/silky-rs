@@ -188,65 +188,72 @@ impl Bar {
             );
         }
         if let Some((tr, language)) = help {
-            self.draw_help(canvas, ui, tr, language);
+            let Some(Button::Bar(id)) = ui.hover else {
+                return Ok(());
+            };
+            if let Some(&(_, a, _)) = self.buttons.iter().find(|(i, ..)| *i == id) {
+                draw_tooltip(canvas, ui, tr, language, self.help.as_ref(), (id, a));
+            }
         }
         Ok(())
     }
+}
 
-    /// The tooltip of the button under the pointer, above it.
-    fn draw_help(&self, canvas: &mut Canvas, ui: &Ui, tr: &TextRenderer, language: Language) {
-        let Some(Button::Bar(id)) = ui.hover else {
-            return;
-        };
-        let Some(&(_, a, _)) = self.buttons.iter().find(|(i, ..)| *i == id) else {
-            return;
-        };
-        // While a mode is on, its button offers to stop it.
-        let stop = match id {
-            bar::SKIP_ALL if ui.skip && ui.skip_all => Some("既読・未読両方スキップを停止します"),
-            bar::SKIP if ui.skip && !ui.skip_all => Some("既読文章スキップを停止します"),
-            bar::AUTO if ui.auto => Some("文章の自動再生を停止します"),
-            bar::LOOP_VOICE if ui.loop_voice => Some("音声のループ再生を停止します"),
-            _ => None,
-        };
-        let line = |k: usize| self.help.as_ref()?.line(language, HELP[k]);
-        let index = match id {
-            bar::SAVE => 0,
-            bar::LOAD => 1,
-            bar::QUICK_SAVE => 2,
-            bar::QUICK_LOAD => 3,
-            bar::LOOP_VOICE => 4,
-            bar::NEXT_CHOICE => 5,
-            bar::BACKLOG => 6,
-            bar::AUTO => 7,
-            bar::SKIP => 8,
-            bar::SKIP_ALL => 9,
-            bar::CONFIG => 10,
-            bar::TITLE => 11,
-            bar::QUIT => 12,
-            bar::HIDE => 13,
-            bar::PIN => 14,
-            _ => return,
-        };
-        let Some(text) = stop.or_else(|| line(index)) else {
-            return;
-        };
-        // `\` breaks the line.
-        let lines: Vec<&str> = text.split('\\').collect();
-        let width = lines
-            .iter()
-            .map(|l| tr.width(l, HELP_SIZE))
-            .fold(0.0, f32::max);
-        let (pad, pitch) = (10, 22);
-        let w = width.ceil() as i32 + 2 * pad;
-        let h = pitch * lines.len() as i32 + 2 * pad - 4;
-        let x = (a.left + a.width() as i32 / 2 - w / 2).clamp(0, 1280 - w);
-        let y = a.top - h - 6;
-        canvas.fill(x, y, w as u32, h as u32, [0x30, 0x30, 0x30, 0xe6]);
-        for (i, l) in lines.iter().enumerate() {
-            let base = (y + pad + pitch * (i as i32 + 1) - 5) as f32;
-            tr.draw_plain(canvas, l, (x + pad) as f32, base, HELP_SIZE, [255; 4]);
-        }
+/// The tooltip of button `id`, under the pointer, above its area `a`:
+/// lines of `MesButtonHelp` in the order リルカは幾重に夜を彩る also uses.
+pub(crate) fn draw_tooltip(
+    canvas: &mut Canvas,
+    ui: &Ui,
+    tr: &TextRenderer,
+    language: Language,
+    help: Option<&HelpLines>,
+    (id, a): (i32, Area),
+) {
+    // While a mode is on, its button offers to stop it.
+    let stop = match id {
+        bar::SKIP_ALL if ui.skip && ui.skip_all => Some("既読・未読両方スキップを停止します"),
+        bar::SKIP if ui.skip && !ui.skip_all => Some("既読文章スキップを停止します"),
+        bar::AUTO if ui.auto => Some("文章の自動再生を停止します"),
+        bar::LOOP_VOICE if ui.loop_voice => Some("音声のループ再生を停止します"),
+        _ => None,
+    };
+    let line = |k: usize| help?.line(language, HELP[k]);
+    let index = match id {
+        bar::SAVE => 0,
+        bar::LOAD => 1,
+        bar::QUICK_SAVE => 2,
+        bar::QUICK_LOAD => 3,
+        bar::LOOP_VOICE => 4,
+        bar::NEXT_CHOICE => 5,
+        bar::BACKLOG => 6,
+        bar::AUTO => 7,
+        bar::SKIP => 8,
+        bar::SKIP_ALL => 9,
+        bar::CONFIG => 10,
+        bar::TITLE => 11,
+        bar::QUIT => 12,
+        bar::HIDE => 13,
+        bar::PIN => 14,
+        _ => return,
+    };
+    let Some(text) = stop.or_else(|| line(index)) else {
+        return;
+    };
+    // `\` breaks the line.
+    let lines: Vec<&str> = text.split('\\').collect();
+    let width = lines
+        .iter()
+        .map(|l| tr.width(l, HELP_SIZE))
+        .fold(0.0, f32::max);
+    let (pad, pitch) = (10, 22);
+    let w = width.ceil() as i32 + 2 * pad;
+    let h = pitch * lines.len() as i32 + 2 * pad - 4;
+    let x = (a.left + a.width() as i32 / 2 - w / 2).clamp(0, 1280 - w);
+    let y = a.top - h - 6;
+    canvas.fill(x, y, w as u32, h as u32, [0x30, 0x30, 0x30, 0xe6]);
+    for (i, l) in lines.iter().enumerate() {
+        let base = (y + pad + pitch * (i as i32 + 1) - 5) as f32;
+        tr.draw_plain(canvas, l, (x + pad) as f32, base, HELP_SIZE, [255; 4]);
     }
 }
 

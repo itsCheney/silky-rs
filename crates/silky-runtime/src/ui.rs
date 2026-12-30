@@ -67,6 +67,8 @@ pub mod title {
     pub const QUICK_LOAD: usize = 14;
     /// 言の葉舞い散る夏の風鈴: its seventh entry, 夏の卒業式.
     pub const GRADUATION: usize = 15;
+    /// リルカは幾重に夜を彩る: the first chapter button; the others follow.
+    pub const CHAPTER: usize = 16;
 
     /// きまぐれテンプテーション2: extras entries and the byte variable that
     /// unlocks each (from the executable's title menu): music
@@ -164,6 +166,9 @@ pub struct Ui {
     pub classic: bool,
     /// The title menu is up; `true` shows the extras page.
     pub title: Option<bool>,
+    /// リルカは幾重に夜を彩る: the chapter page is up, with this many
+    /// chapters.
+    pub title_chapters: Option<usize>,
     pub hover: Option<Button>,
     /// Where the pointer last was.
     pub pointer: (i32, i32),
@@ -957,7 +962,7 @@ impl SheetTitle {
         }
     }
 
-    fn hit(&self, extras: bool, x: i32, y: i32) -> Option<Button> {
+    pub(crate) fn hit(&self, extras: bool, x: i32, y: i32) -> Option<Button> {
         self.entries(extras)
             .iter()
             .find(|c| c.entry.is_some() && c.area.contains(x, y))
@@ -1038,6 +1043,8 @@ pub struct Layout {
     /// なないろリンカネーション's message window buttons.
     nanairo: Option<crate::games::nanairo::window::Bar>,
     doujin: Option<crate::games::doujin::window::Bar>,
+    /// リルカは幾重に夜を彩る's message window buttons.
+    riruka: Option<crate::games::riruka::window::Bar>,
     /// バタフライシーカー's message window buttons.
     bs: Option<crate::games::butterflyseeker::window::Bar>,
 }
@@ -2253,6 +2260,10 @@ impl Layout {
         self.kimaten2.is_some() || self.ring.is_some() || self.is_fuyukuru()
     }
 
+    pub fn is_riruka(&self) -> bool {
+        self.riruka.is_some()
+    }
+
     pub fn is_doujin(&self) -> bool {
         self.doujin.is_some()
     }
@@ -2304,6 +2315,7 @@ impl Layout {
                 k1: None,
                 nanairo: None,
                 doujin: None,
+                riruka: None,
                 bs: None,
             });
         }
@@ -2327,6 +2339,7 @@ impl Layout {
                 k1: None,
                 nanairo: None,
                 doujin: None,
+                riruka: None,
                 bs: None,
             });
         }
@@ -2342,6 +2355,7 @@ impl Layout {
                 k1: None,
                 nanairo: None,
                 doujin: None,
+                riruka: None,
                 bs: None,
             });
         }
@@ -2357,6 +2371,7 @@ impl Layout {
                 k1: Some(crate::games::kimaten1::window::Bar::load(assets)?),
                 nanairo: None,
                 doujin: None,
+                riruka: None,
                 bs: None,
             });
         }
@@ -2367,6 +2382,7 @@ impl Layout {
         };
         let sheet_title = match assets.game().title {
             silky_format::game::Title::Nanairo => Some(SheetTitle::load_nanairo(assets)?),
+            silky_format::game::Title::Riruka => Some(crate::games::riruka::title::load(assets)?),
             silky_format::game::Title::Doujin => Some(SheetTitle::load_doujin(assets)?),
             silky_format::game::Title::ButterflySeeker
             | silky_format::game::Title::ChaosNightmare => {
@@ -2399,6 +2415,11 @@ impl Layout {
             nanairo,
             doujin: if assets.game().title == silky_format::game::Title::Doujin {
                 Some(crate::games::doujin::window::Bar::load(assets)?)
+            } else {
+                None
+            },
+            riruka: if assets.game().title == silky_format::game::Title::Riruka {
+                Some(crate::games::riruka::window::Bar::load(assets)?)
             } else {
                 None
             },
@@ -2540,6 +2561,11 @@ impl Layout {
         if let (Some(_), Some(k)) = (ui.title, &ui.kano) {
             return k.hit(x, y);
         }
+        if ui.title.is_some() {
+            if let Some(hit) = crate::games::riruka::title::chapter_hit(ui, x, y) {
+                return hit;
+            }
+        }
         if let (Some(extras), Some(t)) = (ui.title, &self.sheet_title) {
             return t.hit(extras, x, y);
         }
@@ -2570,6 +2596,9 @@ impl Layout {
         }
         if let Some(d) = &self.doujin {
             return d.hit(ui, x, y);
+        }
+        if let Some(r) = &self.riruka {
+            return r.hit(ui, x, y);
         }
         if let Some(b) = &self.bs {
             return b.hit(ui, x, y);
@@ -2835,6 +2864,10 @@ impl Layout {
         if let (Some(_), Some(k)) = (ui.title, &ui.kano) {
             return k.draw(canvas, assets, ui);
         }
+        if let (Some(_), Some(n)) = (ui.title, ui.title_chapters) {
+            let menu = crate::games::riruka::title::chapter_menu(n);
+            return menu.draw(canvas, assets, ui, false, self.language);
+        }
         if let (Some(extras), Some(t)) = (ui.title, &self.sheet_title) {
             return t.draw(canvas, assets, ui, extras, self.language);
         }
@@ -2895,6 +2928,10 @@ impl Layout {
         }
         if let Some(b) = &self.bs {
             return b.draw(canvas, assets, ui, text.filter(|_| ui.tooltips));
+        }
+        if let Some(r) = &self.riruka {
+            let help = text.filter(|_| ui.tooltips).map(|t| (t, self.language));
+            return r.draw(canvas, assets, ui, help);
         }
         let sheet = assets.image("message_p.akb")?;
         let old = assets.game().engine.profile.name == "engine-2021";
