@@ -958,13 +958,12 @@ impl Runtime {
     }
 
     /// Whether a movie answers if it was cut short (`Movie.3` of
-    /// 景の海のアペイリア, 言の葉舞い散る夏の風鈴 and 同級生 Remake: 0 when it ran to its end).
+    /// 景の海のアペイリア and the games built on its code, and of 同級生 Remake:
+    /// 0 when it ran to its end).
     pub fn movie_answers_skip(&self) -> bool {
         use silky_format::game::Title;
-        matches!(
-            self.assets.game().title,
-            Title::Apeiria | Title::Kotonatsu | Title::Kanoseka | Title::Doukyuusei
-        )
+        let title = self.assets.game().title;
+        title.is_apeiria() || title == Title::Doukyuusei
     }
 
     /// Returns from a movie: `played` is false if it could not be shown.
@@ -1787,7 +1786,7 @@ impl Host for Runtime {
                         self.handled += 1;
                         // 景の海のアペイリア: the window first comes back
                         // if it was taken away.
-                        if matches!(title, Title::Apeiria | Title::Kotonatsu | Title::Kanoseka) {
+                        if title.is_apeiria() {
                             if let Some(r) = self.apeiria_window_in(Some((&text, index))) {
                                 return r;
                             }
@@ -1807,16 +1806,12 @@ impl Host for Runtime {
                                 return r;
                             }
                         }
-                        if *on == 0
-                            && matches!(title, Title::Apeiria | Title::Kotonatsu | Title::Kanoseka)
-                        {
+                        if *on == 0 && title.is_apeiria() {
                             if let Some(r) = self.apeiria_window_out() {
                                 return r;
                             }
                         }
-                        if *on == 1
-                            && matches!(title, Title::Apeiria | Title::Kotonatsu | Title::Kanoseka)
-                        {
+                        if *on == 1 && title.is_apeiria() {
                             if let Some(r) = self.apeiria_window_in(None) {
                                 return r;
                             }

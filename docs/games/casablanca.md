@@ -53,7 +53,6 @@ It runs on the Apeiria module: 4049 of its 4643 functions match `apeiria.exe`, 3
 ## Not done yet
 
 - Settings, sound, save, load and backlog are the runtime's older screens, not the game's own.
-- The runtime does the `MesWnd.2` window fade and lets `Movie.3` be cut short for `apeiria.exe` but not for this game.
 
 ## Where things are in the executable
 
@@ -73,6 +72,9 @@ Addresses in `casablanca.exe` of the build above (image base 0x400000). The code
 | Notes and explanation screen (`Game.996`) | 0x48f910 |
 | Screen effects (`Game.1001`) subs 1, 3, 14, 15, 20 | 0x482b10, 0x4831b0, 0x4852d0, 0x4854e0, 0x485f80 |
 | Ending picture preload (`ending.akb`, `staff*.akb`, `bcg99.akb`) | 0x480c50 |
+| Message window: close (`MesWnd.2(0)`), ring fold | 0x465a40; 0x4627e0 |
+| Message window: show, ring unfold, the message start that shows it, `MesWnd.2(1)` | 0x465570, 0x465640; 0x4622b0; 0x466120; 0x4b7970 |
+| Movie: DirectShow graph built, the `Movie.3` wait, the input ids that cut it | 0x42bdb0; 0x4ad8b0, 0x497e00 |
 | Staff roll (`Game.990`): case in the dispatch, handler | 0x48d8f4, 0x492160 |
 | Staff roll panel: constructor, vtable, start, stop and tear-down | 0x480a80, 0x530100, 0x480f10, 0x480e80, 0x480e20 |
 | Staff roll: timer thread, update (105,000 ms limit at 0x481114), pages for the time, ending picture for the time, cancel test (bit 11 of global 55) | 0x481040, 0x4810f0, 0x481190, 0x4812f0, 0x480ff0 |

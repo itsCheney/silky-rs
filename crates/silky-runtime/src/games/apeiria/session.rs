@@ -1,7 +1,6 @@
 //! Apeiria and Casablanca: the session's parts that only these games use.
 
 use crate::session::{Session, State};
-use silky_format::game::Title;
 
 use crate::audio::Bus;
 use crate::menus::ExtrasScreen;
@@ -24,14 +23,10 @@ impl Session {
         true
     }
 
-    /// 景の海のアペイリア and 言の葉舞い散る夏の風鈴: whether a movie plays (`Movie.3`). The primary
-    /// click does nothing then.
+    /// 景の海のアペイリア and the games built on its code: whether a movie plays
+    /// (`Movie.3`). The primary click does nothing then.
     pub(crate) fn apeiria_movie_up(&self) -> bool {
-        self.state == State::Movie
-            && matches!(
-                self.rt.assets.game().title,
-                Title::Apeiria | Title::Kotonatsu | Title::Kanoseka
-            )
+        self.state == State::Movie && self.rt.assets.game().title.is_apeiria()
     }
 
     /// 景の海のアペイリア: a cancel (Escape, Delete, the secondary click; or
