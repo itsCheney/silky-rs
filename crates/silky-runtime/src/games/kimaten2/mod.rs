@@ -221,6 +221,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     layout: load_layout,
     star_thumbs: false,
     savenote: false,
+    screens: crate::games::ScreensLook::Kimaten2,
     nothing_to_do: |_, _| false,
 };
 

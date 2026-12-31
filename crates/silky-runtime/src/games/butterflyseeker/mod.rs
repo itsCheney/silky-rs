@@ -73,5 +73,6 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     layout: load_layout,
     star_thumbs: false,
     savenote: true,
+    screens: crate::games::ScreensLook::Common,
     nothing_to_do: commands::nothing_to_do,
 };

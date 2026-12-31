@@ -77,9 +77,22 @@ pub(crate) struct Spec {
     pub star_thumbs: bool,
     /// Its save dialog has a comment field, laid out in `savenote.area`.
     pub savenote: bool,
+    /// Whose look its backlog, save screen and dialog have.
+    pub screens: ScreensLook,
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
+}
+
+/// The looks [`crate::screens::Screens`] draws of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ScreensLook {
+    Common,
+    Apeiria,
+    Doukyuusei,
+    Kimaten2,
+    Nanairo,
+    Riruka,
 }
 
 /// The description of a title.
@@ -121,6 +134,7 @@ const UNKNOWN: Spec = Spec {
     layout: common_layout,
     star_thumbs: false,
     savenote: false,
+    screens: ScreensLook::Common,
     nothing_to_do: |_, _| false,
 };
 

@@ -13,6 +13,7 @@ use silky_format::area::{self, Area};
 
 use crate::assets::{Assets, HelpLines, Language};
 use crate::games::GameScreen;
+use crate::games::ScreensLook;
 use crate::render::Canvas;
 use crate::save::{self, Kind};
 use crate::text::TextRenderer;
@@ -725,8 +726,9 @@ impl Screens {
                 backlog[voice].id += log_ids::VOICE;
             }
         }
-        let douk = assets.game().title == silky_format::game::Title::Doukyuusei;
-        let nanairo = assets.game().title == silky_format::game::Title::Nanairo;
+        let spec = crate::games::spec(assets.game().title);
+        let douk = spec.screens == ScreensLook::Doukyuusei;
+        let nanairo = spec.screens == ScreensLook::Nanairo;
         if douk {
             // 同級生 Remake's back button.
             for a in &mut backlog {
@@ -751,16 +753,16 @@ impl Screens {
                 areas
             },
             family: crate::games::apeiria::system::Tables::of(assets.game().title),
-            savenote: if crate::games::spec(assets.game().title).savenote {
+            savenote: if spec.savenote {
                 area_file(assets, "savenote.area")
             } else {
                 Vec::new()
             },
-            kimaten2: assets.game().title == silky_format::game::Title::Kimaten2,
-            stars: crate::games::spec(assets.game().title).star_thumbs,
-            riruka: assets.game().title == silky_format::game::Title::Riruka,
+            kimaten2: spec.screens == ScreensLook::Kimaten2,
+            stars: spec.star_thumbs,
+            riruka: spec.screens == ScreensLook::Riruka,
             douk,
-            apeiria: assets.game().title.is_apeiria(),
+            apeiria: spec.screens == ScreensLook::Apeiria,
             nanairo,
             help: HelpLines::load(assets, "saveloadhelp"),
         }
