@@ -938,6 +938,15 @@ impl Screens {
                     let left = x + 392;
                     let right = left + digits_width(sl, &date);
                     draw_digits(canvas, &sheet, sl, &date, right, y + 19);
+                    if let (Some(tr), Some(label)) = (text, riruka_slot_label(r)) {
+                        let line = first_line(tr, &label, 20.0, ROW_FIELD.2 as f32 - 16.0);
+                        let ink = if r.newest {
+                            TITLE_ORANGE
+                        } else {
+                            [255, 255, 255, 255]
+                        };
+                        tr.draw_plain(canvas, &line, x as f32 + 159.0, y as f32 + 65.0, 20.0, ink);
+                    }
                     if let Some(a) = area(&self.save_load, DELETE + row as i32) {
                         sl.delete
                             .draw(canvas, &sheet, state(DELETE + row as i32, false), a);
@@ -1743,6 +1752,15 @@ fn first_line(tr: &TextRenderer, text: &str, size: f32, width: f32) -> String {
     }
 }
 
+/// Row label shown in the black field of リルカは幾重に夜を彩る's save list.
+fn riruka_slot_label(r: &SlotRow) -> Option<String> {
+    match r.kind {
+        Kind::Auto => Some(format!("オートセーブ{:02}番", r.number)),
+        Kind::Quick => Some(format!("クイックセーブ{:02}番", r.number)),
+        Kind::Manual => r.text.clone(),
+    }
+}
+
 /// Fills a `%02u` or `%03u` in a help line.
 pub(crate) fn format_number(f: &str, n: u32) -> String {
     f.replace("%02u", &format!("{n:02}"))
@@ -1837,6 +1855,32 @@ mod tests {
     fn help_numbers() {
         assert_eq!(format_number("Save Data %03u", 7), "Save Data 007");
         assert_eq!(format_number("Quick Save #%02u", 1), "Quick Save #01");
+    }
+
+    #[test]
+    fn riruka_slot_labels() {
+        let row = |kind, number, text: Option<&str>| SlotRow {
+            slot: String::new(),
+            kind,
+            number,
+            saved_at: 0,
+            text: text.map(str::to_string),
+            thumb: None,
+            newest: false,
+        };
+        assert_eq!(
+            riruka_slot_label(&row(Kind::Auto, 1, None)).as_deref(),
+            Some("オートセーブ01番")
+        );
+        assert_eq!(
+            riruka_slot_label(&row(Kind::Quick, 3, None)).as_deref(),
+            Some("クイックセーブ03番")
+        );
+        assert_eq!(
+            riruka_slot_label(&row(Kind::Manual, 2, Some("メモ"))).as_deref(),
+            Some("メモ")
+        );
+        assert_eq!(riruka_slot_label(&row(Kind::Manual, 2, None)), None);
     }
 
     #[test]

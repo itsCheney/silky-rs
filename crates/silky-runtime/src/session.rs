@@ -2640,7 +2640,7 @@ impl Session {
         self.screen = Some(Screen::Extras(screen));
         self.state = State::Extras;
         // リルカは幾重に夜を彩る: `Game.50` to `Game.52` start `M01.wav`
-        // when nothing is playing (`FUN_004a5560`).
+        // when nothing is playing.
         if self.menus.is_riruka() && !self.rt.music_playing() {
             let _ = self.rt.play_music("M01.wav");
         }
@@ -3243,8 +3243,10 @@ impl Session {
                 self.room_system(room::Sys::Backlog);
                 return Ok(());
             }
-            // きまぐれテンプテーション2: down goes on like a click.
-            None if self.layout.is_kimaten2() && self.state == State::Text => {
+            // きまぐれテンプテーション2 and リルカは幾重に夜を彩る: down goes on like a click.
+            None if (self.layout.is_kimaten2() || self.menus.is_riruka())
+                && self.state == State::Text =>
+            {
                 return self.proceed();
             }
             None => return Ok(()),
