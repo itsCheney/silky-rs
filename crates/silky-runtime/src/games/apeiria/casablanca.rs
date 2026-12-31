@@ -407,5 +407,6 @@ fn defaults(s: &mut crate::system::Settings) {
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults,
+    savenote: false,
     ..super::SPEC
 };

@@ -751,19 +751,13 @@ impl Screens {
                 areas
             },
             family: crate::games::apeiria::system::Tables::of(assets.game().title),
-            savenote: if douk
-                || assets.game().title == silky_format::game::Title::Riruka
-                || crate::games::apeiria::system::Tables::of(assets.game().title).is_some()
-            {
+            savenote: if crate::games::spec(assets.game().title).savenote {
                 area_file(assets, "savenote.area")
             } else {
                 Vec::new()
             },
             kimaten2: assets.game().title == silky_format::game::Title::Kimaten2,
-            stars: matches!(
-                assets.game().title,
-                silky_format::game::Title::Fuyukuru | silky_format::game::Title::Riruka
-            ),
+            stars: crate::games::spec(assets.game().title).star_thumbs,
             riruka: assets.game().title == silky_format::game::Title::Riruka,
             douk,
             apeiria: assets.game().title.is_apeiria(),

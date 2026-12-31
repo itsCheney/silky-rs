@@ -11,8 +11,10 @@ pub mod cgdata;
 pub mod pan;
 pub mod puzzles;
 
-/// バタフライシーカー's, but for the settings of a new install.
+/// バタフライシーカー's, but for the settings of a new install and
+/// the save dialog's comment field.
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults: crate::games::plain_defaults,
+    savenote: false,
     ..crate::games::butterflyseeker::SPEC
 };

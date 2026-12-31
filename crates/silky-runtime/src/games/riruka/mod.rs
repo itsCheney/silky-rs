@@ -34,6 +34,8 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     save_records: false,
     after_load: |_, _| {},
     layout: load_layout,
+    star_thumbs: true,
+    savenote: true,
     nothing_to_do: commands::nothing_to_do,
 };
 

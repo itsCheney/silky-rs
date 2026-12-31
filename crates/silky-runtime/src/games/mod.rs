@@ -72,6 +72,10 @@ pub(crate) struct Spec {
     /// Loads the game's title menu sheet and message window buttons into
     /// an empty layout.
     pub layout: fn(&Assets, &mut Layout) -> Result<()>,
+    /// The scroll thumbs of its backlog and save screens are stars.
+    pub star_thumbs: bool,
+    /// Its save dialog has a comment field, laid out in `savenote.area`.
+    pub savenote: bool,
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
@@ -114,6 +118,8 @@ const UNKNOWN: Spec = Spec {
     save_records: false,
     after_load: |_, _| {},
     layout: common_layout,
+    star_thumbs: false,
+    savenote: false,
     nothing_to_do: |_, _| false,
 };
 
