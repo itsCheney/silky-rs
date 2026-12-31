@@ -33,5 +33,17 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     global_bytes: &[],
     save_records: false,
     after_load: |_, _| {},
+    layout: load_layout,
     nothing_to_do: commands::nothing_to_do,
 };
+
+/// The game's title menu sheet and message window buttons.
+fn load_layout(
+    assets: &crate::assets::Assets,
+    layout: &mut crate::ui::Layout,
+) -> crate::Result<()> {
+    layout.load_common_bar(assets)?;
+    layout.sheet_title = Some(title::load(assets)?);
+    layout.riruka = Some(window::Bar::load(assets)?);
+    Ok(())
+}

@@ -321,6 +321,16 @@ pub(crate) fn voice_group_of(file: &str) -> usize {
         .unwrap_or(crate::system::VOICE_GROUP_SLOTS - 1)
 }
 
+/// The game's title menu sheet and message window buttons.
+fn load_layout(
+    assets: &crate::assets::Assets,
+    layout: &mut crate::ui::Layout,
+) -> crate::Result<()> {
+    layout.sheet_title = Some(crate::ui::SheetTitle::load_doukyuusei(assets)?);
+    layout.douk = Some(crate::ui::DoukBar::load(assets)?);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,5 +382,6 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     global_bytes: &[1720..1900, 4000..7000],
     save_records: false,
     after_load: |_, _| {},
+    layout: load_layout,
     nothing_to_do: commands::nothing_to_do,
 };

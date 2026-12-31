@@ -70,6 +70,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
     save_records: true,
     after_load,
+    layout: load_layout,
     nothing_to_do: commands::nothing_to_do,
 };
 
@@ -116,4 +117,23 @@ fn after_load(rt: &mut crate::host::Runtime, vm: &mut silky_vm::Vm) {
     // A state kept in memory (a jump back) still has its sprites.
     rt.scene.effects = Default::default();
     rt.shinsou_load(vm);
+}
+
+/// The game's title menu sheet and message window buttons.
+fn load_layout(
+    assets: &crate::assets::Assets,
+    layout: &mut crate::ui::Layout,
+) -> crate::Result<()> {
+    layout.load_common_bar(assets)?;
+    layout.sheet_title = Some(crate::ui::SheetTitle {
+        main: Vec::new(),
+        extras: Vec::new(),
+        sheet: title::TRIAL_SHEET,
+        localized: false,
+        unlocks: &title::UNLOCKS,
+        result: Some(title::result),
+        fade_ms: 0,
+    });
+    layout.shinsou = true;
+    Ok(())
 }

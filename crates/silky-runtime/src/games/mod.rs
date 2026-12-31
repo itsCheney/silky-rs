@@ -35,7 +35,7 @@ use silky_format::map::MapFile;
 use silky_vm::native::GAME;
 use silky_vm::{Flow, Value, Vm};
 
-use crate::assets::{localized_name, Language};
+use crate::assets::{localized_name, Assets, Language};
 use crate::canvas::Canvas;
 use crate::host::{host_error, Extras, Jolt, Pause, Runtime};
 use crate::render::TextLayout;
@@ -43,7 +43,7 @@ use crate::scene::Character;
 use crate::screens::Screen;
 use crate::session::Session;
 use crate::system::Settings;
-use crate::ui::Button;
+use crate::ui::{Button, Layout};
 use crate::Result;
 
 /// What a title tells the engine in values and small functions, one per
@@ -69,6 +69,9 @@ pub(crate) struct Spec {
     pub save_records: bool,
     /// What a loaded state still needs, the VM included.
     pub after_load: fn(&mut Runtime, &mut Vm),
+    /// Loads the game's title menu sheet and message window buttons into
+    /// an empty layout.
+    pub layout: fn(&Assets, &mut Layout) -> Result<()>,
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
@@ -110,8 +113,14 @@ const UNKNOWN: Spec = Spec {
     global_bytes: &[],
     save_records: false,
     after_load: |_, _| {},
+    layout: common_layout,
     nothing_to_do: |_, _| false,
 };
+
+/// The first game's interface: its window buttons, and no title sheet.
+pub(crate) fn common_layout(assets: &Assets, layout: &mut Layout) -> Result<()> {
+    layout.load_common_bar(assets)
+}
 
 /// A pause that belongs to one game, inside [`Pause::Game`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

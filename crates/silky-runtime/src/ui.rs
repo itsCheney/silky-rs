@@ -1031,32 +1031,32 @@ impl SheetTitle {
 
 /// Screen layout of the interface, loaded once per game.
 pub struct Layout {
-    language: Language,
+    pub(crate) language: Language,
     /// Message window buttons from `mes_o.area`, close button moved to
     /// screen coordinates.
-    bar: Vec<Area>,
+    pub(crate) bar: Vec<Area>,
     /// Tooltip lines of those buttons (`MesButtonHelp.map`).
-    bar_help: Option<crate::assets::HelpLines>,
+    pub(crate) bar_help: Option<crate::assets::HelpLines>,
     /// Set for きまぐれテンプテーション2, whose interface differs.
-    kimaten2: Option<Kimaten2>,
+    pub(crate) kimaten2: Option<Kimaten2>,
     /// Title menu from fixed sheet cells, for games that have one.
-    sheet_title: Option<SheetTitle>,
+    pub(crate) sheet_title: Option<SheetTitle>,
     /// 景の海のアペイリア: the message window buttons sit in a ring.
-    ring: Option<Ring>,
+    pub(crate) ring: Option<Ring>,
     /// 同級生 Remake's message window buttons.
     pub(crate) douk: Option<DoukBar>,
     /// きまぐれテンプテーション's message window buttons.
-    k1: Option<crate::games::kimaten1::window::Bar>,
+    pub(crate) k1: Option<crate::games::kimaten1::window::Bar>,
     /// なないろリンカネーション's message window buttons.
-    nanairo: Option<crate::games::nanairo::window::Bar>,
-    doujin: Option<crate::games::doujin::window::Bar>,
+    pub(crate) nanairo: Option<crate::games::nanairo::window::Bar>,
+    pub(crate) doujin: Option<crate::games::doujin::window::Bar>,
     /// リルカは幾重に夜を彩る's message window buttons.
-    riruka: Option<crate::games::riruka::window::Bar>,
+    pub(crate) riruka: Option<crate::games::riruka::window::Bar>,
     /// バタフライシーカー's message window buttons.
-    bs: Option<crate::games::butterflyseeker::window::Bar>,
+    pub(crate) bs: Option<crate::games::butterflyseeker::window::Bar>,
     /// シンソウノイズ ～受信探偵の事件簿～: its title menu and the bytes
     /// kept across games (CG seen bits, unlock flags, endings).
-    shinsou: bool,
+    pub(crate) shinsou: bool,
 }
 
 /// Message window buttons of 景の海のアペイリア, from the executable: the
@@ -1094,7 +1094,7 @@ impl Ring {
     const WAIT_POS: (i32, i32) = (1204, 640);
     const WAIT_FRAME_MS: u64 = 200;
 
-    fn load(assets: &Assets) -> Result<Self> {
+    pub(crate) fn load(assets: &Assets) -> Result<Self> {
         let title = assets.game().title;
         let row = (title == silky_format::game::Title::Kanoseka)
             .then(|| crate::games::kanoseka::window::Buttons::load(assets))
@@ -1272,7 +1272,7 @@ impl DoukBar {
     const WAIT_POS: (i32, i32) = (1723, 996);
     const WAIT_FRAME_MS: u64 = 150;
 
-    fn load(assets: &Assets) -> Result<Self> {
+    pub(crate) fn load(assets: &Assets) -> Result<Self> {
         use crate::games::doukyuusei::window::TOP;
         let mut buttons = Vec::new();
         for a in area::parse(&assets.data("mes_o.area")?)? {
@@ -1417,7 +1417,7 @@ impl Cell {
 }
 
 /// Interface of きまぐれテンプテーション2.
-struct Kimaten2 {
+pub(crate) struct Kimaten2 {
     title: Kimaten2Title,
     /// Message window buttons (`mes_o.area`, `message_p.akb`).
     bar: Vec<Cell>,
@@ -1491,7 +1491,7 @@ impl Kimaten2 {
     const WAIT_FRAME_MS: u64 = 150;
     const WAIT_SPEAKER: u32 = 3;
 
-    fn load(assets: &Assets) -> Result<Self> {
+    pub(crate) fn load(assets: &Assets) -> Result<Self> {
         let window = crate::games::kimaten2::window::TOP;
         let mut bar = Vec::new();
         for a in area::parse(&assets.data("mes_o.area")?)? {
@@ -2288,106 +2288,28 @@ impl Layout {
     }
 
     pub fn load(assets: &Assets, language: Language) -> Result<Self> {
-        if assets.game().title == silky_format::game::Title::Kimaten2 {
-            return Ok(Self {
-                language,
-                bar: Vec::new(),
-                bar_help: None,
-                kimaten2: Some(Kimaten2::load(assets)?),
-                sheet_title: None,
-                ring: None,
-                douk: None,
-                k1: None,
-                nanairo: None,
-                doujin: None,
-                riruka: None,
-                bs: None,
-                shinsou: false,
-            });
-        }
-        if assets.game().title.is_apeiria() {
-            return Ok(Self {
-                language,
-                bar: Vec::new(),
-                bar_help: None,
-                kimaten2: None,
-                sheet_title: Some(
-                    if assets.game().title == silky_format::game::Title::Kotonatsu {
-                        SheetTitle::load_kotonatsu()
-                    } else if assets.game().title == silky_format::game::Title::Kanoseka {
-                        SheetTitle::load_kanoseka()
-                    } else {
-                        SheetTitle::load_apeiria(assets)?
-                    },
-                ),
-                ring: Some(Ring::load(assets)?),
-                douk: None,
-                k1: None,
-                nanairo: None,
-                doujin: None,
-                riruka: None,
-                bs: None,
-                shinsou: false,
-            });
-        }
-        if assets.game().title == silky_format::game::Title::Doukyuusei {
-            return Ok(Self {
-                language,
-                bar: Vec::new(),
-                bar_help: None,
-                kimaten2: None,
-                sheet_title: Some(SheetTitle::load_doukyuusei(assets)?),
-                ring: None,
-                douk: Some(DoukBar::load(assets)?),
-                k1: None,
-                nanairo: None,
-                doujin: None,
-                riruka: None,
-                bs: None,
-                shinsou: false,
-            });
-        }
-        if assets.game().title == silky_format::game::Title::Kimaten1 {
-            return Ok(Self {
-                language,
-                bar: Vec::new(),
-                bar_help: None,
-                kimaten2: None,
-                sheet_title: None,
-                ring: None,
-                douk: None,
-                k1: Some(crate::games::kimaten1::window::Bar::load(assets)?),
-                nanairo: None,
-                doujin: None,
-                riruka: None,
-                bs: None,
-                shinsou: false,
-            });
-        }
-        let nanairo = if assets.game().title == silky_format::game::Title::Nanairo {
-            Some(crate::games::nanairo::window::Bar::load(assets)?)
-        } else {
-            None
+        let mut layout = Self {
+            language,
+            bar: Vec::new(),
+            bar_help: None,
+            kimaten2: None,
+            sheet_title: None,
+            ring: None,
+            douk: None,
+            k1: None,
+            nanairo: None,
+            doujin: None,
+            riruka: None,
+            bs: None,
+            shinsou: false,
         };
-        let sheet_title = match assets.game().title {
-            silky_format::game::Title::Nanairo => Some(SheetTitle::load_nanairo(assets)?),
-            silky_format::game::Title::Riruka => Some(crate::games::riruka::title::load(assets)?),
-            silky_format::game::Title::Doujin => Some(SheetTitle::load_doujin(assets)?),
-            silky_format::game::Title::ButterflySeeker
-            | silky_format::game::Title::ChaosNightmare => {
-                Some(SheetTitle::load_butterflyseeker(assets)?)
-            }
-            silky_format::game::Title::ShinsouNoise => Some(SheetTitle {
-                main: Vec::new(),
-                extras: Vec::new(),
-                sheet: crate::games::shinsounoise::title::TRIAL_SHEET,
-                localized: false,
-                unlocks: &crate::games::shinsounoise::title::UNLOCKS,
-                result: Some(crate::games::shinsounoise::title::result),
-                fade_ms: 0,
-            }),
-            _ => None,
-        };
+        (crate::games::spec(assets.game().title).layout)(assets, &mut layout)?;
+        Ok(layout)
+    }
+
+    /// The message window buttons of the games that share the first one's:
+    /// `mes_o.area` up to the close button, and their help lines.
+    pub(crate) fn load_common_bar(&mut self, assets: &Assets) -> Result<()> {
         // A game not known yet may have no `mes_o.area`: no buttons then.
         let mut bar = if assets.exists(silky_format::game::Kind::Data, "mes_o.area") {
             area::parse(&assets.data("mes_o.area")?)?
@@ -2401,33 +2323,9 @@ impl Layout {
                 a.bottom += CLOSE_AREA_TOP;
             }
         }
-        Ok(Self {
-            language,
-            bar,
-            bar_help: crate::assets::HelpLines::load(assets, "MesButtonHelp"),
-            kimaten2: None,
-            sheet_title,
-            ring: None,
-            douk: None,
-            k1: None,
-            nanairo,
-            doujin: if assets.game().title == silky_format::game::Title::Doujin {
-                Some(crate::games::doujin::window::Bar::load(assets)?)
-            } else {
-                None
-            },
-            riruka: if assets.game().title == silky_format::game::Title::Riruka {
-                Some(crate::games::riruka::window::Bar::load(assets)?)
-            } else {
-                None
-            },
-            bs: if assets.game().title.is_butterfly() {
-                Some(crate::games::butterflyseeker::window::Bar::load(assets)?)
-            } else {
-                None
-            },
-            shinsou: assets.game().title == silky_format::game::Title::ShinsouNoise,
-        })
+        self.bar = bar;
+        self.bar_help = crate::assets::HelpLines::load(assets, "MesButtonHelp");
+        Ok(())
     }
 
     /// Value the title menu call returns to the script for an entry (see

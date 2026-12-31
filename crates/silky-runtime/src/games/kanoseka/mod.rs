@@ -22,6 +22,7 @@ mod window_session;
 /// Built from nearly the same code as 景の海のアペイリア's.
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     text_layout: window::text_layout,
+    layout: load_layout,
     defaults,
     ..crate::games::apeiria::SPEC
 };
@@ -38,4 +39,14 @@ pub(crate) fn defaults(s: &mut crate::system::Settings) {
     s.punctuation_pause = true;
     s.fixed_window = true;
     s.tooltips = true;
+}
+
+/// The game's title menu sheet and message window buttons.
+fn load_layout(
+    assets: &crate::assets::Assets,
+    layout: &mut crate::ui::Layout,
+) -> crate::Result<()> {
+    layout.sheet_title = Some(crate::ui::SheetTitle::load_kanoseka());
+    layout.ring = Some(crate::ui::Ring::load(assets)?);
+    Ok(())
 }
