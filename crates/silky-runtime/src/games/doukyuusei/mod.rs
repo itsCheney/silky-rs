@@ -332,3 +332,8 @@ pub enum Screen {
     /// The flag list and calendar.
     Flag(flaglist::FlagScreen),
 }
+
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    screen: (1920, 1080),
+    nothing_to_do: commands::nothing_to_do,
+};

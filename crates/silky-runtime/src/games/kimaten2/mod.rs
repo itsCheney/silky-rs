@@ -209,3 +209,8 @@ pub enum Screen {
     /// The costume screen.
     Costume(archive::CostumeScreen),
 }
+
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    nothing_to_do: |_, _| false,
+};

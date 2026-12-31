@@ -61,3 +61,8 @@ pub enum Screen {
     /// The reasoning board (`Game.111`).
     Reasoning,
 }
+
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    nothing_to_do: commands::nothing_to_do,
+};

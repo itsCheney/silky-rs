@@ -2039,26 +2039,7 @@ impl Host for Runtime {
                     self.handled += 1;
                     return Ok(Flow::Continue);
                 }
-                let no_op = match title {
-                    Title::Fuyukuru => crate::games::fuyukuru::commands::nothing_to_do(class, sub),
-                    Title::Riruka => crate::games::riruka::commands::nothing_to_do(class, sub),
-                    Title::Apeiria | Title::Casablanca | Title::Kotonatsu | Title::Kanoseka => {
-                        crate::games::apeiria::commands::nothing_to_do(class, sub)
-                    }
-                    Title::Kimaten1 => crate::games::kimaten1::commands::nothing_to_do(class, sub),
-                    Title::Nanairo => crate::games::nanairo::commands::nothing_to_do(class, sub),
-                    Title::ShinsouNoise => {
-                        crate::games::shinsounoise::commands::nothing_to_do(class, sub)
-                    }
-                    Title::Doujin => crate::games::doujin::commands::nothing_to_do(class, sub),
-                    Title::ButterflySeeker | Title::ChaosNightmare => {
-                        crate::games::butterflyseeker::commands::nothing_to_do(class, sub)
-                    }
-                    // Select.0(-1): the engine readies the layers its
-                    // selection bars are drawn on.
-                    Title::Doukyuusei => class == native::SELECT && sub == 0,
-                    _ => false,
-                };
+                let no_op = old_nothing_to_do(title, class, sub);
                 if no_op {
                     if native::returns_value(title, &self.assets.game().engine, class, sub) {
                         vm.push(0);
@@ -2148,6 +2129,27 @@ fn scene_skip_on(values: &HashMap<String, i32>, jump: bool) -> bool {
 /// Whether the configuration values hold the scene skip setting on.
 fn scene_skip_set(values: &HashMap<String, i32>) -> bool {
     values.get("/Config/SceneSkip") == Some(&1)
+}
+
+pub(crate) fn old_nothing_to_do(title: Title, class: i32, sub: i32) -> bool {
+    match title {
+        Title::Fuyukuru => crate::games::fuyukuru::commands::nothing_to_do(class, sub),
+        Title::Riruka => crate::games::riruka::commands::nothing_to_do(class, sub),
+        Title::Apeiria | Title::Casablanca | Title::Kotonatsu | Title::Kanoseka => {
+            crate::games::apeiria::commands::nothing_to_do(class, sub)
+        }
+        Title::Kimaten1 => crate::games::kimaten1::commands::nothing_to_do(class, sub),
+        Title::Nanairo => crate::games::nanairo::commands::nothing_to_do(class, sub),
+        Title::ShinsouNoise => crate::games::shinsounoise::commands::nothing_to_do(class, sub),
+        Title::Doujin => crate::games::doujin::commands::nothing_to_do(class, sub),
+        Title::ButterflySeeker | Title::ChaosNightmare => {
+            crate::games::butterflyseeker::commands::nothing_to_do(class, sub)
+        }
+        // Select.0(-1): the engine readies the layers its
+        // selection bars are drawn on.
+        Title::Doukyuusei => class == native::SELECT && sub == 0,
+        _ => false,
+    }
 }
 
 #[cfg(test)]

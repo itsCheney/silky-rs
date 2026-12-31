@@ -60,3 +60,8 @@ mod tests {
         assert!((heffect_gain(167) - 10f32.powf(-1.75)).abs() < 1e-6);
     }
 }
+
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    nothing_to_do: commands::nothing_to_do,
+};

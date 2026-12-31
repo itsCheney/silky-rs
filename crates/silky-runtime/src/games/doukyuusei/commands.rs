@@ -744,3 +744,10 @@ impl Runtime {
         found.map(i32::from)
     }
 }
+
+/// Calls its program takes with nothing to show for them here.
+pub(crate) fn nothing_to_do(class: i32, sub: i32) -> bool {
+    // Select.0(-1): the engine readies the layers its selection bars are
+    // drawn on.
+    class == silky_vm::native::SELECT && sub == 0
+}

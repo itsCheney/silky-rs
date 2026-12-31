@@ -17,3 +17,6 @@ pub mod staff;
 pub mod tables;
 pub mod title;
 pub mod window;
+
+/// Built from nearly the same code as 景の海のアペイリア's.
+pub(crate) const SPEC: crate::games::Spec = crate::games::apeiria::SPEC;

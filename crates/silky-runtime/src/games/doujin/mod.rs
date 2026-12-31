@@ -16,3 +16,8 @@ pub(crate) fn movie_file(game: &silky_format::game::Game, name: &str) -> Option<
     }
     game.file(name)
 }
+
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    nothing_to_do: commands::nothing_to_do,
+};

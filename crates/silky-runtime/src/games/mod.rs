@@ -42,6 +42,43 @@ use crate::session::Session;
 use crate::ui::Button;
 use crate::Result;
 
+/// What a title tells the engine in values and small functions, one per
+/// title, kept in the module of the game whose program it is (see [`spec`]).
+/// A field replaces a choice the shared code made between titles; a single
+/// odd case stays a condition there, or a function of the game's module.
+pub(crate) struct Spec {
+    /// The size the game lays its screen out in.
+    pub screen: (u32, u32),
+    /// Whether the game's program takes a `class.sub` call and has nothing
+    /// to show for it here.
+    pub nothing_to_do: fn(i32, i32) -> bool,
+}
+
+/// The description of a title.
+pub(crate) fn spec(title: Title) -> &'static Spec {
+    match title {
+        Title::Fuyukuru => &fuyukuru::SPEC,
+        Title::Kimaten1 => &kimaten1::SPEC,
+        Title::Kimaten2 => &kimaten2::SPEC,
+        Title::Apeiria | Title::Casablanca => &apeiria::SPEC,
+        Title::Doukyuusei => &doukyuusei::SPEC,
+        Title::Nanairo => &nanairo::SPEC,
+        Title::Doujin => &doujin::SPEC,
+        Title::ButterflySeeker | Title::ChaosNightmare => &butterflyseeker::SPEC,
+        Title::Kotonatsu => &kotonatsu::SPEC,
+        Title::Kanoseka => &kanoseka::SPEC,
+        Title::Riruka => &riruka::SPEC,
+        Title::ShinsouNoise => &shinsounoise::SPEC,
+        Title::Unknown => &UNKNOWN,
+    }
+}
+
+/// A game not known yet.
+const UNKNOWN: Spec = Spec {
+    screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    nothing_to_do: |_, _| false,
+};
+
 /// A pause that belongs to one game, inside [`Pause::Game`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GamePause {
@@ -789,5 +826,44 @@ mod tests {
         // Names with no number are all the same character.
         assert_eq!(id("ch08_02_03.akb"), id("ch11_01_00.akb"));
         assert_ne!(id("ch01_01_00.akb"), id("ch02_01_00.akb"));
+    }
+}
+
+#[cfg(test)]
+mod spec_tests {
+    use super::*;
+
+    const TITLES: [Title; 15] = [
+        Title::Fuyukuru,
+        Title::Kimaten1,
+        Title::Kimaten2,
+        Title::Apeiria,
+        Title::Casablanca,
+        Title::Doukyuusei,
+        Title::Nanairo,
+        Title::Doujin,
+        Title::ButterflySeeker,
+        Title::ChaosNightmare,
+        Title::Kotonatsu,
+        Title::Kanoseka,
+        Title::Riruka,
+        Title::ShinsouNoise,
+        Title::Unknown,
+    ];
+
+    #[test]
+    fn spec_matches_old_screen_size_and_no_ops() {
+        for t in TITLES {
+            assert_eq!(spec(t).screen, crate::screen_size(t), "{t:?}");
+            for class in 0..64 {
+                for sub in -2..4096 {
+                    assert_eq!(
+                        (spec(t).nothing_to_do)(class, sub),
+                        crate::host::old_nothing_to_do(t, class, sub),
+                        "{t:?} {class}.{sub}"
+                    );
+                }
+            }
+        }
     }
 }

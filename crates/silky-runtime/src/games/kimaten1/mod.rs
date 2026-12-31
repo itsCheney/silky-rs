@@ -37,3 +37,8 @@ pub use chrome::BarFacts;
 pub use commands::SHARED_COMMANDS;
 pub use notice::Notices;
 pub use screen::{Click, Look, Screen};
+
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    nothing_to_do: commands::nothing_to_do,
+};
