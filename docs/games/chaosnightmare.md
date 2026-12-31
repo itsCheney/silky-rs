@@ -2,52 +2,42 @@
 
 English | [简体中文](chaosnightmare.zh-CN.md)
 
-The fan disc of [バタフライシーカー](butterflyseeker.md), Japanese build 2018 (Silky's Plus). The runtime knows the game by `ChaosNightmare.exe` in its folder. It is the same engine and the same `Game` commands as the first game with a handful of additions, so this page only lists what differs; everything else is on the first game's page. Engine profile: [engine-2017](../builds/engine-2017.md). The `Game` commands: [game-commands.md](../game-commands.md#バタフライシーカー).
+The fan disc of [バタフライシーカー](butterflyseeker.md), Japanese build 2018 (Silky's Plus). The program is `ChaosNightmare.exe`, version 1.0.0.0, linked 2018-08-19 22:52:54 UTC with Visual Studio 2013 (linker 12.0), 3,503,104 bytes, SHA-256 `89f911d627195c7d9a395adfb786cac439c4861c7fa03cdb7f7cdc08a15a600a`. Engine profile: [engine-2017](../builds/engine-2017.md). Its `Game` commands: [game-commands.md](../game-commands.md#バタフライシーカー).
 
-## Build
+The whole story runs, from the title through `S42.MES` (some 7,700 lines), with no engine call left undone. It shares the engine and commands of the first game, so this page lists only what differs.
 
-| Version | Linked (UTC) | Size | SHA-256 |
-| --- | --- | --- | --- |
-| 1.0.0.0 | 2018-08-19 22:52:54 | 3,503,104 | `89f911d627195c7d9a395adfb786cac439c4861c7fa03cdb7f7cdc08a15a600a` |
-
-Linked with Visual Studio 2013 (linker 12.0).
-
-## Folder
-
-`Script.arc` (with `LIBLARY.LIB`), `data.arc`, `layer.arc`, `effect.arc`, `movie.arc`, `music.arc` and `voice.arc` next to the program. On the disc they are in the `image` folder, and silky-rs also opens the disc image itself ([running.md](../running.md#disc-images)).
+The archives sit next to the program: `Script.arc` (with `LIBLARY.LIB`), `data.arc`, `layer.arc`, `effect.arc`, `movie.arc`, `music.arc` and `voice.arc`. On the disc they are in `image`, and silky-rs also opens the [disc image](../running.md#disc-images).
 
 ## What works
 
-The whole story, from the title through `S42.MES`: some 7,700 lines, with no engine call left undone. What is new against the first game:
+The story was compared with the original under Wine by replaying its random play ([trace.md](../trace.md)): 44,167 engine calls agree, except the random logo sound, a wait loop and lines that follow other answers in two deductions of `S23.MES`.
 
-- **Choices** (`CNormalSelect`): a list of five or more is shown four to a page, with a ▲ bar over it and a ▼ bar under it.
-- **Search select, 20.6 to 20.8**: a third kind of screen beside the two of the first game. Each pick is judged on its own: the call returns 6 once the key is complete, 7 for skip, and else the number of the option picked.
-- **Puzzles, 21.3 to 21.5**: the sentence starts out filled with keywords in brackets, some of them wrong. The player drags a keyword from the clouds onto a bracket to swap the two, and 確定 checks the lot. The keywords are red; the brackets blink white and red every 0.4 s and go from the ones found right.
-- **Puzzles, 21.6 to 21.8**: no clouds. The player finds the words hidden in the text and clicks them; the call returns the number of the word found, 4 for 解決 and 5 for skip.
-- The eleven puzzles of the disc are kept in code (`games/chaosnightmare/puzzles.rs`), as those of the first game are.
-- **Tutorials**: two more screens, `25(4)` and `25(5)`.
-- **Slides**: `1002.3` moves `bg20c.akb` and then `bg20.akb` across the screen at twice their size, `1002.4(direction, picture)` one picture of the script's choice. Both take 640 frames and the script waits.
-- **Staff roll (990)**: `staff00.akb`, `staff01_00.akb` and `staff_09.akb` in turn, with the credits in one tall picture (`staff_08.akb`) rising from 13.7 s to 139.7 s. It ends at 149 s.
-- **Standing characters**: names that start with `j` follow the size too.
-- **Title**: the extras panel has four entries (CG, scene and music mode, 捜査手帳), and the menu answers 258 to 260 for the first three.
-- **Extras (30 to 32)**: three modes and no ending list; music starts with `op_short_inst.wav`.
-  - CG mode: 23 entries on two pages, 224 pictures.
-  - Scene mode: two scenes on one page, in larger cells.
-  - Music mode: 26 tracks, `bata_02.wav` to `bata_24.wav`, then `op_short_inst.wav`, `op_short.wav` and `ed_short.wav`.
+- **Choices**: five or more show four to a page with ▲ and ▼ bars. Page bars not compared.
+- **Search select 20.6 to 20.8**: a third kind, judging each pick. Not compared on screen.
+- **Swap puzzles** (21.3 to 21.5): drag keywords onto wrong brackets, then 確定. Screenshots of the puzzle and its tutorial match.
+- **Find puzzles** (21.6 to 21.8): click the words hidden in the text. Look not compared.
+- **Tutorials** 25(4) and 25(5).
+- **Slides** (`1002.3`, `1002.4`) and **staff roll**: screenshots match.
+- **Extras**: CG mode (23 entries, 224 pictures), scene mode (two scenes), music mode (26 tracks). No ending list. Read from the program, not compared.
+- **Title**: the extras panel also has 捜査手帳.
 
-To play it through headless with the staff roll, answer the choices in turn: a deduction asks again until the right option is taken, so a run that always takes the first one never gets out of `S32.MES`.
+## Notes
+
+- The disc's eleven puzzles are kept in code (`games/chaosnightmare/puzzles.rs`).
+- Music mode plays `op_short_inst.wav` first; its list is `bata_02.wav` to `bata_24.wav`, `op_short_inst.wav`, `op_short.wav`, `ed_short.wav`.
+- Standing characters whose names start with `j` follow the size too.
+- For a headless run to the staff roll, cycle through the choices: a deduction repeats until answered right, so always taking the first never leaves `S32.MES`.
 
 ```sh
 silky-run snap <game folder> --xml /Config/Movie/Play=0 --lines 9999 --path 0,1,2,3,4,5,0,1,2,3,4,5,...
 ```
 
-Compared with the original under Wine over the whole story, from the title to the staff roll: the original was played at random and its answers replayed ([trace.md](../trace.md)). All 44,167 engine calls compared agree, except the random logo sound, a wait loop and the lines that follow from other answers in two deductions of `S23.MES`. Screenshots of the slides, the swap puzzle, its tutorial and the staff roll match too. The extras, the find puzzle's look, the third kind of search select and the choice list's page bars come from the executable's code and have not been compared on screen.
-
 ## Not done yet
 
-- Its own save, load, settings and backlog screens: the buttons do nothing yet. The quick save and the auto save points work.
-- The mouse wheel and the arrow keys in the extras, as in the first game.
+- Its own save, load, settings and backlog screens: the buttons do nothing. Quick save and the auto save points work.
+- The mouse wheel and arrow keys in the extras, as in the first game.
 - The slides are not shortened when `/Config/DisplayEffect/Speed` is 1.
+- The extras, the find puzzle's look, the third search select and the choice page bars are not compared on screen.
 
 ## Where things are in the executable
 

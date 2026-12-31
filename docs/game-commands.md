@@ -42,7 +42,7 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | --- | --- | --- | --- |
 | `14` | | Auto save point | Scripts |
 | `111.rule(colour, time)` | | Fade out to a colour through a rule mask | Read |
-| `112.mode(time)` | | White wipe into (0) and out of (1, 2) the future scenes; the picture does not shrink here | Read |
+| `112.mode(time)` | | White wipe into (0) and out of (1, 2) the future scenes; the picture shrinks or grows while turning | Read |
 | `113` | | Heartbeat zoom | Read |
 | `114` | | Slash flash | Read |
 | `115.0`, `115.1` | | Snow on, off | Read |
@@ -117,7 +117,7 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | `10.4` | | Scene start: ends a running jump of the bar's jump button | Read |
 | `10.17(number)` | | A number kept on the model, not used | Read |
 | `40.0(frames, size, file, file, slot)`, `40.12(…)` | | Standing E-mote model in a slot | Compared |
-| `40.1(slot, extra, face)`, `40.15(pose, slot)`, `40.14(timeline, slot)` | | Face, pose, `a` timeline | Read |
+| `40.1(slot, extra, face)`, `40.15(pose, slot)`, `40.14(timeline, slot)`, `40.13` | | Face, pose, `a` timeline, following pose | Read |
 | `40.8(dy, dx, slot)` | | Move a model | Read |
 | `40.3(frames, slot)`, `40.4(frames)` | | Remove one, remove all | Read |
 | `40.16(file)` | | Mouth track of the voice | Read |
@@ -138,10 +138,11 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | `12.5`, `12.6`, `12.7`, `12.8(picture)` | | Show, hide, empty the face window; show a whole picture | Read |
 | `13.0(time, size, name, slot)` | | Standing character | Read |
 | `13.1(time, slot)`, `13.7(time)` | | Remove one, remove all | Read |
-| `13.5(flag, slot, name)` | | Expression layer; what the flag changes is not known | Read |
+| `13.5(flag, slot, name)` | | Expression layer; the original does not read the flag | Read |
 | `13.9(size, slot)` | | Zoom to a size, here at once | Read |
 | `13.2` | | Crossfade every change over the longest time given | Read |
-| `13.6`, `13.8`, `13.11` to `13.15` | | Side, effects, flags, motion: accepted, not drawn | Read |
+| `13.6`, `13.8` | | Which figure overlaps which; slide to another slot's place | Read |
+| `13.10` to `13.15` | | Bow (10, 11), hop or sway (12), glow on (13) and off (14), glow of two figures (15) | Read |
 | `14.10(name)`, `14.1(slot, name)` | | CG registry: the picture, a layer of it | Read |
 | `14.11`, `14.5`, `14.7(time)` | | Register the combination | Read |
 | `14.4`, `14.2`, `14.3` | | Start of a scene picture, clearing name tables: nothing to keep | Read |
@@ -153,11 +154,11 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | `27` | | Message window start up | Read |
 | `22.1`, `22.2` | | Sparkle picture (`kirara.akb`): put up opaque at 1.2 times about (640, 360); flash out over 16 frames, shrinking to 1.0 times; the script waits | Read |
 | `23.0(from, to, _)` | | Moves the picture in sprite 2 sideways a pixel a frame from window position `from` to `to`; the script waits. The direction is assumed | Read |
-| `1001.0`, `1001.1` | | Event picture: grows to 1.2 times over 16 frames, an effect picture fades in and repeats; the end fades both out over 24 frames. Both wait | Read |
-| `1002.0(name, frames)`, `1002.1(frames)` | | Scene movie fades in and out, the script waits. Movies are not decoded; the picture of the same name stands in | Read |
-| `1002.3(name, frames)`, `1002.4(frames)` | | The same for an effect movie; nothing is drawn, the time passes | Read |
+| `1001.0`, `1001.1` | | A half clear copy of the screen at 1.2 times shrinks over 16 frames; an effect picture or movie fades in over 24 frames and stays | Read |
+| `1002.0(name, frames)`, `1002.1(frames)` | | Scene movie fades in and out, the script waits. With movies off the picture of the same name stands in | Read |
+| `1002.3(name, frames)`, `1002.4(frames)` | | The same for an effect movie | Read |
 | `1003.0(name, frames)`, `1003.1(frames)` | | Effect picture fades in and out, the script waits | Read |
-| `1005.0`, `1005.1` | | Effect picture fades in over 64 frames (the script waits) and scrolls up a row a frame; the end stops the scroll and fades it out over 96 frames | Read |
+| `1005.0`, `1005.1` | | Effect picture fades in over 64 frames (the script waits) and scrolls up a row a frame; the end fades it out over 96 frames while it keeps scrolling | Read |
 | `1006` subs 0, 1, 2, 3, 7 to 14, 17 to 20, 30 (20 waits) | | Event animator: bobbing figure, pan, swaying figure, big turning picture, scrolling beam of light. Not waiting, except sub 20 (128 frames). Some numbers are approximate (see the game's page) | Read |
 | `1006.4`, `1006.5`, `1006.6` | | Dissolve into the picture on sprite 2 (about 0.2 s); fade away (16 frames); wipe away through rule 18 (16 frames). The script waits | Read |
 | `34(staff picture, strip)` | 0 | Staff roll with `31.WAV`: 130.33 s, the script waits; only Escape, Delete, keypad 0 or the secondary click end it, and only while bit 11 of global 55 is set. The closing picture (with the last page or the logo) stays as the screen after it | Read |
@@ -167,7 +168,8 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | `3` | | Quit: the yes or no box (`ExitDialog.akb`); yes ends the game, no goes on | Read |
 | `17` | | Auto save (unless `/Config/AutoSave/Enable` is 0); written at the next message | Read |
 | `40(kind)` | | Trial notice; its area files are not in the archives, so nothing is shown | Read |
-| `39`, `1004`, `1007` to `1009` | | Accepted, nothing drawn or started | Read |
+| `39` | | The calendar | Read |
+| `1004`, `1007` to `1009` | | Accepted, nothing drawn or started | Read |
 
 ## 先輩が私の妄想にドージンする
 
@@ -191,7 +193,7 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | `1007` | | Pictures that change with the voice line, from `.vo` files | Read |
 | `1009` | 1 while the message window is skipping, else 0 | Only asks; changes nothing. The scene skip loop of `LIBLARY.LIB` ends on it | Read |
 
-Accepted with nothing to do: `13.18`, `993` apart from `993.1`, `1003`, `961.1`, `12.7`, `10.4`, `10.5` and `10.16`. Movies (`do-jin*.dat`) are not played yet.
+Accepted with nothing to do: `13.18`, `993` apart from `993.1`, `1003`, `961.1`, `12.7`, `10.4`, `10.5` and `10.16`. Movies (`do-jin*.dat`) play with the `ffmpeg` feature.
 
 ## バタフライシーカー
 
@@ -201,7 +203,7 @@ Accepted with nothing to do: `13.18`, `993` apart from `993.1`, `1003`, `961.1`,
 | --- | --- | --- | --- |
 | `10.6`, `10.7`, `10.9`, `10.11`, `10.14` | | Portrait, as the common set | Read |
 | `10.4`, `10.5` | | Scene skip point, setting off: nothing to do | Read |
-| `10.15` | | Five blinks of the click-wait icon, 0.4 s each: a 2 s wait, nothing drawn | Read |
+| `10.15` | | Five blinks of the notebook icon, 0.4 s each; the script waits the 2 s | Read |
 | `11(name)` | | Speaker name plate, as the common set | Read |
 | `12.0`, `12.1`, `12.2`, `12.3`, `12.11` | | Pictures, as the common set | Read |
 | `12.10(name)`, `12.12(slot, name)` | | Picture names for the CG mode only: counted as seen, nothing drawn | Read |
@@ -214,9 +216,9 @@ Accepted with nothing to do: `13.18`, `993` apart from `993.1`, `1003`, `961.1`,
 | `18.0` to `18.5` | | Monitor overlay with rolling scan lines. 18.3 and 18.5 grow and shrink it in 4 frames and wait; 18.4 shows it, no wait. Skipped when scene skip is on (not 18.0, 18.1) | Read, partly provisional |
 | `19.0(name)` to `19.5(name)` | | Picture centred in the 1280 x 480 band: load, delete, zoom in (4 frames, waits), zoom out (4 frames, waits), show, a second picture over it (32 frames, waits). 19.2, 19.3 and 19.5 skipped when scene skip is on | Read, partly provisional |
 | `20.0`, `20.3`, `20.2`, `20.5` | | Search select screens: create the first or second, destroy it. Nothing to do: the screen lives while `20.1` or `20.4` runs | Read |
-| `20.1(question)`, `20.4(question)` | The answer: 1 right or 解決, 0 wrong, 2 skip | Run the screen over the options the script registered (`Select.0(-1)` clears the list). Picks as many as the key in bytes 0 to 5 holds, 確定 checks them and writes bytes 10 to 15 and 20 to 25. Skip works when raw byte 7600 of the script variables is not zero. Option positions are not measured | Read, `Select.0(-1)` from the scripts |
+| `20.1(question)`, `20.4(question)` | The answer: 1 right or 解決, 0 wrong, 2 skip | Run the screen over the options the script registered (`Select.0(-1)` clears the list). Picks as many as the key in bytes 0 to 5 holds, 確定 checks them and writes bytes 10 to 15 and 20 to 25. Skip works when raw byte 7600 of the script variables is not zero. Option positions compared for the first question | Read, `Select.0(-1)` from the scripts |
 | `21.0(a, b, c)`, `21.2` | | Fill-in-the-blank puzzle: set up puzzle c (0 to 20) in way a (0 and 3 blank by blank, 1 all blanks then 確定, 2 drag out the unneeded condition), destroy. The screen lives from `21.0` to `21.2`; b is not used | Read, Scripts |
-| `21.1(n)` | The answer: 1 right or 解決, 0 wrong, 2 skip | Run the puzzle. Judges against the executable's table (way 0 and 3), against the key in bytes 0 to 5 (way 1) or against bytes 10 and up (way 2), and writes bytes 10 and up, 30 and up, 40 and up, 60 and 70 and up as the executable does. Skip works when raw byte 7600 is not zero. Positions of the sentence and the clouds are not measured | Read |
+| `21.1(n)` | The answer: 1 right or 解決, 0 wrong, 2 skip | Run the puzzle. Judges against the executable's table (way 0 and 3), against the key in bytes 0 to 5 (way 1) or against bytes 10 and up (way 2), and writes bytes 10 and up, 30 and up, 40 and up, 60 and 70 and up as the executable does. Skip works when raw byte 7600 is not zero. Compared on screen for the first puzzle only | Read |
 | `22(a, b, c)` | | The notebook: chapter c (0 to 4, or the byte 899 value), tab b (0 overview, 1 victims, 2 notes), page a. Opens over the scene and waits until closed. Layout from tables in code, driven by flags in bytes 800 and up. Some details provisional | Read |
 | `23.0`, `23.2` | | Case allocation puzzle: set up, destroy. Nothing to do: the screen lives while `23.1` runs | Read |
 | `23.1` | Result: 1 right or 解決, 0 wrong, 2 skip | Eight pictures dragged to the left or right by the key in bytes 0 to 7; 確定 checks them and writes bytes 10 to 17 (1 left, 2 right). Skip works when raw byte 7600 is not zero | Read |

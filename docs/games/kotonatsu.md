@@ -2,26 +2,35 @@
 
 English | [简体中文](kotonatsu.zh-CN.md)
 
-Japanese build, 2018 (シルキーズプラス). The runtime knows the game by `kotonatsu.exe` in its folder. Its program is built from nearly the same code as that of [景の海のアペイリア](apeiria.md), so it runs on the Apeiria module, and this page lists what differs. Engine profile: [engine-2017](../builds/engine-2017.md). The `Game` commands: [game-commands.md](../game-commands.md#言の葉舞い散る夏の風鈴).
-
-## Builds
+Japanese build, 2018 (シルキーズプラス), known by `kotonatsu.exe`. Its program is nearly the same code as [景の海のアペイリア](apeiria.md)'s, so it runs on the Apeiria module; this page lists what differs. Engine profile: [engine-2017](../builds/engine-2017.md). `Game` commands: [game-commands.md](../game-commands.md#言の葉舞い散る夏の風鈴). The whole game plays.
 
 | Copy | Version | Linked (UTC) | Size | SHA-256 |
 | --- | --- | --- | --- | --- |
 | Package disc | 1.0.0.0 | 2018-12-09 23:04:52 | 1,913,344 | `f573c3ad5ac4e9424b7cd993e40f67b7ad7346acaa5f7bd8b22cba352e749247` |
 | Official update 1.0.1.0 | 1.0.1.0 | 2018-12-11 04:48:07 | 1,912,320 | `16ceb65bcb5e04f63d9d9f83a79234a25c4aab7c6f15b6394db7f2670c7a4cfc` |
 
-Both are linked with Visual Studio 2013 (linker 12.0). The addresses and comparisons on this page are those of 1.0.1.0.
+Both use linker 12.0 (Visual Studio 2013). Addresses and comparisons are those of 1.0.1.0.
 
-## Folder
+## What works
 
-`Script.arc`, `data.arc`, `layer.arc`, `effect.arc`, `movie.arc`, `music.arc` and `voice.arc` next to the program. The update adds `script02.arc` and `voice02.arc` and a new program. To play the updated game, unpack the disc image with `silky-tool disc` and copy the update's files over the game's folder ([running.md](../running.md#disc-images)).
+- Message window, name plate, portrait, choices and title menu (おまけ list, 夏の卒業式 entry, falling leaves): compared by screenshots.
+- Settings, sound, save, load and backlog, by [Apeiria's code](apeiria.md#settings-sound-save-load-and-backlog): compared. BGM starts at 75 %.
+- Extras (83 CG entries, 13 scenes, 30 tracks): lists compared, mostly locked.
+- Speed lines, character moves, vertical-text pages, glows, petals and the timed sequence: compared. Mosaic, pulses and flash: read from the program.
+- Staff roll, 102 s, can be cut by right click or Escape while global 55 bit 11 is set: first ending's compared.
 
-Two effects take their text from `kotonatsu.exe` in that folder, read at run time (the program is not run): the pages of vertical text and the timed sequence. Nothing of that text is kept in silky-rs.
+## Notes
 
-## Story
+- Files: `Script.arc`, `data.arc`, `layer.arc`, `effect.arc`, `movie.arc`, `music.arc`, `voice.arc`; the update adds `script02.arc`, `voice02.arc` and a new program. To play it updated, unpack the disc with `silky-tool disc` and copy the update over ([running.md](../running.md#disc-images)).
+- The pages of vertical text and the timed sequence take their text from `kotonatsu.exe` at run time (it is not run); none of it is kept in silky-rs.
+- One voice slider (詰草 愛) shows only when byte 1001 is 1.
+- With `/Config/Movie/Play` 1 the scripts play `ed00.vsd` to `ed03.vsd` instead of the staff roll.
+- With scene skip on, the shake and `Game.1001`, `1002` and `2010` to `2014` do nothing.
+- Under Wine the roll's last title card did not come up: the program moves on only if it draws within a few milliseconds of a fade's end. silky-rs always goes on.
 
-The story is the same for everyone up to a choice in `K0202` with three options:
+### Routes
+
+The only choice is in `K0202`:
 
 | Option | Goes on with | Staff roll in | Sets at its end |
 | --- | --- | --- | --- |
@@ -29,89 +38,21 @@ The story is the same for everyone up to a choice in `K0202` with three options:
 | 一花、行きます | `k0401.mes` | `K0426` | byte 3011 |
 | 夢への一歩 | `k0501.mes` | `K0529` | byte 3012 |
 
-Once all three bytes are set, the title menu has a seventh entry, 夏の卒業式, which starts `k0601.mes`. These bytes are kept across saves. It is the only choice in the story.
-
-## What differs from 景の海のアペイリア
-
-### Message window
-
-- Colour: red 14, green 33, blue 66 of 100, 25 % transparent.
-- Text: cells of 28 pixels from x = 152, lines 40 apart, 30 cells to a line.
-- Name plate: its own art; one 14-pixel middle piece for each Shift-JIS byte of the name. With a portrait up it moves to x = 219.
-- Window portrait: the part cut from the body depends on the character; drawn at 40 % at (-80, 380).
-- Tooltips use their own balloon art. The ring of buttons and the click-wait mark are as in Apeiria.
-- Choices: bars of 780 x 74, 8 pixels apart, centred above the window.
-- Yes/no dialogs: a box of 505 x 184 at (388, 207).
-- System sounds are `.wav` files.
-- Standing characters have their own top edges, by the letters of the body picture's name.
-
-### Title menu
-
-- Six entries in `title_p.akb` (cells of 395 x 46). The menu wipes in through rule 73.
-- おまけ opens a list of CG, scene and music mode beside it and greys the other entries.
-- 夏の卒業式 is wiped in once, the first time it is there.
-- Leaves drift across the screen: 40 of them at most, every fifth one large.
-- There is no idle animation or voice.
-
-### Extras
-
-The screens are Apeiria's with this game's places and pictures, and a line of help at the bottom (its numbers count from 0, as the program prints them).
-
-- CG mode: 83 entries on 10 pages of nine.
-- Scene mode: 13 scenes on two pages.
-- Music mode: 30 tracks, eight rows at a time.
-
-### Settings, save, load and backlog
-
-These are drawn from the game's own layout, by the same code as Apeiria's ([apeiria.md](apeiria.md#settings-sound-save-load-and-backlog)). Here:
-
-- The sound page has eleven voice sliders. One of them (詰草 愛) is shown only when byte 1001 is 1.
-- A new install has BGM at 75 %.
-
-### Effects
-
-- Pages of vertical text over the scene (`Game.40`): the current line is marked in red, a full page turns over 32 frames.
-- Speed lines behind the characters, or one character pulsing (`Game.1001`).
-- Mosaic to black and back (`Game.1002` sub 1).
-- A character moving up or down (`Game.2010`).
-- Flickering coloured glows (`Game.2011`) and falling cherry petals (`Game.2012`).
-- A short white picture flash (`Game.2013`).
-- A timed sequence of pictures, written lines and voices, about 57 seconds long, that the script waits for and that cannot be cut short (`Game.2014`).
-- The screen shake has its own steps: up and down once, then still.
-
-Pulses, glows and petals are saved with the scene. With the scene-skip setting on, the shake and `Game.1001`, `1002` and `2010` to `2014` do nothing; the setting is not offered here.
-
-### Staff roll
-
-`Game.990` runs for 102 seconds: a strip of credits (`staffB` for the first and third ending, `staffA` for the other two) rising between title cards. 夏の卒業式 ends with the last one, which leaves a picture on the screen. A right click or Escape can end it early when the script allows it (bit 11 of global 55), until the last card comes in. The script only calls it with movies off; with `/Config/Movie/Play` 1 it plays `ed00.vsd` to `ed03.vsd` instead.
+With all three set (kept across saves), the title menu adds 夏の卒業式 (`k0601.mes`).
 
 ## Compared with the original
 
-The original (1.0.1.0) played the whole game under Wine with movies off: the three routes, each to its staff roll, then 夏の卒業式 and back to the title. silky-rs replayed it with the same choices ([trace.md](../trace.md)), and 276,859 engine calls were compared. They agree except for three calls at start-up (`Ui.1(256)`, `Ui.1(257)`, `Ui.1(259)`), which also differ in Apeiria. Messages, whose text only the runtime's trace carries, were left out.
+The original (1.0.1.0) played the whole game under Wine with movies off (three routes, then 夏の卒業式). 276,859 engine calls of silky-rs's replay ([trace.md](../trace.md)) agree except three at start-up (`Ui.1(256)`, `Ui.1(257)`, `Ui.1(259)`), which also differ in Apeiria. Message text, only in the runtime's trace, was left out.
 
-Compared by screenshots:
+## Not done yet
 
-- The message window, name plate, portrait, choice bars and title menu.
-- The settings, sound, save, load, note and delete screens, the yes/no boxes and both backlogs, about 50 pictures.
-- The extras: the lists of the three modes, mostly with their entries still locked.
-- The speed lines, the slide, the pages of vertical text, the glows, the petals and the timed sequence.
-- The staff roll of the first ending.
-
-Under Wine the last title card of that roll did not come up. The program goes from one card to the next only if it draws a frame within a few milliseconds of the fade's end, and a slow machine can miss that. silky-rs always goes on.
-
-## Not done or not compared
-
-Not compared on screen: the mosaic, the pulsing characters, the picture flash in detail, and full pictures in the CG mode. Voices, samples and volumes were not checked by ear.
-
-Missing or approximate:
-
-- Extras: no fade between a CG grid and a full picture; Ctrl and Backspace do nothing on a full picture; the CG page is not restored after a resume; entering music mode stops the music at once, without a fade.
-- Vertical text: the vertical forms of punctuation are imitated by turning and shifting the glyphs.
+- Not compared on screen: mosaic, pulsing characters, the flash in detail, full CG pictures. Voices, samples and volumes not checked by ear.
+- Extras: no fade between a CG grid and a full picture; Ctrl and Backspace do nothing on a full picture; the CG page is not restored after a resume; music mode stops the music without a fade.
+- Vertical punctuation is imitated by turning and shifting glyphs.
 - A character left enlarged by a pulse is not enlarged again after a load.
-- `Game.961`: sub 2 (queue a voice) is not done (no script uses it), and the fade time of sub 4 is a guess.
-- Staff roll: that its songs loop like other music is assumed.
-- Title leaves: where a leaf's position is measured from and the unit of its turning are assumed.
-- Settings screens: see [apeiria.md](apeiria.md#settings-sound-save-load-and-backlog). The BGM sample on the sound page is silent, as the file the program names is not in the game data.
+- `Game.961` sub 2 (queue a voice; unused) is not done; sub 4's fade time is a guess.
+- Assumed: the staff roll's songs loop; where a leaf's position is measured from and the unit of its turning.
+- The BGM sample on the sound page is silent: its file is not in the game data.
 
 ## Where things are in the executable
 

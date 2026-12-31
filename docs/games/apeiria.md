@@ -2,179 +2,107 @@
 
 English | [简体中文](apeiria.zh-CN.md)
 
-Japanese build (SILKY'S PLUS WASABI, 2017) with the official update. The runtime knows the game by `apeiria.exe` in its folder; the build described here has SHA-256 `dba4857ac6adb02b453a73694737124725bd4c91a9a7ecd60816fa7266e6317e`. Program version 1.0.3.0, linked 2017-11-09. Engine profile: [engine-2017](../builds/engine-2017.md).
+Japanese build (SILKY'S PLUS WASABI, 2017) with the official update. The runtime knows it by `apeiria.exe`: version 1.0.3.0, linked 2017-11-09, SHA-256 `dba4857ac6adb02b453a73694737124725bd4c91a9a7ecd60816fa7266e6317e`. Engine profile: [engine-2017](../builds/engine-2017.md). `Game` commands: [game-commands.md](../game-commands.md#景の海のアペイリア), and below.
 
 All 171 scripts decode; the story text is in the scripts (no MAP tables). Headless, `silky-run snap` runs the whole story to its end with every engine and `Game` call carried out.
 
 ## What works
 
-### Text, window and menus
-
-- Ruby: `text 1` opens a ruby; its string is drawn at half size above the text that follows.
-- Selections are `Select.2`, which returns the option picked, from 1. The options are bars of `message_p.akb`, 537 x 49 and 8 pixels apart, centred above the message window, with white 24-pixel labels. They fade in over 12 frames; more than four are shown four to a page with a ▲ and a ▼ bar.
-- Title menu: six entries from `title.area`, the extras page (CG, scene, music) from `title2.area`, cells of `title_p.akb` in four 42-pixel state rows. Continue and load are grey without saves; CG, scene and music need bytes 3002, 3003, 3004.
-- Message window: a band at y = 508 (rows 212..424 of `message_p.akb`, an alpha mask filled with the window colour) under faint lines (rows 0..212). Defaults: red 0, green 25, blue 46 of 100, 30 % transparent.
-- Message text: 24-pixel letters in 28-pixel cells from x = 152, lines 42 apart, 30 cells to a line; one or two closing marks may hang past the end. The scripts keep the cell and the line distance in globals 30 and 31 (and call `Font.0` with the cell): a message of four lines uses 26 and 37. Checked under Wine letter by letter. One message in S0501 gives its text to `BackLog.2` instead of `BackLog.3`; it is shown all the same.
-- Window buttons: a ring around the `MENU` ball (the ball folds the ring away). Ball and ring backdrop are 302-pixel cells of `menu_p00.akb`; the eleven buttons and the hide button are 40-pixel cells of `message_p.akb`. `mes_o.area` ids 1..11: save, load, quick save, quick load, loop voice, jump, backlog, auto, skip, skip-all, settings. The hide button and window are relative to the window top. Loop voice repeats the line's voice. The jump runs to the next scene, choice or unread text under the skip picture (`skip.akb`) and is grey on unread text; skip-all passes unread text too. Resting the pointer on a button shows its tooltip in a balloon from `message_p.akb` (can be turned off in the settings). With the same clicks the jump stops on the same line as the original under Wine.
-- `MesWnd.2(0)` (before scene changes and the clothes-change movies): the band with its text, the name plate, the portrait and the hide button fade out over 12 frames while the script waits (a click does not cut it); then they are hidden. Over the same 12 frames the ring folds into the ball: the eleven buttons slide in a straight line from their places to (1088, 596), the ball's middle less half a button, staying opaque; the backdrop shrinks to nothing about its middle while it fades out; the ball shrinks the same way without fading; at the end they are hidden. With the ring folded only the ball shrinks. With no window up or with the scene skip on it goes at once. Under Wine (S0008 message 840, S0405 message 100) the window and its text faded out after the click before the screen changed, and the ring folded as described, the buttons meeting over the ball.
-- The window comes back the other way at the next message after it (or at `MesWnd.2(1)`, which the scripts call a few times): the band, name plate, portrait and hide button fade in over 12 frames, empty, while the script waits (no click cuts it); the backdrop and the ball grow from nothing about their middle, the backdrop fading in, and the buttons slide out from the middle to their places, fading in. Then the text starts. With the scene skip on it is there at once. Under Wine (S0008, before 「装備しました」) the window and the ring came in this way and the text started after.
-- Under Wine both took 12 steps about 33 ms apart (0.4 s), as often as the program drew there while it waited; here they take 12 ticks.
-- Click wait: hourglass of `message_p.akb` (ten 76 x 80 frames down from (1280, 0)) at (1204, 640), a frame every tenth tick, 200 ms.
-- Window parts are placed relative to `/Config/MesWnd/Pos` (hourglass at Pos + 132), which the program only reads; the config screen has no control for it.
-- Name plate: left cap, 14-pixel middle pieces for the name's width, right end with flourish, from row 584 of `message_p.akb`, each over the same piece of row 643 filled with the window colour. Plate at (47, 498); the name 69 in and 17 down.
-- Text: glyphs about 24 pixels tall every 28.3 pixels from x = 152, lines 41 apart, bold with a one-pixel black edge.
-- Window portrait (`Game.10` subs 6, 8, 11 to 13): the face of the body picture, cut by a window per character, drawn at 45 % at (-144, 440), cheeks over it; the name plate moves to x = 210 while it is up.
-- Standing characters: the slot gives the centre (slot 1 at -400, 2 and 3 at +400 from the middle); top edge = (1 - size) · a - size · k, with a and k by character (`chNN`). `Game.13.6` takes cheeks, 13.8 moves at once, 13.13 lets one vanish. A character put into slot 1 slides in from 48 pixels to the left while it fades in, one put into slot 2 from 48 pixels to the right, and one that leaves slides back out the same way; a new picture for a character already in the slot does not slide. White pictures (`chNN_05` to `chNN_07`) are a flash: sub 0 with one puts up the character's own picture under it, sub 13 (slot, picture) takes the character away under it. Either way the white picture starts whole, is added to the screen and fades out over the change; only the last one of a change is shown. Event pictures are copied without their opacity.
-- `Game.961`: a voice the next message does not cut. `Game.14`: auto save.
+- Text, ruby and message window (name plate, portrait, click-wait mark): text layout compared letter by letter, the rest read from the program.
+- Window buttons and their ring; the jump stops on the same line as the original (compared). The window's fade out and in on `MesWnd.2` compared.
+- Choices (`Select.2`, four to a page) and title menu with its extras page: read from the program.
+- Standing characters, their slides and white flashes: read.
+- Picture changes timed to the voice (`.vo`): compared.
+- Movies, including cutting them short: clothes-change movies compared; other movies and moving backgrounds read.
+- Screen effects, attacks, spells and pictures over the scene: read.
+- αMAIL, the hologram, deduction board, explanation slides, DNA PC, HP gauges and mail screens: read; slides and hologram face changes compared.
+- Extras (CG, scene, music): read.
 
 ### Settings, sound, save, load and backlog
 
-Drawn from the game's own layout (`games/apeiria/system/`, shared with [言の葉舞い散る夏の風鈴](kotonatsu.md)).
+Drawn from the game's own layout (`games/apeiria/system/`, shared with [言の葉舞い散る夏の風鈴](kotonatsu.md)). Compared by screenshots [in that game](kotonatsu.md#compared-with-the-original), not in this one.
 
-- A column of buttons at the left switches between settings, sound, save and load, resets the settings page shown (without asking), goes to the title, opens the backlog and leaves.
-- Settings and sound are long pages that scroll. The sound page has the main volumes (the `HEffect` sounds have their own), a slider per character voice with samples, and the switch that lets the next line cut a voice.
-- Save and load: 100 manual, 10 quick and 10 auto slots in one list, with thumbnails, jump buttons, the latest quick and auto save at the top, and a delete mode.
-- A manual save opens a note box for up to 32 bytes of Shift-JIS.
-- Backlog: full screen with three messages, or a window over the game with one; voices can be replayed, looped and played one after another. Its lines break where the message window's do.
-- A notch of the wheel moves a page half as far as a click on the scroll arrow. The balloons of help are drawn in the engine's own bold letters.
-- The newest manual save is marked in orange. A save made from the game keeps the whole screen as its picture; one made after passing another of these pages keeps the picture without the message window.
+- Long scrolling settings and sound pages; 100 manual, 10 quick and 10 auto saves in one list with thumbnails and delete mode; a note of up to 32 Shift-JIS bytes on manual saves.
+- Backlog full screen (three messages) or in a window (one), with voice replay, loop and play in a row.
 
-These screens were compared with the original by screenshots in [言の葉舞い散る夏の風鈴](kotonatsu.md#compared-with-the-original), which shares the code, but not in this game. The arrow keys, Escape and the decide and cancel sounds on them are not checked or not done; the screen effect speed is stored but changes no transition; the look of the disabled auto-save box and the meaning of the stored right-click value are assumed.
+## Notes
 
-### Voice-timed picture changes (`Game.1007`, `.vo` files)
+### Messages and window
 
-A set time after the line starts in the message window (the time counts from that tick, not from the voice), the window portrait (0), a standing character (1), the event picture and its difference picture (2) or Apeiria on the hologram (3) change to the face the file names, with cheeks if its flag is set. Kinds 2 and 3 fade. The script never waits for it. `.vo` layout (older than ふゆから、くるる。's): head of three u32 (count, what changes, milliseconds), then 792-byte records (slot, size, flag, three 260-byte names).
+- Message cell size and line distance are in globals 30 and 31; a four-line message uses 26 and 37.
+- One message in S0501 passes its text to `BackLog.2` instead of `BackLog.3`; it is shown all the same.
+- Window parts are placed from `/Config/MesWnd/Pos`, which the program only reads.
+- Window fade and ring fold take 12 ticks here; the original draws 12 steps about 33 ms apart. With no window up, or with scene skip on, they happen at once.
+- Window buttons are `mes_o.area` ids 1 to 11: save, load, quick save, quick load, loop voice, jump, backlog, auto, skip, skip-all, settings.
+- `Game.961` is a voice the next message does not cut; `Game.14` auto saves.
+- `Game.13` sub 6 sets cheeks, 8 moves at once, 13 lets a character vanish.
 
-- Window portrait (0): changes at once when the time comes. The set-up only stores the picture; the step at the time builds the portrait's cross-fade on a temporary animation and runs it to its end in the same step, so nothing fades. Under Wine (S0002 message 398, `ap_b0121.vo`: portrait at 3587 ms) the portrait changed in a single video frame at 3.60 s after the line started, as the file says.
-- Standing character (1): changes at once when the time comes, no fade. Under Wine (S0002 message 100, `ap_b0033.vo`: one record, 4992 ms) the character changed in one video frame at +5.03 s, none before it; the later small changes are mouth movement. In the code, kinds 1 and 3 are set up and stepped the same way: the set-up makes the new picture (for kind 1, the character's current picture with the new face pasted in), queues a 12-frame cross-fade key on the sprite and starts it, which keeps the sprite's current picture as the old one; the step at the time steps it once a frame. The face goes on at once at set-up only when the character has a second picture or the screen query of the face call says so, and that would have shown at the start of the line, not at the time. Why Wine swaps kind 1 in one step and fades kind 3 is still not known, so the runtime keeps the swap. A character whose size changes is changed at once too.
-- Apeiria on the hologram (3): the old picture crosses over to the new one in 12 ticks. A tick of `n` of 12 is level `255 n / 12`, and each channel, alpha included, is `old * (255 - level) / 255 + new * level / 255` (each product rounded down). Under Wine (S0005 message 96, `ap_a0200.vo`) her face cross-fades in about 12 steps (both mouths show half way), not in one frame. A picture that is not up, or that the change moves or resizes, comes at once.
-- Event picture (2): the new picture (with its difference pictures) comes in over the old one at 22 of 255 opacity a tick, whole on the 12th tick, above the characters. Under Wine (S0001 message 333, `ap_b0006.vo`: 1184 ms) it started 1.2 s after the line started and went in 12 steps over about 0.42 s (the game ran about 2.5 times slower than native there; the delay is in milliseconds and was not slowed).
-- The next message ends a fade that is under way at once. A change whose time has not come yet is made at once, except the window portrait, which is dropped (the engine only updates the saved keys). Sub 1 cancels a change that has not come, nothing is applied; the scripts never call it, and what it does to a fade under way is not known (the engine stops it where it is).
+### Voice-timed picture changes (`Game.1007`)
+
+- `.vo`: three u32 (count, what changes, milliseconds), then 792-byte records (slot, size, flag, three 260-byte names). The time counts from the message window starting the line, not from the voice.
+- Kinds: 0 window portrait, 1 standing character, 2 event picture, 3 hologram. 0 and 1 change at once; 2 and 3 cross-fade.
+- The code sets up kind 1 like kind 3 (a 12-frame cross-fade), yet the original under Wine swaps kind 1 in one step. Why is not known; the runtime copies the swap.
+- The next message ends a running fade and makes pending changes at once, except the portrait's, which is dropped. Sub 1 cancels; no script calls it.
 
 ### Movies
 
-With movies on (the starting setting), scripts ask for clothes-change movies (`Game.999`, `chNN_chg.vsd`) and move the screen copy a shake uses (`Sprite.13`). The movie is played: `Game.999` sub 0 (file) starts it on a layer of the screen's size (1280 x 720, at the corner, over the scene) unless `/Config/SceneSkip` is 1, and `Movie.3` waits for its end and answers 0 (with no movie playing it answers 0 at once). Global 55 bit 13 is set while a movie plays. When it ends its last picture stays on the layer, and the script then sets up the new standing pictures behind it. Sub 1 fades the layer out over 32 frames, the script waiting (a click does not cut it), and stops the movie. The runtime plays the movie full screen while `Movie.3` waits, which looks the same as the layer because the movie fills the screen, and keeps the last picture over the scene until sub 1.
+- `.vsd`: `VSD1`, a u32 padding length (0x4b400), zeros, then an MPEG-1 system stream. Clothes-change movies are 1280 x 720, 30 pictures a second, no sound. FFmpeg's r_frame_rate of 60 counts fields.
+- `Game.999` sub 0 starts a movie on a layer (not with scene skip on), `Movie.3` waits, sub 1 fades it out over 32 frames. The layer lies over the scene and characters, under the message window.
+- `Movie.3` is cut by Escape, Delete, secondary click or Ctrl while global 55 bit 11 is set (bit 14 disables Ctrl), and answers 1. A clothes-change movie cut short keeps playing under the fade. Global 55 bit 13 is set while a movie plays.
+- `Movie.1` plays a film under the characters; its `.mov` file says whether it loops. The original cross-fades a new film over a running one in 4 or 8 pictures; the runtime cuts.
+- The original plays through DirectShow. Under Wine it needs 32-bit GStreamer with mpegpsdemux, mpegvideoparse, an MPEG-1 video decoder, mpegaudioparse and mpg123audiodec.
 
-- Cutting short: `Movie.3` reads the input while it waits. When global 55 bit 11 is set (the scripts set it at game start and clear it on the title screen), Escape, Delete or the secondary click cuts the movie short, and so does Ctrl held down unless bit 14 is set too (S0513 sets it for a while). `Movie.3` then answers 1. The primary click and keypad 0 do nothing. This holds for the full-screen movies of `Movie.0` too (the opening, ev0400 and others): the scripts keep the answer in global 18 and on 1 put up the picture the movie would have ended on. A clothes-change movie cut short is not stopped: it goes on playing on its layer while the script sets up the new standing pictures, and sub 1's 32-frame fade runs over it still moving; then it stops. The scripts ignore the answer for these. The runtime does the same; a full-screen movie cut short is closed.
-- Moving backgrounds, with movies on: `Movie.1` (snow, the event pictures that move) plays a film in the scene layer, under the characters. Its `.mov` file says whether it repeats (the `bcg` films do); the others stop on their last picture. `Movie.0` starts at once in the same place, and some scenes go on over it without `Movie.3` (`matrix.vsd`). `Game.12` sub 10 then only names the still. A new film over a running one fades in over 4 or 8 pictures in the original; here it cuts.
-- Draw order: everything on the screen is one list of sprites sorted by priority. The scene layer is 0; Apeiria on the hologram 0 to 2 by her place (2 at the left, 0 at the right) and the hologram panel 1; standing characters 5 plus their depth (5 to 8); the movie's layer (layer 6, made by `start.mes` with `Sprite.0`) 12, as are the attacks; the message window from 36 (band 36 to 38, hourglass and ring 40 and 41). So the movie lies over the scene, the hologram and every standing picture, and under the message window. The runtime draws the movie's last picture in the same place, after the characters and the panels and before the window.
-- How it plays: through DirectShow, made with `CoCreateInstance`. The program imports no DirectShow DLL itself (its imports are KERNEL32, USER32, GDI32, ADVAPI32, SHELL32, ole32, OLEAUT32, WINMM, d3d9, d3dx9_43, SHLWAPI and IMM32). It makes a filter graph (CLSID_FilterGraph) and asks it for IGraphBuilder, IMediaControl, IMediaEventEx (events come as window message 0x8001), IBasicAudio (volume) and IMediaSeeking (in frames if the graph can, else in time). Through the filter mapper (CLSID_FilterMapper2) it lowers the merit of every other filter so that Microsoft's MPEG-1 splitter (CLSID_MPEG1Splitter), video decoder (CLSID_CMpegVideoCodec) and audio decoder (CLSID_CMpegAudioCodec) are picked, and puts the merits back afterwards. It adds two filters of its own: a source that reads the movie out of `movie.arc`, skipping the `VSD1` head, and offers it as an MPEG-1 system stream (MEDIATYPE_Stream, MEDIASUBTYPE_MPEG1System); and a renderer that takes only uncompressed 32-bit RGB video (MEDIASUBTYPE_RGB32) and draws it into the movie's layer. Then the graph renders the source's pin. On Windows all of these classes are in quartz.dll.
-- A `.vsd` is a plain MPEG-1 system stream behind a head: `VSD1`, a u32 that gives the length of the padding (0x4b400), and that many zero bytes. The clothes-change movies hold video only: MPEG-1 video, 1280 x 720, 250 pictures, 30 a second (8.33 s). The sequence header gives picture rate code 5 (30 a second) and the time stamps step by 1/30 s; there is no pulldown. FFmpeg reports 60 as r_frame_rate only because it counts MPEG-1 video in field ticks; the picture rate is 30. The runtime's decoder takes the rate from the sequence header, so it plays them at 30 in real time. The clip has its own 19-picture fade to black, and its last picture is black. The other movies also carry MPEG-1 layer II sound.
-- What Wine needs to play them: Wine's quartz builds the graph, and the three Microsoft classes are served by winegstreamer (MPEG-I Stream Splitter, MPEG Video Decoder, MPEG Audio Decoder), which hands the work to GStreamer of the game's architecture, 32-bit. That GStreamer needs mpegpsdemux and mpegvideoparse (gst-plugins-bad), an MPEG-1 video decoder (avdec_mpeg1video from gstreamer1.0-libav, or mpeg2dec from gst-plugins-ugly), and for sound mpegaudioparse and mpg123audiodec (gst-plugins-good); the decoded pictures must reach the game's renderer as RGB32. Earlier Wine checks had only the base and good plugins for 32-bit, so no movie played there; with the 32-bit plugins above (Wine 9.0) the movies play.
+### Screen effects and pictures
 
-Checked under Wine (S0008, leaving message 840, movies on, `/Config/Movie/Play` 1):
-
-- Before the movie: Apeiria in her old clothes fades in (the standing character's 12-frame cross-fade, `Game.13` sub 2), then the message window fades out (`MesWnd.2(0)`), then the movie starts. Wine's first start of the decoder added a pause before the first picture (4.5 s in one pass, 0.2 s in another); that is Wine, not the game.
-- The movie fills the screen and nothing is drawn over it: no window, no character, no hologram, no ring. It played in real time at 30 pictures a second. A primary click while it plays does nothing.
-- Natural end: the last picture (black) stays, then the scene with her new clothes fades in linearly over 32 equal steps (sub 1), then the window fades in and 「装備しました」 is typed. Between the movie's end and the fade there is about 0.5 s of black. That is not a wait of its own: after `Movie.3` the script hides some layers, puts up the new standing pictures and applies them with `Game.13` sub 2 (a 12-frame cross-fade, the same as before the movie), which runs under the black layer; Wine ran the game at about 30 frames a second here, so 12 frames took about 0.4 s.
-- Escape while it plays (global 55 bit 11 set): the wait ends, and about 0.5 s later (the same 12-frame apply) the 32-step fade to the scene starts while the movie goes on playing under it; then the window fade-in and the text.
-- Without the movie (`/Config/Movie/Play` 0) the script takes another way: the screen goes to white over about 16 steps, stays white for 0.3 to 1.0 s, and fades from white to the new scene over about 16 steps.
-
-The runtime does the same in the same order, with these frame counts: her 12-frame fade-in, the window's 12-frame fade-out, the movie (8.3 s), about 12 frames of black, the 32-step fade, the window's 12-frame fade-in, then the line.
-
-Not known: whether sub 1 waits when the scene skip is on (here it does not).
-
-### Screen effects
-
-- Shake (`Game.993`): sub 0 sets up, 2 picks one of two tables of eight offsets (sideways only, or both ways, up to 16 pixels), 3 starts, 1 stops. One offset per step (a sixtieth of a second). What moves is not the screen but a half-transparent copy (128 / 255) of the background and its difference pictures, laid over the still picture under the characters.
-- Zoom flash (`Game.1005`): zoom to 120 %, turn white, fade back over 16 frames (as in ふゆから、くるる。). With the scene-skip setting on the original does nothing here; the setting is not offered, so it reads as off.
-- Attacks and spells play as the executable's keyframe animations (16 ms steps); the script waits while an effect blocks.
-  - `Game.998` attacks: kinds 0 to 17 (sub 0) build sprites from the attack sheets with moves, fades, turns, scales and wipes. Bullet streaks, fireball, sword rain, slashes and white flashes use the executable's per-frame code, ported with its random numbers. Sub 1 keeps an attack up until sub 4 takes it down. Kind 14 shows the ev1701 pictures in turn, each drawn into the background as its fade ends, so they stay.
-  - `Game.1000`: specks at the top of the screen (subs 0 to 2).
-  - `Game.1001`: screen effects (subs 0 to 21, 255), including the random slashes of sub 6.
-  - `Game.1002` spells: mosaic in/out (0, 1; block size to another over a number of frames), cross fade with a rule (2, 3), dark red screen (4), flash (5), cut between two event pictures (6; the second goes into the background), glitch bars (9), rule reveal (10).
-- Around each attack the scripts copy the screen to sprite 7 (`Sprite.3`), fill it with black (`Sprite.6`, sprite 0) and afterwards copy it back. Where they do not copy it back, the background and event picture stay black, under the characters, until a new background.
-- What effects draw into the background (`Game.998` kind 14; spells 4 and 6) is kept with the scene like the conclusions list: under the characters, saved with the scene, gone when the script sets a new background. A screen left covered by spell 0 or an increasing spell 1 is a sprite over everything and likewise stays until the background changes.
+- `Game.993` shakes a half-transparent copy of the background and its difference pictures, not the screen.
+- `Game.998` attacks, `1000` specks, `1001` screen effects, `1002` spells, `1005` zoom flash (nothing with scene skip on).
+- The scripts cover the screen with sprite 7 around each attack; where they do not copy it back, the background stays black until a new one. What effects draw into the background stays with the scene and is saved.
+- Sprite rule wipes have a soft edge 255 levels wide, opacity `min(own, level - r)`, level stepping by `512 / (frames - 1)` from one step up, so they are whole slightly before the last frame.
 
 ### αMAIL (`Game.1012`)
 
-Phone frame (`SLD.akb`); mail list of `mail01_p.akb` with tray label (sub 0, list A or B); newest mail row (byte 1200 or 1400, set by sub 11); "new mail" notice with count (subs 5, 6); selected row (8, 9); open mail on `mail02_p.akb` with body text (3, 4), scrolled by pages of 381 pixels (10).
-
-- Sub 7 puts the Apeiria system window in the panel instead of the list, at (309, 36). Sub 14 puts a mail in the first free byte of 1400 to 1499.
-- That window has no phone frame behind it. Its emblem turns through four cells, one each 100 ms (so does the DNA PC's, `Game.1014`). In mode 1 "Deep Learning mode" is written in it, a letter each 100 ms, then none to three dots, changing each second. The wing on the new mail notice beats every 500 ms.
-- Sub 0 while the panel is up only draws the list again: the panel, its notice and the open mail stay.
-- Mail text: cells of 14 pixels, half that for a half-width character, on 16-pixel lines, 30 cells to a line. The program leaves out half-width colons.
-- The white list shows 447 pixels below its top; its last 42 rows fade linearly into the glass.
-- Open (sub 1): wipe in from the middle through rule 46 over 64 frames while 50 specks of `light.akb` rise into it. Close (sub 2): shrink to a tenth of its height about its middle over 16 frames. The script waits for both.
-- The open is the same code as Casablanca's (checked in `apeiria.exe`: sub 1 at 0x477db0 is instruction for instruction the same as Casablanca's 0x479720 apart from addresses). It starts one sprite wipe of the panel through rule 46 (0x2e) over 64 frames (0x40) with flags 0x2000102 (0x477f2c..0x477f34, start 0x4c2200) and waits for it. The set-up (0x4c1370) steps a level from one step up to 512 in `512 / (frames - 1)` units (the first frame already draws with one step: the set-up stores the step as the level and the draw adds it after drawing) (the float constants at 0x534654 = 512.0 and 0x53460c = 255.0 are as in Casablanca), and the rule-mask step (0x4c1a60, in the vtables at 0x5317e0, 0x532c48, 0x532f4c) gives a pixel of rule value r the opacity `min(its own opacity, level - r)`, nothing below r and no change once it is its own: a soft edge 255 levels wide. The panel is whole on the 62nd frame (63 steps), before the 64 the animation lasts (confidence high: both functions match Casablanca's 0x4c3190 and 0x4c3880 byte for byte but for data addresses).
-- The same mask step serves every rule wipe of a sprite (flag 0x100): the hologram's rule 47 wipe over 12 frames (flags 0x2000102, 0x467fba), the wipes at 0x45b854 (flags 0x102, 16 frames, rule 35) and 0x48217e (flags 0x102, rule 60, the black wipe of the random slashes), so all of them have the soft edge 255 and the level stepping above, not a narrow edge. The runtime draws the hologram's wipe (her own opacity capped by `level - r`, 12 frames, whole on the 12th), the effect sprite wipes of `effects.rs` (their level is `(frame + 1) * 512 / (frames - 1)`) and Casablanca's board change (rule 1, 24 frames, flags 0x102 at 0x455e47) this way.
+- Sub 0 draws the list (A or B), 1 opens, 2 closes, 3 and 4 open mail, 5 and 6 new-mail notice, 7 Apeiria's system window, 8 and 9 selected row, 10 scrolls 381 pixels, 11 newest row (byte 1200 or 1400), 14 puts a mail in the first free byte of 1400 to 1499.
+- The program leaves out half-width colons in mail text.
 
 ### Apeiria on the hologram (`Game.1013`)
 
-Top or bottom half of `sld_mini.akb` under the characters; over it a window of her picture at half size with expressions drawn over it; at 230 / 255 opacity on the top half.
-
-- Sub 2 way 0 on the top half: wipe in from the middle through rule 47 (`47.bin`, laid over the panel) over 12 frames while 50 specks of `light.akb` rise from the bottom of the screen into the panel (`CMiniLightAnime`).
-- Way 0 on the bottom half, and way 2 on either: fade in from nothing over 12 frames.
-- The script waits for both (the 12 frames, about 0.2 s at the engine's 15 ms tick), and while sub 3 fades her and the panel out over the given frames. Shown again while up, she comes again the same way; shown while still coming, the script waits.
+- Sub 2 shows her (top half: rule 47 wipe with light specks; otherwise a fade), 12 frames; sub 3 fades her out. The script waits.
 
 ### Pictures over the scene
 
-- Copies of one picture at fixed spots (`Game.995`, the virus swarms; tables for 1, 2, 4, 8, 16, 32 copies, scaled about their centres). Subs 1 and 2 (time, wave, to, from) fade them in from nothing to their opacity, or out, over `time` frames while the script waits. Wave 1 wavers the first copy row by row (from 256 pixels and 20 degrees a row to nothing, or back); scripts never use it. Sub 4 (copy, only 0 does anything): black smoke (`ch08_02_03.akb` at (384, 104), wavering 64 pixels, 1 degree a row) comes to opacity 128 over 128 frames and goes over 128 more, while the first copy, from the 32nd frame, fades in to 255 over 256; the script waits 288 frames. Sub 5 (copy): a shown copy swells to double size over 12 frames, holds 2 and shrinks back over 12. Sub 6: the shown copies hop one after another, 10 frames apart: 224 pixels up in 4 frames, growing to 1.2 (which they keep), and after 2 down in 4. Sub 7 gives every copy size 1.2 at once. Sub 8: every copy, 10 frames apart, fades in from nothing while swelling to double size over 8 frames, and after 2 fades out while swelling to triple over 4. The script waits for subs 5, 6 and 8; cut short, each leaves its end state. The copies and the smoke are part of the scene: over the background and event picture, under the standing characters, the smoke (priorities 0 and 1) over the copies.
-- Deduction board, 1016 x 424 at (132, 15) (`Game.994`). Sub 0 sets it up empty and sub 1 drops it, both at once. The others take 24 frames (12 for sub 5) and the script waits for each; a click does not cut them short.
-  - Sub 2 (file) opens it: the picture grows from a line in the middle to its full height. Sub 3 closes it the other way.
-  - Sub 4 (file) puts a new picture over the old one: in Apeiria it fades in, in Casablanca it wipes in through rule 1 (`01.bin`, over the whole screen).
-  - Sub 5 (y, x, file) shows the new picture at once and a marker, `d00_00.akb`, zooms from double size to its own over 12 frames at (x, y) of the screen, then goes.
-  - With `/Config/SceneSkip` at 1 the engine skips subs 0, 2, 3, 4 and 5 (no board change, no animation, no wait) and the runtime does the same; sub 1 always runs; the setting is not offered here, so it reads as off.
-- Notes panel `k01_0N.akb` at (145, 0) and explanation screen over `kbg.akb` (`Game.996`), the scene with the frame and picture drawn in:
-  - Subs 13, 14: a new one fades in over the old over `time` frames while the script waits (sub 13's rule is unused).
-  - Sub 15: the new one blinks over the old (after 42 frames fades out over 8, after 128 more back in over 8).
-  - Sub 19: fades in again and again over `time` frames until sub 16 stops it where it is.
-  - Sub 17: fades the screen out over 12 frames, script waits. Sub 18: draws it into the background or picture layer, staying until the background changes.
-- Item panel at the left, bottom at y = 495 (`Game.997`): opens like a screen switched on, a line 1 % high growing to full width over 8 frames, then to full height over 4; closes by height to nothing over 12. The script waits for both.
+- `Game.995`, copies of one picture: subs 1 and 2 fade in and out, 4 smoke, 5 swell, 6 hop, 7 enlarge, 8 burst.
+- `Game.994`, deduction board: 0 set up, 1 drop, 2 open, 3 close, 4 new picture, 5 new picture with a marker. Scene skip skips all but 1.
+- `Game.996`, notes panel and explanation screen: 13 and 14 fade in, 15 blink, 19 repeated fade, 16 stop, 17 fade out, 18 draw into the background.
+- `Game.997`, item panel.
 
 ### Explanation slides (`Game.991`)
 
-Lecture slides: a background (`tbg.akb`, kind 0, or `wbg.akb`, kind 1) with a 1280 x 3880 layer over it, which the script moves up and down so the screen shows a 720-line window. The pictures (`tNN_NN_NN.akb`, `wNN_NN_NN.akb`) are 1280 x 720 or taller, mostly transparent, and drawn over the screen's scene (the backgrounds are translucent at the edges). The slide sprites are under the standing characters (background picture priority 0, layer 1, second picture 2; characters 5 to 8) and so under the message window too, so a character left on screen would be drawn over the slides. The scripts never show both: on the four choice paths run headless, no line or wait has the slides up together with a standing character or Apeiria on the hologram (under Wine at S0405 the script cleared the room's character and the hologram before the first slide), so this order never shows on screen. The window portrait is drawn with the message window, over both; under Wine at S0405 message 104 a portrait appeared over the slide and the window.
+- A 1280 x 3880 layer over `tbg.akb` or `wbg.akb`, seen through a 720-line window. Subs: 0 make, 1 drop, 2 copy a picture, 3 and 4 fade in, 5 and 9 blinking and repeating pictures (rebuild after load only, from Save key 65), 6 finish animations, 7 fade out, 8 keep in the background, 10 to 12 scroll.
+- Sub 3 ignores its rule. The original fades a sprite that is never drawn (priority -1), so the picture appears at the end; the runtime copies this.
+- Sub 4 blends alpha too, so what shows grows about with the square of the time where the old line is transparent (compared).
+- Subs 3, 4, 7 and 10 take no click. A sub 12 during another sub 12 replays the first scroll from its start, then runs the second; the runtime copies this (only S0509 does it).
+- The slides sit under the characters; the scripts never show both.
 
-- Sub 0 (kind) makes it, sub 1 drops it (both at once; sub 0 does nothing when it is there). Sub 2 (file) copies a picture into the layer's top left corner at once and shows the panel. A copy replaces what was there, so a slide drops the bubbles of the one before; a shorter picture leaves the lower lines of a taller one.
-- Sub 4 (frames, file): the picture fades in over `frames` frames while the script waits. Each channel, alpha included, goes linearly from the old line of the layer to the new one (a plain blend of the two, not the old picture drawn under a fading new one). Sub 3 (frames, rule, file) also makes the script wait `frames` frames, but shows nothing until the end (see below). Scripts use 12 or 24 frames. Under Wine (S0405, `t02_00_01` and `t02_01_00` on leaving messages 103 and 104, 24 frames) the fade took 24 steps, what the old and new pictures share stayed constant, and the next line's text came only after it. It does not look linear (about 0.09, 0.30 and 0.58 of the way at a quarter, half and three quarters of the time) because the layer's alpha is blended too: where the old line is transparent black, the new colour and its opacity both grow with the level, so what shows grows about as its square. The runtime's frames of the same fade give 0.07, 0.26 and 0.57, step for step within 0.003 of the Wine capture.
-- Subs 3, 4, 7 and 10 take no click: the wait runs its whole length and the click is not kept for the next line. Under Wine (S0502, sub 10 on leaving message 126: 12 steps of 8 or 9 pixels, 100 pixels up, linear) clicks at the start and in the middle of the scroll changed nothing, and the next line's text came 0.1 s after the scroll, as without clicks.
-- Sub 10 (frames, y, x) moves the layer in a straight line from where it is, and the script waits. Sub 12 does the same while the script goes on (a slow scroll through several messages). Sub 11 (y, x) puts it there at once; a running scroll is not stopped and puts the layer back on its way at its next frame (the scripts never call sub 11 during a scroll). A move is a key added to the layer's key list, from where the layer is at the call to the destination, and the list is started over from its first key; a finished list is emptied. So a sub 12 while another sub 12 still runs plays the first scroll again from its own start to its end, then the second from where the layer was when it was asked for. Under Wine (S0509, scroll from -100 to -500 on leaving message 268, the next sub 12 to -1000 on leaving 271): with quick clicks the layer jumped back to -100 at the second call (it was at -401), replayed the first scroll to -500, jumped to about -406 and scrolled to -1000; when the first had already ended the second ran from -500 to -1000 with no jump. Only this script does a sub 12 after a sub 12, and sub 10 is never called during a sub 12 (here sub 10 replaces a running scroll). Sub 6 runs the animation to its end: a running scroll jumps to its destination (it does not stop where it is) and a blinking picture is left shown. Under Wine (S0505: sub 12 to -240 on leaving message 409, sub 6 on leaving 410) a quick click snapped the layer from about -50 to -240 in one frame, and the next scroll started from -240.
-- Sub 7 flushes it the same way and fades the layer out over 12 frames while the script waits; the background stays until sub 1. Sub 8 flushes it first, so it leaves the end position, and leaves the background and the 720 lines that show in the scene's background, which stay until the background changes; the lecture scripts do this before they drop the panel, so the new background wipes in from the slide.
-- Subs 5 and 9 are only called by the library script when it rebuilds the panel after a load, from the values it saved under Save key 65 (0: kind and picture, 3: position; scripts never write 1 and 2). Sub 5 (file) puts a second picture over the screen that blinks (shown, after 42 frames out over 8, after 128 more back in over 8) and sub 9 (frames, _, file) one that fades in over `frames` frames again and again, until sub 6. They draw at the screen's corner, not in the layer.
-- The panel is kept with the scene in saves, so a load brings it back at once; the library script's rebuild then does the same again with no effect.
-- With `/Config/SceneSkip` at 1 the engine skips every sub but 1 (no picture, no scroll, no wait) and the runtime does the same; the setting is not offered here, so it reads as off. Casablanca has the code but no slides and never calls more than sub 1, which does nothing there.
-- Sub 3 (frames, rule, file; scripts call it 32 times, always after a sub 2): the rule is not used. It loads the picture as a sprite of its own and fades that sprite from 0 to 255 over `frames` frames (255 * n / frames at step n), and the script waits for it. But the sprite gets priority -1, which keeps it off the screen's sprite list, so the fade is never drawn: nothing changes on the screen while the script waits (a running scroll goes on). At the end the picture is copied into the layer's top left corner just as sub 2 does (a plain copy of every pixel, alpha included: no blend with the layer's lines; a shorter picture leaves the lower lines of a taller one), so it appears at once, wherever the layer is scrolled. Unlike sub 2 it does not show a hidden panel. The runtime does the same.
+### DNA PC and HP gauges
 
-### DNA PC (`Game.1014`)
+- `Game.1014`: 1 and 2 open and close the window, 3 removes it, 4 and 5 bring the DNA strand in and out.
+- `Game.1015`: 1 and 2 slide a gauge in and out, 3 moves HP, 4 queues a step, 6 and 7 start and stop HP drain, 9 ends all steps, 11 queues empty and full 50 times. The original also writes HP to word variables 100 to 104, which no script reads.
 
-Its screen goes into the background, the monitor over it; the system window at (305, 37) is pieced from `apeirasystem.akb`.
+### Conclusions list and mail forward screen
 
-- Sub 1 opens the window (height grows from nothing about its middle over 16 frames); sub 2 closes it the other way; the script waits. Sub 3 hides the strand with the window.
-- Sub 4 brings in a DNA strand: `RedLine.akb` and `BlueLine.akb`, 16 x 430 each at (330, 15) in the window, rows shifted sideways along a sine wave 85 pixels wide, half a degree a row, the wave advancing 2 degrees a frame with blue half a turn behind. Blue over red in the top 200 rows, red over blue in the next 200.
-- It fades in over 16 frames; sub 5 fades it out over 16; the script waits. Meanwhile the window shows only its background, without emblem and bar.
-
-### HP gauges (`Game.1015`)
-
-- Five gauges cut from `hp.akb`: green from half, orange from a tenth, red below, a skull at 0. Sub 4 queues steps (slide in or out over 12 frames, move HP, wait), each starting once the gauge is free; sub 9 ends them all at once. Sub 11 queues the top gauge going empty and full 50 times.
-- Slide in to x = 8 (sub 1) or out to x = -424 (sub 2) over 16 frames; sub 3 moves HP over 128 frames; the script goes on meanwhile.
-- A gauge whose HP drops shakes for 16 frames, going right, down, left, up by 2 pixels (drop up to 20), 8 (up to 40) or 16.
-- Sub 6 (id, interval, count, delta, gauge) moves a gauge's HP by delta every interval ms, count times, kept between 1 and 100, ending at 1; sub 7 (id, gauge) stops it.
-- The original also writes HP to word variables 100 to 104; scripts do not read them.
-
-### Conclusions list and mail screens
-
-- Conclusions list (`Game.992`): 250 x 51 cells of `dnapcA_mailparts.akb` (column v / 100, row v % 100) for the bytes from 1300, as many as byte 1320 says, the last seven, last first, drawn into the background from (356, 103) down; a value under 100 gets 100 added once drawn. Sub 1 (text, page, cell) draws a mail into the background the same way: header cell of the same sheet at (655, 73), black text, 20 characters a line (a line break right after a full line leaves an empty one), in a 300 x 272 view at (641, 161), scrolled by page.
-- Mail forward screen (`Game.1016` sub 0, with the mode): a modal selection over the DNA PC background.
-  - Lists the mails whose byte is set (1001, 1002, 1003, 1100 twice, 1101 twice, 1102 four times; mode 1 only the first three), packed from (353, 95) down in 32-pixel rows of `dnapc_mailparts.akb`, each with a check box at (860, 100); forward button (メール転送) at (929, 389). Hit areas in `mailselect.area` (ids 0 to 10 for rows, 20 for the button).
-  - The checked row starts as byte 0 (255 for none). Clicking a row checks it and wakes the button when its number is byte 1 or 2 (or in mode 1); otherwise the screen ends at once with that number. The button ends it with the checked row's number; clicking the checked row unchecks it.
-  - Opening fades the screen in over 12 frames, lifting the script's cover; input waits for the fade. Story scripts use mode 1. Frontends answer it as a selection over the listed rows. No close button.
-  - Sub 1 draws the list into the background, with no selection: the rows listed by the bytes and the mode of the last sub 0, and the forward button off, until the background changes. The program keeps the place in the list of the row last clicked and checks the mail of that number here.
-  - Looks: a row under the pointer comes from x 501 of the sheet; the check box shows the check (y 19). The active button under the pointer is y 60 (y 0 normal, y 180 off).
-  - Right click, Escape and Delete do what the settings say for a right click: hiding the message window (the rows stay; a click brings it back), skip or auto mode, the settings or loading.
+- `Game.992` draws the list from bytes 1300 on (count in byte 1320) into the background: cell column v / 100, row v % 100; a value under 100 gets 100 added once drawn. Sub 1 draws one mail.
+- `Game.1016` sub 0 is a modal choice of mail; rows are the set bytes 1001 to 1003, 1100 (twice), 1101 (twice) and 1102 (four times), only the first three in mode 1. A row outside bytes 1 and 2 ends the screen at once in other modes. No close button; frontends answer it as a selection. Sub 1 draws the list into the background.
 
 ### Extras (`Game.30` to `Game.32`)
 
-Seen state is kept across games in byte variables from 3000. A CG bit (one per picture, from byte 3300) is set when the background and layers put up by `Game.12` (subs 0, 1, 10, 12) match a row of the executable's table once the screen is shown (subs 2, 3, 4, 6, 11), or directly (sub 13). Scenes from byte 3101 and music from byte 3050 are set by scripts; bytes 3002 to 3004 open the three modes.
+- Kept across games in byte variables from 3000: CG bits from byte 3300 (set by `Game.12` when a picture matching the executable's table is shown, or sub 13), music from 3050, scenes from 3101; bytes 3002 to 3004 open the modes.
+- While a scene replays (variable H 69 is 1), right click, Escape or Delete asks whether to return to the scene list.
 
-- CG mode: eight pages of twelve entries (`cgmode_thmNN.akb`), seen count on each, completion of all three modes at the bottom. An entry opens a grid of its pictures (from its `cg_evNNNN.akb` strip, twelve a page) over the dimmed page; a picture shows full screen, clicks walk through every seen picture to the last, then back to the grid. The wheel walks back and forth.
-- Scene mode: six pages of twelve scenes; under the pointer a scene shows a slide show of `scene_thumbNN.akb` (a second each, a second's fade). Click plays the scene.
-- While a scene plays (variable H 69 is 1), a right click, Escape or Delete on its text asks 「シーン回想選択に戻りますか？」 instead of the right-click setting. Yes ends the text with result 1, which the scene script takes as the sign to return to the scene list.
-- Yes/no dialogs: the plain box of `dialog_p.akb` at (391, 254) over black at 127 / 255, the question's strip at (460, 301), the yes and no buttons and the "don't show again" box at their `dialog.area` corners.
-- Music mode: 41 tracks in eight slanted rows of `music_title.akb`, scroll bar, music volume. CG and scene modes play `ape_27.ogg` when nothing plays; music mode stops the music it finds. Scroll bar arrows scroll one row on press, not again while held.
-- Nothing is remembered between openings: each time a mode opens (also when switching between modes) it starts on its first page or the top of the list.
-- Modes fade in from black and out to black: 12 steps of the 20 ms tick (240 ms); input waits for the fade. The title menu fades out with the screen.
-- Arrow keys move the pointer to the middle of another button by each screen's own table (a key from no button goes to the first cell); Enter clicks. On a full-screen picture, left and right walk back and forth.
+## Not done yet
+
+- System screens were not compared in this game. Arrow keys, Escape and the decide and cancel sounds on them are not checked or not done. The screen effect speed is stored but changes no transition. The look of the disabled auto-save box and the meaning of the stored right-click value are assumed.
+- Engine calls are traced against the original only in part.
+- Not known: what `Game.1007` sub 1 does to a running fade; whether `Game.999` sub 1 waits under scene skip (here it does not).
 
 ## Where things are in the executable
 
@@ -271,3 +199,7 @@ Addresses in `apeiria.exe` of the build above. The code itself does not name the
 | Specks (`Game.1000`): set up, step, draw, end | 0x45c800, 0x45cab0, 0x45cd50, 0x45ce70 |
 | Random slashes (`Game.1001` sub 6): object, step, draw; builder | 0x43b330, 0x43b0c0, 0x43afe0; 0x4822d0 |
 | Spells (`Game.1002`): builders for subs 0..6, 9, 10; glitch bars | 0x489250, 0x4898d0, 0x48a000, 0x48a1c0, 0x48a4d0, 0x48a720, 0x48a920, 0x48acc0, 0x48b0f0; 0x489550 |
+| αMAIL open: start of its wipe (rule 46, 64 frames) | 0x477f2c to 0x477f34 |
+| Sprite wipe: constants 512.0 and 255.0 | 0x534654, 0x53460c |
+| Sprite wipe: vtables with the rule-mask step | 0x5317e0, 0x532c48, 0x532f4c |
+| Rule wipes of the hologram, of rule 35 and of the black wipe (rule 60) | 0x467fba, 0x45b854, 0x48217e |

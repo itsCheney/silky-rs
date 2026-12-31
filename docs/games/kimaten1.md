@@ -2,97 +2,33 @@
 
 English | [简体中文](kimaten1.zh-CN.md)
 
-Japanese build with the official update 1.04. The runtime knows the game by `kimaten.exe` in its folder; the build described here is 2,039,808 bytes with SHA-256 `36148a0286bd9d31ceaec4323f4be987319bd759e68b5961c59c992b07b54700`. Program version 1.0.4.0, linked 2019-12-16. Engine profile: [engine-2017](../builds/engine-2017.md). Its own `Game` commands: [game-commands.md](../game-commands.md#きまぐれテンプテーション).
+Japanese build with the official update 1.04. The program is `kimaten.exe`, 2,039,808 bytes, version 1.0.4.0, linked 2019-12-16, SHA-256 `36148a0286bd9d31ceaec4323f4be987319bd759e68b5961c59c992b07b54700`. Engine profile: [engine-2017](../builds/engine-2017.md). Its own `Game` commands: [game-commands.md](../game-commands.md#きまぐれテンプテーション).
 
-The game adds its own commands to the engine (native class 29); which of them return a value comes from the executable. The runtime reads the update's `update.arc` over the other archives, newest first. Its E-mote models are the kind of the sequel ([kimaten2.md](kimaten2.md)), and the calls that take the same arguments go through the same code. The screens are the game's own: the sheets, layouts and tables differ from the sequel's.
+The player and `silky-run snap` run it; headless, `K1_ROUTE` reaches every ending. The E-mote models are the kind of the sequel ([kimaten2.md](kimaten2.md)), and calls with the same arguments share its code. The screens are its own.
 
-## Interface
+## What works
 
-The player and `silky-run snap` open it. Window, button bar, action menu, investigation, map and notebook are drawn from the game's sheets, with layouts and tables from the executable. The backlog, save and load screens and the settings pages are the engine's, as in [景の海のアペイリア](apeiria.md) (the same engine build).
+"Compared" means compared with the original under Wine; the rest is read from the program.
 
-### Title
-
-- Six buttons along the bottom edge, and a second page of six for the extras. They drop in one after another, 100 ms apart, and bounce into place; a page that is left falls out of sight the same way.
-- The heroine's face on the title changes every five seconds, picking among four of the five faces on the sheet, and fades over 16 frames.
-- Sparkles drift over the title: 20 sprites of `Prism.akb`, moved by the effect's own random numbers. The seed is fixed, so a run repeats. They sit on layer 30 with plain alpha, above the title buttons, their hover pictures and the face (all on layer 1). The exe has no separate logo slide.
-- Extras page: CG, scene and music need bytes 0xbba, 0xbbb and 0xbbc, Anne Viewer 0xbbd and the notebook 0xbbe (the story sets them); until then they are grey. 戻る always works.
-- The notebook opened from the title shows the copy the scripts keep 1000 bytes higher, with a button that opens every entry (`archive00_p.akb`). Bytes from 1000 on are kept outside a game in `system.json`.
-
-### Message window and button bar
-
-- A band along the bottom, a colour fill with a diamond texture over it; its top is the saved window position, 505 by default. The text sits in a box from (280, 66) to (1120, 202) under the top, in 28 pixel cells and 36 pixel lines; the speaker name is one line above it.
-- The bar is thirteen buttons: save, load, quick save, quick load, voice loop, jump to the next selection, backlog, auto, skip read text, skip all text, settings, notebook, and one that folds the others away. A cross hides the window. What each does, and when it is grey, is in [the table below](#message-bar).
-- The fold button slides the bar down to y = 720 and back up to 682 over 12 passes at 60 a second. The exe does not block input meanwhile. It moves the twelve buttons in 12 equal integer steps, one per 15 ms animation pass (the first pass shows the start, the 13th lands on the end); the 15 ms is inferred from the constructor and from the sequel's identical rule.
-- The notebook button blinks when the notebook is unlocked (`Game.10` sub 15): cell 11 of `message_p.akb`, five rounds of 400 ms (lit, off, lit, off, lit). The button's tooltip balloon shows above it for the whole blink, and above any button the pointer is on while the tooltip setting is on (the balloon is built from pieces of `message_p.akb` and sized by its text, 18 pixel cells).
-- Greyed buttons follow live state every frame, by rules in the exe: history needs log lines; save is grey while a scene is replayed (h69) or h70 is set; load also needs some save slot; quick save is grey in a replay; quick load needs a quick save; the notebook button follows byte 899. The map's bar greys the same way and its buttons act when pressed. The option list keeps these inputs in its own fields: h69 (scene replay), h70 (no script or engine code ever writes it, so it stays 0), whether some save slot exists (slots 0 to 119) and whether a quick slot exists.
-- Skip mode (any of the skip buttons, not only scene skip) ends a message wait after the skip delay, but it does not end the animation and effect waits: they are blocking loops that watch only their own animations, and no key or click ends them. The `Game.1000` strip wait is a timer after its wipe with its own keys, and skip mode does not touch it. Ours matches: the waits of `Game.10`, `40`, `999`, `1001`, `1002` and the e-mote fades ignore skip and clicks, and `Game.1000` ignores skip.
-- Scene skip (the jump button) never shortens a wait that is already running. It only stops the guarded calls from starting and drops the 1 ms sleep inside loops; ours sets the same state, so the guarded calls are skipped during it.
-- The click-wait bat is four frames of 200 ms at (1126, window top + 90).
-- Buttons show the game's tooltips in the information line.
-- `Game.14` marks an auto save point.
-- Save thumbnail: the exe renders every layer into the snapshot (a selection screen with its buttons, the bar and the window as drawn) and hides nothing. A selection screen allows the capture when it starts, and its bar's save and load take it before the save screen opens, so the thumbnail shows the selection screen. The save writes it shrunk to 192 by 108 (halftone, rows stored bottom up). Ours takes the thumbnail from the screen as drawn when one of the five selection screens (action, area, extra, item, map) is up. Under Wine a thumbnail saved from the action menu correlated 0.90 with a shot of the action menu and 0.37 with a shot of the message. The save screen itself is opaque: nothing of the action menu, window or bar shows behind it, and closing it with a right click restores the screen exactly.
-- Ctrl and Shift: at the action menu holding either does nothing. At messages Shift is like no key and Ctrl skips. A line's voice: the script's voice call only sets the file; the window plays it when the line starts, and not when Ctrl is held then or skip mode is on. Ours does the same. Under Wine every voiced line started with Ctrl held played no voice, and every other one played.
-
-### Action menu
-
-`Game.42`: up to four large buttons (look around, talk, move, present evidence), packed into the first positions of `actselect.area` in that order; the script turns a kind on with bytes 0 to 3. A skip button at the lower right shows once the skip tutorial is unlocked (byte 0xbbf) and answers 100. The system buttons along the bottom (the same eight on every investigation screen) open the engine's own screens. Pointing at one of the four large buttons only shows the heart marker; the information line stays empty (the exe's hover code leaves the help text to the skip and system buttons).
-
-The skip button shows the tutorial the first time (byte 0xbc0), then asks to confirm (`dialog.area`, `dialog_p.akb`, row 5); Yes answers 100. The tutorial (`TUTORIAL.AREA`, `MOVESKIP_TUTORIAL.AKB`, `OKbotton.akb`) plays `ses_009` and fades in and out over 8 frames. Its OK button makes no sound. In the confirm dialog Yes plays the OK sound and No plays `ses_002`. `tutorial01.akb` is a different tutorial (dragging keywords) that the skip button does not use.
-
-### Investigation
-
-`Game.41` lays a hotspot picture (`.carea`, one byte a pixel) over the background. The hotspot under the pointer is tinted pale yellow and the help line reads 「ここを調べる」. A press answers the hotspot's number; the back button, right click and Escape answer 100.
-
-### Evidence choice
-
-`Game.46` shows the pieces of evidence held (bytes 224, 231, 212, 213 and 138 switch the five on), packed into the first positions of `itemselect.area`. A press answers the piece's number from 1. Only the system buttons leave the screen. `Game.47` shows one or two evidence cards over the picture: they fade in over 12 frames, stay 128 frames and fade out over 12, with the script waiting.
-
-### Option list
-
-`Game.45` turns the options the script registered into a list of bars, four to a page with up and down bars to turn pages, for the talk and look menus. A press answers the number the script gave the option, plus one; the back button and right click answer 100. The labels are the strings the option bodies leave; a conditional option list comes as several runs before the selection and keeps the script's numbers. Compared with the original's first list in 02_B-2 (one bar, one option): the bar's position, size, emblem, texture and both colours (near black at rest, magenta under the pointer) match within one level of 255; labels are centred by 24 pixel cells but drawn with the message window's 28 pixel cells, and sit one pixel lower than the message window's selection text. The remaining text difference is the glyph shapes of the font used. Escape and right click close the list with 100 as in the original; `Game.45` takes no argument. In the original capture the history and load buttons were grey in this list; the headless frames leave them lit because no context is given. The list's own bar has its own rule: it greys the sixth button (quick save) for a locked notebook, and quick load and the notebook button are never grey there.
-
-Option n is on while byte 7500 + n of the raw area is 1; the script's option wrapper sets bytes 7500 to 7563 to 1 (with st.r8) before it opens the list, and options that are not available clear theirs. Any other value draws it in grey text (128, 128, 128) with no hover, no sound and no result. A pressed bar shows the same text colour and baseline (28) as at rest, as in the exe.
-
-### Map
-
-`Game.43`: the six rooms (101 to 103 on the first floor, 201 to 203 on the second) as cards, an information line naming each, and the menu buttons. A room whose byte (0 to 5) is 0 is locked. Pressing a room answers 1 to 6; the back button, shown when the call's argument is 1, answers 100. A room not yet looked at (byte 810 plus its number) shows a plain card on hover. The menu's notebook button opens the notebook screen, as on the other bars. The pictures and the information line fade in and out over 12 frames; leaving stops the voice channel. The map and the other selection screens set bit 0 of the message window's flag word when they start (if h69 is 0) and clear it after leaving; the map's exit clears bit 1 (snapshot taken) first. The word only says whether a system screen may take a snapshot of the screen, and nothing else reads it, so there is nothing visible to port. Right click and Escape answer 100 at once when the argument is 1; with 0 they follow the right-click setting.
-
-### Notebook
-
-The 捜査手帳 lists 36 entries on three pages of 14 rows. An entry opens its page (`archive_w01.akb` and on) under a title picture. A tall page scrolls with the wheel (10 pixels a notch) or by dragging the scroll bar. Each entry has a byte (900 and on): 0 locked, 1 read, 2 or 3 new; opening a new entry reads it. One entry holds a recording, played from a button over its picture: five lines in turn (`kt_b0155`, `kt_c0201`, `kt_b0156`, `kt_c0202`, `kt_c0203`). The background and page fade in and out over 12 frames. No `Game` command opens the notebook: the script announces it with a notice, and the player opens it from the bar, the map's menu or the title.
-
-The bottom row has six menu buttons (settings, sound, history, save, load, notebook). The notebook's own button is the current one: lit (row 2 of its picture) once byte 899 is set, grey before, and pressing it does nothing. History and load are grey as on the bar. Opened from the window's bar, the first five buttons close the notebook and the window opens what they stand for (the sound button opens the settings on their sound page). The wheel scrolls only a page that is tall enough, wherever the pointer is; with nothing open it does nothing (and does not reach the message behind).
-
-The keys put the pointer on another element (the help line follows the hover; nothing else happens, no sound). The focus is the element under the pointer; from none, every key first goes to the first row. Ids are the area file's: rows 0 to 13, up arrow 0x100, down arrow 0x101, thumb track 0x102, back 0x200, page back 0x300, page forward 0x301, recording 0x400, unlock-all 0x500 (title copy only), menu buttons 0xf00 to 0xf05.
-
-| Key | From | To |
-| --- | --- | --- |
-| Up | row n | row n-1; row 0: page back |
-| Up | down arrow, back, menu button | up arrow, down arrow, page forward |
-| Up | up arrow | unlock-all (title copy), else nothing |
-| Down | row n | row n+1; row 13: page forward |
-| Down | up arrow, down arrow | down arrow, back |
-| Down | page back, page forward, unlock-all | row 0, first menu button, up arrow |
-| Left | up arrow, down arrow, track | page back, page forward, row 0 |
-| Left | back, unlock-all | notebook menu button, page back |
-| Left | menu button n | menu button n-1 (none from the first) |
-| Right | any row | up arrow |
-| Right | page back, page forward | up arrow, down arrow |
-| Right | menu button n | menu button n+1; the last: back |
-
-The keys always move the pointer, whether or not the target can be pressed. A key with no entry in the table does nothing (from none it still goes to row 0). Enter presses what the pointer is on, as a click does.
-
-The help line is written in 16 pixel cells at (668, 695), white glyphs with a black edge, smaller than the cell (see the edged text below for its ink against the original).
-
-### Notices
-
-`Game.44` queues a string (sub 0), shows the queue (sub 1), takes the strips down (sub 2), clears the queue (sub 3) or answers whether strips are still up (sub 4). A notice is a small pink strip, such as 「捜査手帳」が解放されました, that slides in from the right edge, stays four seconds and slides out. The strips of one batch are as wide as the longest; the older ones step down to make room. A strip is 48 pixels of sheet with a 35 pixel pink bar, at 50 pixel pitch from y = 32; its pieces are copied over each other (no seams) and the text is white with a black edge in 20 pixel cells (see the edged text below). The batch of six notices after the notebook unlock is 448 wide (19 cells). The slide, the step down and the four seconds are frame counts in the exe, so the original's speed follows its frame rate; in the Wine run the strips of a batch started 100 to 200 ms apart after each arrival, which ours (60 frames a second) does not reproduce.
+- **Title**: main and extras pages, the changing face, sparkles, arrow keys. Buttons compared.
+- **Message window and button bar**: all buttons, grey rules, fold, tooltips, voice, skip modes, jump. Partly compared.
+- **Action menu**, with the skip button and its tutorial; **investigation**; **evidence choice** and cards. Action menu compared.
+- **Option list** and **map**: compared (option list: first list only).
+- **Notebook** (捜査手帳), with scroll bar, recording and keys: chrome, lock marks and help line compared.
+- **Notices** and the notebook button's blink: compared, except slide timing.
+- **Backlog, save, load and settings**: the engine's screens, as in [景の海のアペイリア](apeiria.md) (same engine build). Ten quick and ten auto save slots.
+- **Replay question** (return to the scene list): compared.
+- **E-mote**: companion, standing models, CG models, voice-timed changes, white flash.
+- **Effects**: looping screen effects, one-shot sequences, shake, text strips. Compared: `1001` types 0 to 4 and `1002` sub 1.
+- **Extras**: CG mode (32 entries, 261 pictures), scene mode (8), music mode (24 tracks), Anne viewer.
+- **Staff roll**: both versions.
+- Full screen is kept from run to run; F1 flips auto read.
 
 ## Buttons and menus
 
 ### Message bar
 
-Cells of `message_p.akb`: x = 682 + 44 × id, y = 440 + 36 × row (row 0 normal, 1 hover, 2 on, 3 grey); the fold button sits at x = 1210 and the cross at (682, 584 + 33 × row). A button that is on or grey ignores the hover. Every button has a tooltip, the cross too (「メッセージウィンドウを非表示にします」). In the table "skipping" is skip-all or the jump (the engine has one skip flag for both), "fast" is read skip over a line already read, and "busy" is either of them at a message (not at a selection in the window).
+Cells of `message_p.akb`: x = 682 + 44 × id, y = 440 + 36 × row (row 0 normal, 1 hover, 2 on, 3 grey); the fold button sits at x = 1210, the cross at (682, 584 + 33 × row). A grey button does nothing and plays nothing; a button that is on or grey ignores the hover. In the table "skipping" is skip-all or the jump (one skip flag), "fast" is read skip over a read line, "busy" is either of them at a message (not at a selection).
 
 | Id | Button | Grey when | Press | Sound |
 | --- | --- | --- | --- | --- |
@@ -105,46 +41,27 @@ Cells of `message_p.akb`: x = 682 + 44 × id, y = 440 + 36 × row (row 0 normal,
 | 6 | History | busy, no log lines | backlog | OK |
 | 7 | Auto | skipping, fast; on while auto read | flips `/Config/AutoRead` | OK |
 | 8 | Read skip | skipping; on while `/Config/OneMes` | flips it | OK |
-| 9 | Skip all | fast; on while skipping | flips the skip flag (ignored while the jump runs) | OK |
+| 9 | Skip all | fast; on while skipping | flips the skip flag (ignored during the jump) | OK |
 | 10 | Settings | busy | settings, on the page last left (`/Config/TopPage`) | OK |
 | 11 | Notebook | skipping, fast at a message, replay, byte 899 off | notebook screen | OK |
 | 12 | Fold | skipping, read skip | folds or unfolds the bar | OK |
 | 13 | Cross | never | hides the window | cancel |
 
-A grey button plays nothing and does nothing. `/Config/OneMes` is the read skip (its button and the menu item call it 既読スキップ), not a one-message mode. Read skip is a mode: at unread text it stops but stays on (button 8 lit, fold grey) and goes on by itself at the next line read before; turning it on unfolds the bar; a right click at a message, or a selection (unless skipping is kept after choices), turns it off. The jump shows `skip.akb` over the screen while it runs, passes read lines at once, and ends at unread text or at a selection. Ours matches all of this.
+`/Config/OneMes` is the read skip (既読スキップ), not a one-message mode. It stops at unread text but stays on and goes on at the next read line; turning it on unfolds the bar; a right click at a message, or a selection (unless skipping is kept after choices), turns it off. The jump shows `skip.akb`, passes read lines at once and ends at unread text or a selection.
 
-Checked under Wine: the cross's tooltip and cancel sound; quick save asking nothing and playing no OK sound; the settings button's OK sound and the page kept on leaving; skip all greying every button but 9 (lit); read skip on an unread line lighting 8 and greying only the fold (the exe redraws the fold about 1.4 s later, ours at once).
+### Selection screens
 
-### Selection bars
-
-The action menu, investigation, evidence choice, option list and map have the same eight system buttons, with their help line at (716, 695). The grey rules are in the window section above.
-
-| Id | Button | Press |
-| --- | --- | --- |
-| 0 | System | settings, system page |
-| 1 | Sound | settings, sound page |
-| 2 | History | backlog |
-| 3 | Save | save screen |
-| 4 | Load | load screen |
-| 5 | Quick save | quick save (`ses_003`) |
-| 6 | Quick load | quick load (`ses_004`) |
-| 7 | Notebook | notebook screen (the evidence choice's help says 「アーカイブを開きます」) |
-
-The other buttons play the OK sound; in the option list all eight play OK. Under Wine the sound button opened the sound page and the system button the system page, and with byte 899 at 0 the notebook button was grey (no hover, no sound, nothing opened), as in ours. The map's notebook button opens the same notebook screen as the other bars; under Wine it took the hover, played the OK sound and opened the notebook, and a right click closed it with the cancel sound and left the map exactly as it was. The notebook's six menu buttons are buttons 0 to 4 and the notebook itself (help 「捜査手帳を開きます」).
-
-### Title buttons
-
-Every title button plays the OK sound. Main page: new game; continue (needs the record of the latest save); load (needs some save); settings (on the page last left); extras (turns the page); quit (asks first). Extras page: CG, scene, music and viewer answer 257 to 260, the notebook opens the notebook screen, and back returns to the main page. The arrow keys move the pointer: from no button every arrow goes to the first one; from a button, left and right step along the row and stop at its ends, and up and down do nothing. Under Wine the main page's steps were x = 245, 415, 578, 711, 834, 998 at y = 683, as in ours.
+The action menu, investigation, evidence choice, option list and map share eight system buttons: 0 settings (system page), 1 settings (sound page), 2 backlog, 3 save, 4 load, 5 quick save, 6 quick load, 7 notebook. Sounds are as on the message bar (all eight play OK in the option list). The grey rules are the same, except that the option list greys button 5 while the notebook is locked and never greys 6 or 7.
 
 ### Menu bar and keys
 
-The exe's window has a Win32 menu bar (resource 105):
+The exe's window has a menu bar (resource 105):
 
 | Menu | Item | Does |
 | --- | --- | --- |
-| 終了 | ゲームの終了 | quits the game |
+| 終了 | ゲームの終了 | quits (as the window's close command does) |
 | 終了 | タイトルへ戻る | returns to the title |
-| ウィンドウ | 最小化, 最大化, 元のサイズに戻す | the window's size |
+| ウィンドウ | 最小化, 最大化, 元のサイズに戻す | window size |
 | ウィンドウ | ウィンドウ設定 | window settings |
 | メッセージ | 既読スキップ | flips `/Config/OneMes` |
 | メッセージ | 文章自動再生 | flips `/Config/AutoRead` |
@@ -152,114 +69,79 @@ The exe's window has a Win32 menu bar (resource 105):
 | ヘルプ | 電子マニュアル | opens the manual in the game folder |
 | ヘルプ | バージョン情報 | version window |
 
-Keys (accelerator table 108): Alt+F4 quits, Alt+Enter switches between full screen and a window, F1 flips auto read (no sound). Both were confirmed under Wine. Ours takes F1; our player has no window menu and no Alt+Enter for this game. The window's close command does what ゲームの終了 does; clicks on the window icon are ignored. Menu 103 belongs to a debug build and is never loaded.
+Keys (accelerator table 108): Alt+F4 quits, Alt+Enter switches full screen, F1 flips auto read. Menu 103 belongs to a debug build and is never loaded.
 
-### Kept from one run to the next
+## Notes
 
-- Full screen: the exe keeps the window's mode in `/Screen/Status` (1 windowed, 2 full screen, 3 minimised), written whenever it changes, and posts its full screen command at start-up when the value is 2. The settings screen has no choice for it (only the menu and Alt+Enter change it). Ours keeps the same flag and starts full screen from it; leaving full screen through the system keeps windowed for next time. Under Wine, Status 2 showed a 1280 by 739 window for about 0.9 s (the exe's own loading) before it went full screen; ours switches as soon as the window is up. Status 3 starts in a window, as in ours.
-- Continue: lit by the latest-save record. A save to a numbered slot or the quick save sets it (the auto save does not); deleting that slot, or clearing all, clears it, even while other saves are left. Under Wine, saving to slot 3 and then quick saving set it twice, and deleting only the quick save left Continue grey after a restart. Saves made before ours kept this record leave Continue grey until the next save.
-- The bar's fold state is kept in `/Config/MesWnd/WndOpen`: the fold button writes it, and the window takes it up when it opens or a save is loaded. Turning read skip on with button 8 unfolds the bar without writing it.
-- Read skip is `/Config/OneMes`. The value stays in the file, but neither a new game nor a load starts read skip from it (a load writes 0). Right-click mode 3 turns it on or off like button 8, but leaves the bar folded if it was; under Wine the read line passed, the skip stopped at the unread one, and the file kept OneMes 1 and WndOpen 0.
-- A press shows row 2 while the button is held and row 0 when it is let go; the hover row comes back at the next hover check (under Wine 0.4 s later, after a quick save; ours at the next frame).
+The runtime reads the update's `update.arc` over the other archives, newest first.
 
-### The jump under Wine
+### Saves and kept state
 
-From a save with two read lines ahead: the skip picture went up (`skip.akb`, type 2, priority 75), the read lines passed, and at the unread line the jump ended. The exe then saves to slot 121 and loads it again at once, so that line starts over and waits; ours ends in place at the same line. A second jump with that line read ran on to the action menu. Skip all pressed during the jump did nothing (the exe leaves the jump running while the scene skip setting is on); ours ignores it too.
+- Ten quick slots (100 to 109) and ten auto slots (110 to 119) are stacks with the newest first; quick load reads 100. The runtime's quick files are `quick`, `quick02` to `quick10`.
+- Continue is lit by a latest-save record. A numbered or quick save sets it (auto save does not); deleting that slot, or clearing all, clears it even if other saves remain. Saves made before the runtime kept the record leave it grey until the next save.
+- `/Screen/Status` is 1 windowed, 2 full screen, 3 minimised (3 starts in a window).
+- `/Config/MesWnd/WndOpen` keeps the bar's fold state. Unfolding through read skip does not write it. A new game or a load never starts read skip from `/Config/OneMes` (a load writes 0). Right-click mode 3 toggles read skip but leaves a folded bar folded.
+- Bytes from 1000 on are kept outside a game in `system.json`; the notebook opened from the title shows the copy the scripts keep there, with an open-all button (`archive00_p.akb`).
+- Extras unlock bytes: CG, scene, music 0xbba to 0xbbc, Anne viewer 0xbbd, notebook 0xbbe. Byte 0xbbf unlocks the skip tutorial, 0xbc0 marks it shown.
+- The save thumbnail is 192 x 108. On the five selection screens the runtime takes it from the screen as drawn, so it shows the selection, as in the original.
+- The exe greys the message bar's load button by a "some save exists" saved variable; the runtime looks at the slots.
 
-Under Wine the bar's load button was grey right after loading the test save. The exe greys it by a "some save exists" variable kept with the saved variables, which the built save had at 0; ours looks at the slots, so with real saves the two agree.
+### Waits, input and replay
 
-## E-mote
+- Skip mode ends message waits but not animation or effect waits (`Game.10`, `40`, `999`, `1001`, `1002`, E-mote fades); clicks do not end them either. The `Game.1000` strip wait ends on Enter, Ctrl or a click, not on skip mode. Scene skip never shortens a wait already running.
+- A voice does not play when its line starts with Ctrl held or in skip mode.
+- Right click on the action menu, investigation, evidence choice, option list, map without a back button and extras follows `/Config/System`: 0 puts the buttons away (the next right click brings them back), 1 auto read, 2 settings, 3 read skip, 4 load, 5 save.
+- The `/Config/DisplayEffect/Speed` setting scales awaited effect timelines: 1 halves each key's frames and the first wait, 2 plays them in one frame. Unawaited ones keep full length.
+- A right click or Escape at a message in a scene replay (h69) asks "return to the scene list?" (dialog 7, `dialog.area`: 0 yes, 1 no, 256 the "don't ask" box, `/Config/Dialog/07/Enable`). Yes makes the message wait answer 1, which the script takes as the return. Enter presses the button under the pointer; Space does nothing. An active skip, auto or hidden window is cleared first, without asking.
 
-The models are the sequel's: `_h0007` with faces 0 to 7 and `_h0813` with faces 8 to 13, two files per costume, opened by the same key. The game hands the driver its positions the other way round to the sequel: a positive x moves right, a positive y down.
+### Screens
 
-- `Game.10`: the companion beside the message window, at size 0.35 and (-542, 400), fading in over 16 frames. Subs 6, 7, 8, 9, 11, 12, 13, 16 and 17 work as in the sequel. Sub 10 wipes the window's text, 14 takes the whole window away and 15 holds the script for two seconds and blinks the bar's notebook button (the notebook's unlock). Sub 18 is the driver's Skip: it snaps the running motions of every part of the model to their ends. Scene skip never calls it and the story does not either.
-- `Game.40`: standing models by slot, with x by slot (0, -400, 400) and y from the size, so the feet stay on one line. The sequel's subs apply, plus 17 (the extra timeline alone), 18 (Skip, as in `Game.10`), 21 (stop the mouth) and 31 (clear the cache of mouth tracks); sub 16 hands over the mouth track of the voice that just started. Sub 100 flashes a slot white while the old model fades out and the new one fades in.
-- `Game.48`: the one-file CG models of the update, shown over the background (`hg010200_0` is `hg010200_0.psb`). 0 loads one (fading in over 32 frames), 1 sets the face, 15 the main timeline, 2 waits for the fade in and 3 fades it out and removes it. Their place was found by laying the model's first picture over the still picture of the same CG.
-- Voice-timed models: `Game.1007(file)` reads a `.vo` file, a list of changes made a set time after a voice line starts: a standing model put up or taken away in a slot, or the companion changed, fading over 12 frames (16 for the companion). Records of kind 2 (pictures laid in a layer) are used by no file of the game.
+- Option list: option n is on while byte 7500 + n of the raw area is 1 (the script sets bytes 7500 to 7563 before opening; unavailable options clear theirs). Labels are centred by 24 px cells but drawn with 28 px cells, a quirk that is copied.
+- Map: a room is locked while its byte (0 to 5) is 0; byte 810 + room marks it visited.
+- Evidence held: bytes 224, 231, 212, 213 and 138.
+- Notebook: 36 entries, byte 900 and on: 0 locked, 1 read, 2 or 3 new. No `Game` command opens it. One entry plays `kt_b0155`, `kt_c0201`, `kt_b0156`, `kt_c0202`, `kt_c0203` in turn.
+- CG mode: picture `i` is seen when bit `i % 8` of byte `3300 + i / 8` is set; nothing is registered while h69 is set. Scene mode: bytes 3101 to 3108. Music mode: bytes 3051 to 3074. Anne viewer: outfits open by bytes 3010 and on.
+- Staff roll: a card for 8 s, the strip (1280 x 3080) rises from 13 s to 107 s. A press ends it only while bit 11 of global 55 is set.
+- The title sparkles (`Prism.akb`, 20 sprites, layer 30) use a fixed seed, so runs repeat.
 
-The y origin of a model (350 on screen) was fitted on one screenshot of the game, not read from the executable.
+### E-mote
 
-## Effects
+- Models: `_h0007` has faces 0 to 7, `_h0813` faces 8 to 13, two files per costume, same key as the sequel. The driver's axes are opposite to the sequel's: positive x moves right, positive y down.
+- Companion: size 0.35 at (-542, 400). Standing slots are at x 0, -400, 400; y follows the size.
+- `Game.1007` `.vo` files list changes timed from a voice line's start. Record kind 2 (pictures in a layer) is used by no file of the game.
+- `Game.40.100` flash: the model's colour byte runs from 0x80 (unchanged) to 0xff (channels doubled, clamped), multiplying each mesh as drawn and leaving alpha alone.
+- Models removed by `40.3` and `40.4` keep animating while they fade and slide 48 px.
 
-- `Game.1000`: a line of text, a picture strip, wiped in through a rule picture (hold, frames, rule, height, width, y, x); the script waits for the wipe and then its hold. Enter, Ctrl or a click cuts it short; skip mode does not.
-- `Game.999`: a picture laid over the screen. 0 fades in the picture on screen over eight frames, 1 fades it out, 2 shows it at once, 3 puts it away.
-- `Game.993`: screen shake (0 resets, 2 sets the mode, 3 starts, 1 stops).
-- `Game.961`: a long voice on a channel of its own that the next message does not cut; sub 1 stops it.
-- `Game.1001 (type, action)`: a looping screen effect. Action 0 starts it, 1 stops it at once, 2 stops it gracefully (each sprite finishes its lap). Types 0, 1 and 4 are soot specks drifting up (1 adds a dark haze wiped in through rule 61, 4 uses the other tile). Type 2 is a darkening pulse; 3 adds two waving copies of the screen. The waves share one phase that grows by 1 for each copy drawn (2 a frame); the copies' own row steps are 1 and 2 degrees. The soot makes a batch of 4 specks (40 for type 1) every 16 to 19 frames; a speck made while none is alive starts at once, the others after up to 99 frames. Types 6 and 8 and the frame counts of `1002` sub 2 were checked against the exe and match. Type 5 is a red room with three bobbing lights. Type 6 makes the lights swell, plays a sound and waits. Type 7 is a turned and doubled screen with streaks. Type 8 is an eight-picture film. The effect loops until stopped and the script does not wait, except for type 6. When an effect starts it takes one copy of the base background picture (no overlays, models or window) and uses it for the whole effect: type 7, the waves of types 2 and 3, and `1002` subs 3 and 6.
-- `Game.1002 (arg)`, the sub on top: 1 a text strip over black, revealed in 255 pieces; 2 flashes (arg 0 to 3); 3 a zoom from 1.2 to 1.0; 4 a flash, then a CG fades in and becomes the background; 5 the same with eff09; 6 two pictures in turn. All of them make the script wait.
-- Types 2 and 3: the darkening picks its depth (128, 64 or 24 of 255) again at the start of every 136 frame lap. The original draws the pick from the clock, ours from the stage's generator. Black sits at depth 8 (so it is over the standing models and under the companion) and the waves at 1 and 0. Type 5's red room is the displayed screen, under the models and text; stopping the effect leaves it until a sub 4, 5 or 6 copy replaces it.
-- `1002` sub 1: a black layer waits 128 frames, then fades to black over 128 while the 255 strip pieces are laid. The black is a sprite at depth 0, the depth of the last standing model slot (the sort puts the lower depth first, and a tie keeps the older sprite first), so it lies over the background and under the models of the slots in front. The standing `Game.1000` text strips are copied into the background layer when their wipe ends, so the black darkens them with the rest: in the Wine capture the strip band darkened with the same curve as the rest of the screen (on the right edge, away from the pieces, the band stayed within 3 levels of the rows above it while both fell from 255 to 0). The pieces and the template have the default depth -1, which keeps a sprite out of the depth list; they go on the background layer, which the end of the effect clears to black. Over or under the black makes no difference to the picture (the pieces are black), so ours puts them at -1, under the black and the models. Ours: black 0, pieces -1.
-- `1002` subs 4 and 5: the under picture wipes in over 4 frames and the over one over 6. The loaded background then replaces the screen and the over picture fades out in 64 frames. Sub 4 arg 0 uses `eff02` (rule 305) under and `HG011100_02` (rule 35) over; arg 1 uses `eff08` (311) and `HG011100_03` (34); sub 5 uses `eff08` (311) and `eff09` (34).
-- `1002` sub 6: `HG011400_01` fades in over 128 frames. `HG011400_02` waits 160, then wipes in with rule 45 over 12. The background copy waits 184 and fades in over 128, ending at frame 312; then all three go. The two pictures lie at depths 0 and 1; the copy is the script's layer 6, which the scripts keep at depth 12 (they set it to 0 for some scenes and back to 12), so it comes over the standing models and under the companion.
-- Depth and blend of the effects come from the exe: an effect at depth 3 or below draws between the standing models, one from 4 to 36 over all of them and under the companion model (depth 37; its leaving copy is 36), the rest over everything. Lights, film and the flashes and pictures of 1002 blend additively; the rest use plain alpha.
-- A flash on a model (`Game.40` sub 100) runs the model's colour byte from 0x80 (unchanged) to 0xff (each channel doubled, clamped) in integer steps over the flash's frames. The draw multiplies each colour channel by twice the byte over 255 and leaves alpha alone. The old model goes 0x80 to 0xff over n frames, then fades out over n; the new one starts at 0xff, fades in over n, then goes back to 0x80 over n. Ours multiplies each mesh's colour as it is drawn, clamped to 1 before it blends, as the original's pixel shader does; the opacity of a fade works on the finished picture.
-- Models that leave: ghosts keep animating, as in the exe. Standing models that leave (`Game.40` subs 3 and 4) fade and slide 48 pixels (slot 1 left, slot 2 right).
-- Scene skip: effect calls are skipped when `/Config/SceneSkip` is 1.
-- `Mouse.4` returns the mouse's wheel counter (+1 per notch away from the player, -1 towards) and `Mouse.5(n)` sets it. The voice-wait function clears it and leaves its wait once it is not 0.
-- `Game.989`: acts only when flag 89 is set. No script sets it, so it does nothing.
-- `Game.35`: only sub 2 is used by the scripts. It resets an object we do not have, so it does nothing here.
-- Nothing to do: `Game.1003`, `1006.11`, `1010`, `1011`, `10008`, `10009`, and the engine calls of the window set up that the game's library makes.
+### Effects
 
-## Extras
+- `Mouse.4` returns the wheel counter and `Mouse.5` sets it; the voice wait clears it and ends once it is not 0.
+- `1001` types: 0, 1, 4 soot; 2 darkening pulse; 3 adds two waving screen copies; 5 red room; 6 swelling lights with a sound (awaited); 7 turned, doubled screen with streaks; 8 eight-picture film. An effect copies the base background (no overlays, models or window) once at its start and uses that throughout.
+- Depth: an effect at 3 or below draws between the standing models, 4 to 36 over them and under the companion (depth 37), the rest over everything. Lights, film and the `1002` flashes and pictures blend additively.
+- Types 2 and 3 pick the darkening depth (128, 64 or 24 of 255) each 136-frame lap; the original draws it from the clock, the runtime from the stage's generator. Type 5's room stays after stopping until `1002` sub 4, 5 or 6 replaces it.
+- `1002` sub 1 puts its black at depth 0, under the standing models in front and over the background, including the `Game.1000` strips already baked into it. The runtime puts the strip pieces at depth -1, which looks the same.
+- `1002` pictures: sub 4 arg 0 uses `eff02` then `HG011100_02`, arg 1 `eff08` then `HG011100_03`; sub 5 `eff08` then `eff09`; sub 6 `HG011400_01` and `_02`.
 
-CG, scene and music modes (`Game.30` to `Game.32`) are tabs of one screen: a press on a tab changes the mode without going back to the script. Clicks play `ses_001` (OK) or `ses_002` (cancel) by mode. A right click on the CG and scene modes leaves.
+### Edged text
 
-- CG mode: 32 entries of 261 pictures on three pages of 12, each with a seen count, and the completion in per cent. Picture `i` is seen when bit `i % 8` of byte `3300 + i / 8` is set; the runtime sets it when the picture on screen matches a row of the table, as the engine does. Registration stops while h69 is set (by the OMAKE and SCMODE scripts). An entry opens a grid of its pictures, and a click shows one full screen.
-- Scene mode: eight scenes, seen when bytes 3101 to 3108 are set. A press answers the scene's number from 0 and the script plays it.
-- Music mode: 24 tracks, heard when bytes 3051 to 3074 are set; eight rows with a scroll bar, and the music volume.
-- Each mode's unlock button asks first, then sets every byte of its mode.
-- Anne viewer (`Game.33`): the model over `bg004` with twelve outfits (bytes 3010 and on open them), fourteen expression cells, the poses of an outfit, a size slider, a list of 180 motions with a scroll bar, a blush toggle and a button that hides the others. It answers -1 when left. The buttons fade over 16 frames. A model swap fades the old one out over 12 frames and the new one in over 12; the viewer takes no input during the fades. The wheel counter keeps counting notches during a fade; once the fade is over the list moves once by five, up or down by the sign of the net count (up and down cancel). Picking the playing motion plays it again, and some motions stop the main timeline first. The old model's fade curve is the effect stage's. Picking the outfit already worn swaps the model like any other (fade out, load, fade in) and so ends the main timeline, while the face, blush and pose stay. The wheel moves the list by five rows even while the buttons are hidden; only the unlock question takes it. The labels are white glyphs with a black edge one pixel wide in fixed cells: 24 pixels for the motion rows, 16 for the help line at (648, 696), drawn like every edged text of the game (see below). A press on the scroll bar jumps the list to the pointer only when it lands outside the knob (35 by 50 pixels); the drag then sets the list to the pointer's height whenever that maps to another position than the press did, with the tracked position held at 0 or above.
+The notices, the notebook's help line and the Anne viewer's rows and help line share one routine: a 24, 20 or 16 px cell; a bold font of cell height minus 2 (GDI cell height, so ascent plus descent) from `/Font/Face` (default MS Gothic); the glyph at (1, 1) with an edge drawn eight times around it. Script global 29 selects bold (bit 0), edge (bit 1), another draw mode (bit 2) and shadow (bit 3); `START.mes` sets the first two. The runtime fits its font the same way but keeps the glyph's own width, not the narrower one the exe asks for. Against the original a line differs by a pixel here and there.
 
-## Staff roll
+## Not done yet
 
-`Game.990`, sub 0 after the normal endings and sub 1 after the true one, differ in the strip, the cover colour and the track. A card shows behind a cover for eight seconds; from 13 seconds the strip (1280 x 3080) rises from the bottom edge at an even speed until it has gone by at 107 seconds. The call answers 1 when the roll is over. A press ends it early, but only while bit 11 of global 55 is set, as in the original.
-
-## Compared with the original
-
-Frames of the first action menu and the first map (second chapter) were compared with screenshots of the original at the same pointer positions (menu: look, move; map: rooms 101 and 102; plus the frame right after pressing Move). The backgrounds differ (the reference save loads a different scene), so only the interface pixels were measured: over the pixels the interface draws opaquely the map matches to an RMSE of about 3 to 5 (floors, cards, crown and wings, locked card, title, back button, information line), and the menu buttons, heart marker, pressed state and title match as well. As in the original, the menu writes no help line when a large button is hovered. The history button is grey in the reference only because that save has no backlog. A right click on the map did not cancel in the reference run; the exe's handler answers 100 when the back button is on, so that is taken to be a test artefact (the click may have been missed) and was not copied.
-
-The notebook (opened from the action menu's bar, six entries new, the rest locked) was compared with frames of the original in the chrome areas: the list column, the new and locked markers, both page pills and arrows, the title area and the lower bar match to an RMSE of about 1 (top) and 4 (the whole bottom strip, which keeps an edge-blur difference on the bar's frames in the reference that the pixels of our sheet do not reproduce). As in the original, the notebook's own button is lit instead of grey, history and load grey as on the bar, the help line's place, size and black edge, and the key focus (the same four keys, Right then Left then Down give the original's help lines and outlined first row). Opening takes the same 12 frame fade.
-
-The effects were compared under Wine by overall and cell luminance curves (the original ran 11 to 35 frames a second, depending on load): types 0, 1, 2, 3, 4 and `1002` sub 1 match. `1002` sub 3 is too short for the capture to resolve. Types 5 to 8 and subs 2, 4, 5 and 6 were not captured, so they are not compared.
-
-## Edged text
-
-The notice strips, the notebook's help line and the Anne viewer's rows and help line share one text routine. It takes a cell (24, 20, 16 pixels; half as wide for half-width characters) and the top left of the first cell. It makes a GDI font from the config's face (`/Font/Face`, default MS Gothic, Shift-JIS character set) with height and width taken from the cell: a normal font has the cell's height, half its width as the average character width and weight 400; the font the edged text uses has two pixels less height, two less than half the cell as width, and weight 700. The height is given as a positive number, so GDI takes it as the font's cell height, its ascent plus descent by the font's Windows metrics, and not as its em. MS Gothic's ascent and descent (220 and 36 in an em of 256) add up to its em, so with it the em is the height. A glyph is read as a grey bitmap from the font and placed in a box the cell less two pixels, with its baseline at the font's ascent. The edge is the glyph drawn eight times around the colour glyph, which sits one pixel in from the box's corner. So with a cell of 20 the font is 18 pixels high, in bold, and the colour glyph starts at (1, 1) of the cell.
-
-Ours draws these screens the same way: the font is fitted so that its Windows ascent plus descent fill the cell less two, at a whole number of pixels per em as GDI does, with the baseline at its scaled Windows ascent (a font without those tables takes the height as its em), the glyph is smeared one pixel to the right for the bold (fonts without a bold face are emboldened that way), the edge is the same smeared glyph eight times around, and the colour glyph starts at (1, 1). The width the exe asks for is not followed; ours keeps the glyph's own proportions. The word that selects bold (bit 0), the edge (bit 1), another draw mode (bit 2) and a shadow (bit 3) is script global 29: the engine's globals are a table of 32 byte values, and the text routine reads global 29's value. `START.mes` sets bits 0 and 1 and nothing else, and no other script writes it, so the text is bold and edged, as ours draws it (confirmed under Wine). The other edged text (message window, option lists, balloons) still has its own measured sizes.
-
-Ink of the help lines and the motion rows, original under Wine against ours (ink is the colour glyph with its dark edge; measured from hovered minus unhovered frames; ours with the IPAGothic test font):
-
-| Text | Original | Ours |
-| --- | --- | --- |
-| Notebook help, 16 px at (668, 695), 【アンネリーゼ】を閲覧します: ink | x 674 to 888, rows +1 to +14 | x 677 to 890, +0 to +14 |
-| Anne viewer help, 16 px at (648, 696), アクションモーションを再生します: ink | rows +1 to +14 | +0 to +13 |
-| The same: colour | x 651 to 898, rows +2 to +13 | x 651 to 900, +2 to +12 |
-| Motion row 0, 24 px at (1005, 162), アクション001: colour | x 1008 to 1156, rows +3 to +17 | x 1009 to 1156, +4 to +18 |
-
-The Wine prefix has no MS Gothic, so the original most likely drew with IPAGothic too, whose Windows descent (401 in 2048) is deeper than its em leaves. What is left is a row here and there and the notebook line's three pixels to the left: the font's rasterization and the narrower width the exe asks for, not the sizing. With MS Gothic the em equals the cell height.
-
-## Quick slots and the replay question
-
-- The exe has ten quick slots (100 to 109), a stack with the newest at 100: a quick save moves every slot down one place (109 is dropped) and writes 100. Quick load reads 100. The save and load screen lists them as "Q.Save 01" to "10", newest first. Auto saves are the same kind of stack at 110 to 119, newest at 110. Ours: a quick save renames `quick` to `quick02` and so on up to `quick10` and writes `quick`; quick load reads `quick`; the quick tab lists all ten. The quick buttons grey by their own flag (some quick slot exists), not by the slot number.
-- A right click or Escape at a message while a scene is replayed (h69 is 1) asks "return to the scene list?" (dialog 7). The box is 605 by 276 at (338, 115) with the dim layer over the whole screen, the question line, a yes button at (494, 295), a no button at (694, 295) and a tick box at (660, 351) that stops the question (the setting `/Config/Dialog/07/Enable`; with it off the right click leaves at once). The areas are in `dialog.area` (0 yes, 1 no, 256 tick box). Yes ends the replay: the message wait answers 1, which the scene script takes in G 16 as the sign to return. No and right click close the box. Yes plays the interface's OK sound (`/Config/Sound/OK`, `ses_001`), and no, a right click, Escape or Delete its cancel sound (`/Config/Sound/Cancel`, `ses_002`). The box (dim layer included) fades in over 12 frames, taking no input meanwhile, and goes at once when closed. Enter and keypad Enter press the button under the pointer and nothing else; Space does nothing (the dialog leaves its Space key empty); the arrow keys move the pointer onto the buttons. Under Wine the box faded in over 12 frames and went at once on Escape, no and yes; yes played the OK sound and returned to the scene list, no and Escape the cancel sound; Return with the pointer on no closed it with the cancel sound, and Return or Space away from the buttons changed nothing. A right click at a message first turns off read skip, auto or skip mode, or shows a hidden window, and asks nothing then. The other screens of a replay ignore a right click.
-
-## Skip, effect speed and right click
-
-- The `Game.40` sub 18 argument is the slot, like the other `Game.40` subs.
-- The blink wait of `Game.10` sub 15 is five fixed 400 ms pauses and cannot be skipped or clicked through. The `Ui` waits hold the same way. A `Screen` fade does nothing with scene skip on, for a fade out of a screen that is covered already, or for a fade in of one that is not; otherwise it runs at least one frame and ends on no click.
-- The effect speed setting (`/Config/DisplayEffect/Speed`) scales the effect timelines that are waited on: 1 halves each key's frames (at least one) and the first wait, 2 plays them in one frame, 0 leaves them. A timeline nobody waits on stays at full length.
-- Right click on the action menu, investigation, evidence choice, option list, map (without a back button) and extras follows `/Config/System`: 0 puts the buttons away with the cancel sound (the next right click brings them back), 1 flips auto-read, 2 opens settings, 3 flips read skip (`/Config/OneMes`), 4 loads if a save exists, 5 saves. While a question or page is open, or the screen is leaving, right click only closes that.
-
-## Notices and blink compared
-
-The notice strip (geometry, rows 32 to 66, width, pitch, removal order bottom up, text place) and the notebook button's blink (rhythm and target) were compared with frames of the original under Wine. Not matched: the original's frame rate varied during the run, so slide times differ by tens of milliseconds.
+- No window menu and no Alt+Enter in the player.
+- Effect types 5 to 8 and `1002` subs 2 to 6 are not compared with the original (`1002` sub 3 is too short to capture; only the type 6 and 8 and sub 2 frame counts were checked against the exe).
+- Notice slides and the step down are frame counts in the exe, so the original's speed follows its frame rate; the runtime does not reproduce the 100 to 200 ms stagger seen under Wine.
+- The y origin of a model (350 on screen) was fitted on one screenshot, not read from the exe.
+- The fold bar's 15 ms step is inferred, not read directly.
+- Option list text: glyph shapes differ, and headless frames leave history and load lit where the original greyed them.
+- Edged text off the three screens above (message window, option lists, balloons) still uses measured sizes.
+- A right click on the map did nothing in one Wine run although the exe cancels there; taken as a test artefact.
+- After a jump reaches an unread line the exe saves to slot 121 and reloads, restarting the line; the runtime just stops there.
 
 ## Headless routes
 
 `K1_ROUTE` lets a headless `silky-run snap` reach every ending (`05_bad1`, `05_bad2`, `05_03_5` with `ed00`, `06_2`, `06_1` with `06_TRUE` and `ed01`, `06_BAD3`). Use it with `--path 0`. Entries are separated by `;`.
 
-- `sel=LABEL,...`: at a talk list, takes the first listed label that is found. Other lists go as before.
+- `sel=LABEL,...`: at a talk list, takes the first listed label found. Other lists go as before.
 - `KIND@SCRIPT=N,...`: forces the result of a screen (`actmenu`, `area`, `exselect`, `item`, `map`) in that script, one per screen in turn.
 
 Routes for `sel=`:
