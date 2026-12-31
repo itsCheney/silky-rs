@@ -12,7 +12,7 @@ So the code is split in two:
 
 - The engine classes are in `crates/silky-runtime/src/host.rs` and the modules it uses (sprites, screens, sound, saves, the engine screens). They follow the engine as the executables show it, so that a game not tested yet can use them.
 - Each game's own part is in `crates/silky-runtime/src/games/<game>/`: its `Game` commands, its tables, and its own screens and pauses (`Screen::Game` and `Pause::Game`). `games/mod.rs` holds the `Game` commands that are general enough to try on any game (the common set).
-- What the shared code only needs to look up for a title (screen size, text layout, defaults and the like) is in that game's `SPEC` (`games::Spec`). Differences between engine builds stay in `Profile`.
+- Most of what the shared code only needs to look up for a title (screen size, text layout, defaults and the like) is in that game's `SPEC` (`games::Spec`). Differences between engine builds stay in `Profile`.
 
 A `Game` call goes to the running game's module first, then to the common set. What nobody handles is reported with its arguments and counted, never treated as success. [game-commands.md](game-commands.md) lists every `Game` command handled, with what it takes and gives back and how sure that is.
 

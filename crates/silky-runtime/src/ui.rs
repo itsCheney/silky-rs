@@ -1054,8 +1054,8 @@ pub struct Layout {
     pub(crate) riruka: Option<crate::games::riruka::window::Bar>,
     /// バタフライシーカー's message window buttons.
     pub(crate) bs: Option<crate::games::butterflyseeker::window::Bar>,
-    /// シンソウノイズ ～受信探偵の事件簿～: its title menu and the bytes
-    /// kept across games (CG seen bits, unlock flags, endings).
+    /// Set for シンソウノイズ ～受信探偵の事件簿～, which has its own title
+    /// menu.
     pub(crate) shinsou: bool,
 }
 

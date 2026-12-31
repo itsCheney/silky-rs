@@ -114,7 +114,8 @@ pub(crate) fn voice_group_of(file: &str) -> usize {
     }
 }
 
-/// A loaded state: the stage effects are started again by the scripts.
+/// A loaded state: the stage effects are started again from the notes in the
+/// `Save` records.
 fn after_load(rt: &mut crate::host::Runtime, vm: &mut silky_vm::Vm) {
     // A state kept in memory (a jump back) still has its sprites.
     rt.scene.effects = Default::default();

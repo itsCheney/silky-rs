@@ -3086,7 +3086,7 @@ impl Session {
     }
 
     /// Copies changed global byte variables into the system data (the
-    /// layout's ranges one after another).
+    /// title's ranges one after another).
     pub(crate) fn store_global_bytes(&mut self) {
         let ranges = self.global_byte_ranges();
         if ranges.is_empty() {

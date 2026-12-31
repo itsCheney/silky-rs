@@ -67,7 +67,8 @@ pub(crate) struct Spec {
     /// The scripts keep records of their own saves (`SAVE` calls, see
     /// [`crate::store`]).
     pub save_records: bool,
-    /// What a loaded state still needs, the VM included.
+    /// A step of its own after a state is loaded, with the VM. Some games
+    /// also have conditions in the load code.
     pub after_load: fn(&mut Runtime, &mut Vm),
     /// Loads the game's title menu sheet and message window buttons into
     /// an empty layout.
@@ -102,8 +103,8 @@ pub(crate) fn spec(title: Title) -> &'static Spec {
     }
 }
 
-/// The programs of most games start the message window 40 % transparent
-/// (`/Config/MesWnd/Alpha` reads 40 when not set).
+/// The message window starts 40 % transparent (`/Config/MesWnd/Alpha` reads
+/// 40 when not set).
 pub(crate) fn plain_defaults(s: &mut Settings) {
     s.window_opacity = 0.6;
 }

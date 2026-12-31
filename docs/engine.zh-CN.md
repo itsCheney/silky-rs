@@ -12,7 +12,7 @@ silky-rs 如何划分所有 Silky Engine 游戏共用的引擎和各个游戏自
 
 - 引擎类在 `crates/silky-runtime/src/host.rs` 及其使用的模块中（精灵、画面、声音、存档、引擎画面）。它们按可执行文件中看到的引擎实现，这样尚未测试的游戏也能使用。
 - 每个游戏自己的部分在 `crates/silky-runtime/src/games/<游戏>/` 中：它的 `Game` 命令、数据表，以及它自己的画面和暂停（`Screen::Game` 和 `Pause::Game`）。`games/mod.rs` 中是足够通用、可以在任何游戏上尝试的 `Game` 命令（通用命令）。
-- 共用代码只需按游戏查询的内容（画面尺寸、文字排版、默认设置等）在该游戏的 `SPEC`（`games::Spec`）中。引擎版本之间的差异仍在 `Profile` 中。
+- 共用代码只需按游戏查询的内容大多（画面尺寸、文字排版、默认设置等）在该游戏的 `SPEC`（`games::Spec`）中。引擎版本之间的差异仍在 `Profile` 中。
 
 `Game` 调用先交给正在运行的游戏的模块，再交给通用命令。谁都不处理的调用会连同参数一起报告并计数，绝不当作成功。[game-commands.zh-CN.md](game-commands.zh-CN.md) 列出了已处理的每个 `Game` 命令，包括它接收什么、返回什么，以及可靠程度。
 

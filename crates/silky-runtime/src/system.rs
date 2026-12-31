@@ -260,7 +260,7 @@ pub struct SystemData {
     /// Lines read, as `table:index`.
     pub read: BTreeSet<String>,
     /// Byte variables kept across games, the ranges of
-    /// [`crate::ui::Layout::global_bytes`] one after another
+    /// the title's `Spec::global_bytes` one after another
     /// (きまぐれテンプテーション2: notebook and collection copies, clear
     /// flags; 同級生 Remake: ending, album, memory reel and music flags).
     pub global_bytes: Vec<u8>,
