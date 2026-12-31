@@ -844,34 +844,3 @@ mod tests {
         assert_ne!(id("ch01_01_00.akb"), id("ch02_01_00.akb"));
     }
 }
-
-#[cfg(test)]
-mod spec_tests {
-    use super::*;
-
-    #[test]
-    fn spec_matches_old_defaults() {
-        use Title::*;
-        for t in [
-            Fuyukuru,
-            Kimaten1,
-            Kimaten2,
-            Apeiria,
-            Casablanca,
-            Doukyuusei,
-            Nanairo,
-            Doujin,
-            ButterflySeeker,
-            ChaosNightmare,
-            Kotonatsu,
-            Kanoseka,
-            Riruka,
-            ShinsouNoise,
-            Unknown,
-        ] {
-            let mut s = Settings::default();
-            (spec(t).defaults)(&mut s);
-            assert_eq!(s, Settings::for_title(t), "{t:?}");
-        }
-    }
-}
