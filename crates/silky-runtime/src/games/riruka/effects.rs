@@ -26,9 +26,9 @@ pub struct State {
 }
 
 /// A light band picture shown over the screen and shrunk as it fades
-/// (`Game.210.0`, `FUN_00470cb0`): drawn at `scale` times its size around
-/// `center`, moving from `y` to `target_y` and staying opaque for the
-/// first two thirds of its time.
+/// (`Game.210.0`): drawn at `scale` times its size around `center`,
+/// moving from `y` to `target_y` and staying opaque for the first two
+/// thirds of its time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Beam {
     pub name: String,

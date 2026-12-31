@@ -151,8 +151,7 @@ fn first_seen(bytes: &[u8], entry: usize) -> Option<usize> {
 }
 
 /// Next seen picture strictly after position `from` of `entry`, walking
-/// on into later entries (`FUN_00461b10`). Returns `(entry, position in
-/// that entry)`.
+/// on into later entries. Returns `(entry, position in that entry)`.
 pub fn next_seen_cross(bytes: &[u8], entry: usize, from: usize) -> Option<(usize, usize)> {
     for e in entry..CG_ENTRIES.len() {
         let start = if e == entry { from + 1 } else { 0 };
@@ -166,7 +165,7 @@ pub fn next_seen_cross(bytes: &[u8], entry: usize, from: usize) -> Option<(usize
 }
 
 /// Previous seen picture strictly before position `from` of `entry`,
-/// walking back into earlier entries (`FUN_00461da0`).
+/// walking back into earlier entries.
 pub fn prev_seen_cross(bytes: &[u8], entry: usize, from: usize) -> Option<(usize, usize)> {
     for e in (0..=entry.min(CG_ENTRIES.len().saturating_sub(1))).rev() {
         let len = CG_ENTRIES[e].1;
@@ -219,14 +218,14 @@ pub struct Omake {
     pub view: Option<View>,
     pub dragging_volume: bool,
     /// Scene cell under the pointer and when it was hovered, for the
-    /// crossfading preview over the cell (`FUN_00475980`).
+    /// crossfading preview over the cell.
     hover_scene: std::cell::Cell<Option<usize>>,
     hover_since: std::cell::Cell<u64>,
 }
 
 /// The two preview frames of a scene and the opacity of the second over
-/// the first after `elapsed` ms of hover (`FUN_00475980(-1)` with two
-/// pictures on `scene_thumbNN.akb`). Hovering sets `last = now - 500`; a
+/// the first after `elapsed` ms of hover (two pictures on
+/// `scene_thumbNN.akb`). Hovering sets `last = now - 500`; a
 /// redraw is skipped while `now - last < 1001` and otherwise blends with
 /// `alpha = (now - last - 1000) * 255 / 1000`, flipping `cur` and resetting
 /// `last = now` at `alpha == 255`. So frame 0 holds for 500 ms, crossfades
@@ -251,7 +250,7 @@ pub fn preview_frames(elapsed: u64) -> (u32, u32, u8) {
 }
 
 /// The mode sheet's hover (`st` 1: tinted fill and coloured border) or
-/// press (`st` 2) overlay over a cell, drawn by `+0x4c` (`FUN_004b2390`).
+/// press (`st` 2) overlay over a cell, drawn with RGB alpha blending.
 fn cell_state_overlay(canvas: &mut Canvas, sheet: &Arc<Image>, x: i32, y: i32, st: u32) {
     if (1..=2).contains(&st) {
         canvas.draw_part(sheet, (480, 150 * st, CARD.0, CARD.1), x, y, false, 255);
@@ -376,11 +375,11 @@ pub fn draw(
     };
     let sheet = assets.image(sheet_name)?;
     let st = |id: i32, enabled: bool| ui.state(Button::Screen(id), enabled, false) as u32;
-    // Mode buttons (row 3 is the mode already shown), back and unlock.
+    // Mode buttons (row 2 is the mode already shown), back and unlock.
     for k in 0..3u32 {
         let id = ids::MODE + k as i32;
         let row = if k == kind as u32 {
-            3
+            2
         } else {
             st(id, true).min(2)
         };
@@ -604,7 +603,7 @@ fn draw_scenes(
     draw_percent(canvas, sheet, percent(seen, SCENES));
 
     // The preview of the hovered scene is drawn over that very cell in a
-    // 262 x 150 layer of its own (`FUN_00474fe0` and `FUN_00475980`).
+    // 262 x 150 layer of its own.
     let hovered = match ui.hover {
         Some(Button::Screen(id)) if (0..12).contains(&id) => Some((id as usize, id as usize)),
         _ => None,
@@ -695,8 +694,7 @@ fn draw_music(
     Ok(())
 }
 
-/// Volume for a pointer at `x` over the volume bar (`370` to `879` as in
-/// `FUN_00487190`).
+/// Volume for a pointer at `x` over the volume bar (`370` to `879`).
 pub fn volume_at(x: i32) -> f32 {
     (x - 370).clamp(0, 509) as f32 / 509.0
 }
@@ -741,8 +739,7 @@ fn draw_view(
         }
     }
 
-    // Buttons and page indicator on the bar layer at (0, 614) on screen
-    // (`FUN_00460df0` and `FUN_004610a0`).
+    // Buttons and page indicator on the bar layer at (0, 614) on screen.
     let st = |id: i32| (ui.state(Button::Screen(id), true, false) as u32).min(2);
     let pages = view_pages(v.entry);
     if pages > 1 {

@@ -125,7 +125,7 @@ impl Runtime {
             (cmd::EFFECT, 4, 0) => vm.push(0),
             // (name, frames, size, y, x): a light band over the screen
             // that shrinks to 1:1 and fades out over its last third; the
-            // script waits for it (`FUN_00470cb0`).
+            // script waits for it.
             (cmd::EFFECT, 0, 5) => {
                 if let Some(name) = c.str(0) {
                     let ms = self.effect_ms(c.int(1).max(1));
@@ -136,14 +136,14 @@ impl Runtime {
                 }
             }
             // (0): captures the screen and flashes it white, coming back
-            // over 16 frames; the script goes on at once (`FUN_004a60a0`).
+            // over 16 frames; the script goes on at once.
             (cmd::FLASH, _, 0) => {
                 self.scene.riruka.white = crate::games::riruka::effects::WHITE_MS;
             }
             // The program has no code for 13.18 (called before characters
-            // change) or 10.18 (`FUN_004a2140` handles cases 4..=14; `start.mes`
-            // calls 10.18 once). 10.4 and 10.5 mark where a skip to the next
-            // scene may stop and set it off.
+            // change) or 10.18 (the portrait handler covers 4..=14;
+            // `start.mes` calls 10.18 once). 10.4 and 10.5 mark where a skip
+            // to the next scene may stop and set it off.
             (crate::games::cmd::CHARACTER, 18, _) => {}
             (crate::games::cmd::PORTRAIT, 18, _) => {}
             (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {

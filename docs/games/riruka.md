@@ -21,7 +21,7 @@ The title, the whole 5-chapter story to the ending (37,312 lines, zero unhandled
 
 ## Not done yet
 
-- The extras and some effects (`Game.42`, `Game.210.0`, pans and cut-ins) have only been run here, not compared on screen with the original (launching `riruka.exe` from the command line exits with code 1 at its SoftDenchi licence launcher).
+- Some effects (`Game.42`, `Game.210.0`, pans and cut-ins) and the scene mode screen have only been run here, not compared on screen with the original. CG mode, music mode and the CG unlock confirmation dialog were compared on screen against the running game, which caught the active left mode button drawing from the empty row 3 instead of row 2 (fixed).
 
 ## Where things are in the executable
 
