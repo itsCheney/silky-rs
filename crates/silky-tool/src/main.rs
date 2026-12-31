@@ -198,7 +198,23 @@ fn load_image(
     let header = akb::Header::parse(&data)?;
     let base = match &header.base {
         Some(b) if b.eq_ignore_ascii_case(name) => bail!("{name} names itself as base"),
-        Some(b) => Some(load_image(game, &with_ext(b), cache)?),
+        Some(b) => {
+            // An `AKB+` header can record the source bitmap's name (e.g.
+            // `.bmp`) while the archive packs the base as an `.akb`.
+            let redirected = match b.rsplit_once('.') {
+                Some((stem, ext)) if !ext.eq_ignore_ascii_case("akb") => {
+                    let alt = format!("{stem}.akb");
+                    if !game.exists(Kind::Layer, b) && game.exists(Kind::Layer, &alt) {
+                        Some(alt)
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+            let base_name = redirected.unwrap_or_else(|| with_ext(b));
+            Some(load_image(game, &base_name, cache)?)
+        }
         None => None,
     };
     let img = akb::decode(&data, base.as_ref())?;

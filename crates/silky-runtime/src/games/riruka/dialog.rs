@@ -38,7 +38,11 @@ pub fn draw(canvas: &mut Canvas, sheet: &Arc<Image>, ui: &Ui, d: &Dialog, areas:
     };
     let row = (x, y + h * q, w, h);
     canvas.draw_part(sheet, row, 640 - w as i32 / 2, top + 33, false, 255);
+    let unlock = matches!(d.action, Action::Unlock(_));
     for a in areas {
+        if unlock && a.id == dialog_ids::DONT_ASK {
+            continue;
+        }
         let state = (ui.state(Button::Dialog(a.id), true, false) as u32).min(2);
         let cell = match a.id {
             dialog_ids::YES => (581, 441 + 47 * state, 89, 47),
