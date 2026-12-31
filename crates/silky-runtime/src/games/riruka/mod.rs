@@ -8,6 +8,7 @@ pub(crate) mod dialog;
 pub mod effects;
 pub(crate) mod log;
 pub mod omake;
+mod session;
 pub(crate) mod settings;
 pub mod title;
 pub(crate) mod window;

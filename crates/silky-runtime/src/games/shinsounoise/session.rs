@@ -5,9 +5,12 @@ use silky_format::game::Title as Game;
 
 use super::title::Title;
 use crate::games::apeiria::keys::Arrow;
-use crate::session::Session;
+use crate::screens::{Mode, Screen};
+use crate::session::{Session, State};
+use crate::system::Settings;
 use crate::ui::title::{BACK, EXTRAS};
 use crate::ui::Button;
+use crate::Result;
 
 impl Session {
     /// Whether all eight endings are cleared (raw bytes 1002 to 1009): the
@@ -158,5 +161,225 @@ impl Session {
             self.flush_system();
         }
         moved
+    }
+}
+
+impl Session {
+    /// シンソウノイズ: whether the game can be saved now, and whether the
+    /// backlog has entries.
+    pub(crate) fn shinsou_can(&self) -> (bool, bool) {
+        let in_game = matches!(self.state, State::Text | State::Choice);
+        let can_save = in_game && self.saves.is_some();
+        (can_save, !self.log.is_empty())
+    }
+
+    /// シンソウノイズ's settings screen system buttons: whether the game
+    /// can be saved, the backlog has entries, saves exist and the game is
+    /// running (returning to the title needs it).
+    pub(crate) fn shinsou_flags(&self) -> (bool, bool, bool, bool) {
+        let (can_save, has_log) = self.shinsou_can();
+        let in_game = matches!(self.state, State::Text | State::Choice);
+        (can_save, has_log, self.ui.has_saves, in_game)
+    }
+
+    /// Opens シンソウノイズ's own settings screen.
+    pub(crate) fn open_shinsou_config(&mut self) {
+        use crate::games::shinsounoise::config::Config;
+        let from_title = self.state == State::Title;
+        let hikari_unlocked = self.vm.var_b(1000) != 0;
+        self.screen = Some(Screen::ShinsouConfig(Config::new(
+            self.ui.clock,
+            from_title,
+            hikari_unlocked,
+        )));
+        self.ui.hover = None;
+        self.frame = None;
+    }
+
+    /// A click on シンソウノイズ's settings screen.
+    pub(crate) fn press_shinsou_config(&mut self, id: i32, x: i32) -> Result<()> {
+        use crate::games::shinsounoise::config::Action;
+        let flags = self.shinsou_flags();
+        let defaults = Settings::for_title(self.rt.assets.game().title);
+        let old = self.rt.system.settings.clone();
+        let action = {
+            let Self { screen, ui, rt, .. } = self;
+            let Some(Screen::ShinsouConfig(s)) = screen else {
+                return Ok(());
+            };
+            s.press(id, x, &mut rt.system.settings, ui, &defaults, flags)
+        };
+        if self.rt.system.settings != old {
+            self.settings_changed(old);
+        }
+        let preview = match &self.screen {
+            Some(Screen::ShinsouConfig(s)) => {
+                crate::games::shinsounoise::config::is_sound_bar(s.page, id)
+            }
+            _ => false,
+        };
+        if preview {
+            self.play_shinsou_preview(id);
+        }
+        self.frame = None;
+        match action {
+            Action::None => Ok(()),
+            Action::Close => {
+                self.close_screen();
+                Ok(())
+            }
+            Action::Save => {
+                self.close_screen();
+                self.open_save_load(Mode::Save);
+                Ok(())
+            }
+            Action::Load => {
+                self.close_screen();
+                self.open_save_load(Mode::Load);
+                Ok(())
+            }
+            Action::Log => {
+                self.close_screen();
+                self.open_backlog();
+                Ok(())
+            }
+            Action::Title => self.ask(crate::screens::Action::Title),
+            Action::Quit => self.ask(crate::screens::Action::Quit),
+        }
+    }
+
+    /// Plays the sound-page bar preview audio for control `id`.
+    pub(crate) fn play_shinsou_preview(&mut self, id: i32) {
+        use crate::games::shinsounoise::config::{preview_for, Preview};
+        let Some(Screen::ShinsouConfig(s)) = &self.screen else {
+            return;
+        };
+        let Some(p) = preview_for(s.page, id, s.hikari_unlocked) else {
+            return;
+        };
+        match p {
+            Preview::Music(name) => {
+                if !self.rt.music_playing() {
+                    let _ = self.rt.play_music(name);
+                }
+            }
+            Preview::Effect(name) => {
+                let _ = self.rt.play_sound(name);
+            }
+            Preview::Voice(name) => {
+                let _ = self.rt.replay_voice(name);
+            }
+        }
+    }
+
+    /// A slider of シンソウノイズ's settings screen follows the pointer.
+    pub(crate) fn drag_shinsou_config(&mut self, id: i32, x: i32) {
+        let old = self.rt.system.settings.clone();
+        {
+            let Self { screen, ui, rt, .. } = self;
+            let Some(Screen::ShinsouConfig(s)) = screen else {
+                return;
+            };
+            s.drag(id, x, &mut rt.system.settings, ui);
+        }
+        if self.rt.system.settings != old {
+            self.settings_changed(old);
+        }
+        let preview = match &self.screen {
+            Some(Screen::ShinsouConfig(s)) => {
+                crate::games::shinsounoise::config::is_sound_bar(s.page, id)
+            }
+            _ => false,
+        };
+        if preview {
+            self.play_shinsou_preview(id);
+        }
+        self.frame = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::save::Saves;
+    use crate::ui::{bar, title};
+    use crate::{Config, Language};
+
+    /// シンソウノイズ's own settings screen: opened from the title menu
+    /// and from the message window's bar, its pages, a toggle, a slider and
+    /// leaving it. Needs the game folder in `SILKY_SHINSOU`.
+    #[test]
+    fn shinsounoise_settings_screen() {
+        use crate::games::shinsounoise::config::{ids, Page};
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let dir = std::env::temp_dir().join("silky-shinsou-config-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let game = silky_format::game::Game::open(&folder).unwrap();
+        let config = Config {
+            language: Language::Japanese,
+            ..Default::default()
+        };
+        let mut s = Session::new(game, config, None, "start.mes").unwrap();
+        s.set_saves(Saves::new(&dir));
+        for _ in 0..4000 {
+            if s.state == State::Title {
+                break;
+            }
+            s.tick(100).unwrap();
+        }
+        assert_eq!(s.state, State::Title);
+        // The title menu's settings button.
+        s.press(Button::Title(title::SETTINGS)).unwrap();
+        assert!(matches!(&s.screen, Some(Screen::ShinsouConfig(_))));
+        assert!(s.frame().is_ok());
+        // The speaker icon switches to the sound page.
+        let (x, y) = (137, 693);
+        s.pointer_move(x, y);
+        assert!(matches!(s.hit(x, y), Some(Button::Screen(ids::SOUND_TAB))));
+        s.pointer_down(x, y).unwrap();
+        s.pointer_up(x, y).unwrap();
+        assert!(matches!(&s.screen, Some(Screen::ShinsouConfig(c)) if c.page == Page::Sound));
+        // Master on/off.
+        let (x, y) = (354, 181);
+        s.pointer_down(x, y).unwrap();
+        s.pointer_up(x, y).unwrap();
+        assert!(!s.rt.system.settings.master_on);
+        // Drag the BGM bar to half.
+        let (x, y) = (354, 323);
+        s.pointer_down(x, y).unwrap();
+        s.pointer_move(x, y);
+        s.pointer_move(53 + 151, y);
+        s.pointer_up(53 + 151, y).unwrap();
+        assert!((s.rt.system.settings.music - 0.5).abs() < 0.02);
+        assert!(s.frame().is_ok());
+        // Back leaves the screen.
+        s.back().unwrap();
+        assert!(s.screen.is_none());
+        // From a message's window bar: the gear button.
+        for _ in 0..4000 {
+            match s.state {
+                State::Title => s.press(Button::Title(title::NEW_GAME)).unwrap(),
+                State::Text => break,
+                _ => {}
+            }
+            s.tick(100).unwrap();
+        }
+        assert_eq!(s.state, State::Text);
+        s.press(Button::Bar(bar::CONFIG)).unwrap();
+        assert!(
+            matches!(&s.screen, Some(Screen::ShinsouConfig(c)) if c.page == Page::Config && !c.from_title)
+        );
+        assert!(s.frame().is_ok());
+        // The text speed slider follows the pointer to the right end.
+        let (x, y) = (390, 190);
+        s.pointer_down(x, y).unwrap();
+        s.pointer_move(490, y);
+        s.pointer_up(490, y).unwrap();
+        assert!(s.rt.system.settings.text_speed > 0.95);
+        s.back().unwrap();
+        assert!(s.screen.is_none());
     }
 }
