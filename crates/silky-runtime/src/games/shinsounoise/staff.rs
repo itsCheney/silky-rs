@@ -212,15 +212,15 @@ impl Runtime {
     ) -> Option<silky_vm::Result<Flow>> {
         let ending = c.sub.clamp(0, 7);
         let entry = &ENTRIES[ending as usize];
-        self.roll_cut = false;
-        self.roll_locked = _vm.var_g(55).int() & CAN_SKIP == 0;
+        self.play.roll_cut = false;
+        self.play.roll_locked = _vm.var_g(55).int() & CAN_SKIP == 0;
         self.scene.text = None;
         self.scene.speaker_name = None;
         self.scene.overlays.clear();
         self.scene.characters.clear();
         self.scene.shinsou_ending = Some(Roll { ending, ms: 0 });
         let _ = self.play_music(entry.song);
-        self.then = Some(FollowUp::EndRoll);
+        self.play.then = Some(FollowUp::EndRoll);
         self.wait_for(Pause::Transition(Transition {
             ms: entry.total_ms as u32,
             rule: None,

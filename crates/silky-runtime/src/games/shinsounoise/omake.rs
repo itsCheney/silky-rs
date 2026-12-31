@@ -469,7 +469,7 @@ impl Session {
         self.vm.set_g(19, mode as i32);
         ensure_omake_bgm(self);
         let clock = self.ui.clock;
-        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+        self.play.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
             ShinsouScreen::Omake(Omake::new(mode, clock)),
         )));
         self.ui.title = None;
@@ -486,7 +486,7 @@ impl Session {
     fn close_shinsou_omake(&mut self, result: i32) -> Result<()> {
         self.rt.stop_sound_voice();
         self.rt.stop_music();
-        self.screen = None;
+        self.play.screen = None;
         self.ui.hover = None;
         self.ui.pressed = None;
         self.ui.shinsou = None;
@@ -499,7 +499,7 @@ impl Session {
 
     fn switch_shinsou_tab(&mut self, tab: usize) -> Result<()> {
         let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-            &mut self.screen
+            &mut self.play.screen
         else {
             return Ok(());
         };
@@ -530,12 +530,12 @@ impl Session {
     /// A click on the extras screens. `id` is an area id from the mode's
     /// `.AREA` file, a CCGView cell/page id, or `SINGLE_ID`.
     pub(crate) fn press_shinsou_omake(&mut self, id: i32, x: i32, _y: i32) -> Result<()> {
-        let cc_open = matches!(&self.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) if s.cc.is_some());
+        let cc_open = matches!(&self.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) if s.cc.is_some());
         if cc_open {
             return self.press_shinsou_cc(id, x);
         }
         let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-            &mut self.screen
+            &mut self.play.screen
         else {
             return Ok(());
         };
@@ -674,7 +674,7 @@ impl Session {
                     self.finish_shinsou_omake(id)?;
                 } else if id == 256 && (0..8).all(|e| ending_unlocked(vm, e)) {
                     if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                        &mut self.screen
+                        &mut self.play.screen
                     {
                         s.cc = Some(CcState::default());
                     }
@@ -689,7 +689,8 @@ impl Session {
 
     fn finish_shinsou_omake(&mut self, result: i32) -> Result<()> {
         // Keep OMAKE's mode variable pointing at the mode being left.
-        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) = &self.screen
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
+            &self.play.screen
         {
             self.vm.set_g(19, s.mode as i32);
         }
@@ -704,7 +705,7 @@ impl Session {
             0..=6 => {
                 let i = id as usize;
                 if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                    &mut self.screen
+                    &mut self.play.screen
                 {
                     if let Some(cc) = &mut s.cc {
                         if cc.playing == Some(i) {
@@ -720,7 +721,7 @@ impl Session {
             }
             256 => {
                 if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                    &mut self.screen
+                    &mut self.play.screen
                 {
                     if let Some(cc) = &mut s.cc {
                         if cc.playing.take().is_some() {
@@ -743,7 +744,7 @@ impl Session {
             768 => {
                 let had_voice =
                     if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                        &mut self.screen
+                        &mut self.play.screen
                     {
                         s.cc.take().and_then(|cc| cc.playing).is_some()
                     } else {
@@ -776,7 +777,7 @@ impl Session {
     pub(crate) fn cancel_shinsou_omake(&mut self) -> Result<bool> {
         let mut back_to_title = true;
         if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-            &mut self.screen
+            &mut self.play.screen
         {
             if let Some(cc) = &s.cc {
                 back_to_title = false;
@@ -784,7 +785,7 @@ impl Session {
                 if !playing {
                     let mut close = false;
                     if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                        &mut self.screen
+                        &mut self.play.screen
                     {
                         close = s.cc.take().is_some();
                     }
@@ -794,7 +795,7 @@ impl Session {
                 } else {
                     self.rt.stop_sound_voice();
                     if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                        &mut self.screen
+                        &mut self.play.screen
                     {
                         if let Some(cc) = &mut s.cc {
                             cc.playing = None;
@@ -806,7 +807,7 @@ impl Session {
             }
         }
         if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-            &mut self.screen
+            &mut self.play.screen
         {
             if s.mode == 0 {
                 if let Some(view) = &mut s.cg.view {
@@ -830,13 +831,13 @@ impl Session {
 
     /// Mouse wheel: pages turn, music selection steps, viewer changes CG.
     pub(crate) fn wheel_shinsou_omake(&mut self, up: bool) {
-        if matches!(&self.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) if s.cc.is_some())
+        if matches!(&self.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) if s.cc.is_some())
         {
             return;
         }
         let vm = &self.vm;
         if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-            &mut self.screen
+            &mut self.play.screen
         {
             match s.mode {
                 0 => {
@@ -879,7 +880,8 @@ impl Session {
 
     /// Pointer moved with the music volume bar held: the slider follows.
     pub(crate) fn drag_shinsou_omake(&mut self, x: i32) {
-        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) = &self.screen
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
+            &self.play.screen
         {
             if s.cc.is_some() && self.ui.pressed == Some(Button::Screen(1024)) {
                 self.set_shinsou_cc_volume(x);
@@ -897,13 +899,13 @@ impl Session {
     /// hovered control under the pointer and changed volume flag.
     pub(crate) fn tick_shinsou_omake(&mut self) {
         let mut redraw = false;
-        let mode = match &self.screen {
+        let mode = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) => s.mode,
             _ => return,
         };
         // Keep hover in sync when page changed under a still pointer.
         let (px, py) = self.ui.pointer;
-        let want = match &self.screen {
+        let want = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(st)))) => {
                 st.hit(&self.vm, px, py).map(Button::Screen)
             }
@@ -913,7 +915,7 @@ impl Session {
             self.ui.hover = want;
             redraw = true;
         }
-        let cc_playing = match &self.screen {
+        let cc_playing = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) => {
                 s.cc.as_ref().map(|cc| cc.playing)
             }
@@ -922,7 +924,7 @@ impl Session {
         if let Some(playing) = cc_playing {
             if playing.is_some() && self.rt.audio.enabled() && !self.rt.voice_playing() {
                 if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                    &mut self.screen
+                    &mut self.play.screen
                 {
                     if let Some(cc) = &mut s.cc {
                         cc.playing = None;
@@ -938,6 +940,7 @@ impl Session {
         if mode == 2 {
             let track_ended = self.rt.audio.enabled()
                 && self
+                    .play
                     .screen
                     .as_ref()
                     .and_then(|sc| match sc {
@@ -950,7 +953,7 @@ impl Session {
                 && !self.rt.audio.is_playing(Bus::Music, 0);
             if track_ended {
                 if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                    &mut self.screen
+                    &mut self.play.screen
                 {
                     s.mu.playing = None;
                 }
@@ -965,7 +968,7 @@ impl Session {
                 _ => None,
             };
             let scene = hov.and_then(|slot| {
-                let page = match &self.screen {
+                let page = match &self.play.screen {
                     Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) => {
                         s.sc.page
                     }
@@ -982,7 +985,7 @@ impl Session {
             match scene {
                 Some(s) => {
                     let frames = SCENE_THUMB_FRAMES[s];
-                    let change = match &mut self.screen {
+                    let change = match &mut self.play.screen {
                         Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(st)))) => {
                             match st.sc_hover {
                                 Some((prev_s, since, prev_f)) if prev_s == s => {
@@ -1007,7 +1010,7 @@ impl Session {
                 }
                 None => {
                     if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(st)))) =
-                        &mut self.screen
+                        &mut self.play.screen
                     {
                         if st.sc_hover.take().is_some() {
                             redraw = true;
@@ -1805,7 +1808,7 @@ mod tests {
             .unwrap();
         for _ in 0..2000 {
             if matches!(
-                s.screen,
+                s.play.screen,
                 Some(Screen::Game(GameScreen::ShinsouNoise(
                     ShinsouScreen::Omake(_)
                 )))
@@ -1815,7 +1818,7 @@ mod tests {
             s.tick(50).unwrap();
         }
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 0)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 0)
         );
         if let Some(d) = &out {
             let f = s.frame().unwrap();
@@ -1831,7 +1834,7 @@ mod tests {
         // Cell 0 opens the variation viewer; its first cell opens full size.
         click(&mut s, 350, 200);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.is_some())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.is_some())
         );
         if let Some(d) = &out {
             let f = s.frame().unwrap();
@@ -1839,7 +1842,7 @@ mod tests {
         }
         click(&mut s, 19 + 40, 121 + 60);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.as_ref().and_then(|v| v.single) == Some(0))
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.as_ref().and_then(|v| v.single) == Some(0))
         );
         if let Some(d) = &out {
             let f = s.frame().unwrap();
@@ -1847,21 +1850,21 @@ mod tests {
         }
         click(&mut s, 640, 360);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.as_ref().and_then(|v| v.single) == Some(1))
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.as_ref().and_then(|v| v.single) == Some(1))
         );
         assert!(s.back().unwrap());
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.as_ref().is_some_and(|v| v.single.is_none()))
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.as_ref().is_some_and(|v| v.single.is_none()))
         );
         assert!(s.back().unwrap());
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.is_none())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cg.view.is_none())
         );
 
         // Scene mode tab.
         click(&mut s, 192, 305);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1)
         );
         s.pointer_move(500, 200);
         for _ in 0..12 {
@@ -1881,7 +1884,7 @@ mod tests {
         // Music mode tab and selection arrows / preview toggle.
         click(&mut s, 192, 461);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 2)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 2)
         );
         if let Some(d) = &out {
             let f = s.frame().unwrap();
@@ -1889,21 +1892,21 @@ mod tests {
         }
         click(&mut s, 1160, 510); // down one track
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mu.cursor == 1)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mu.cursor == 1)
         );
         click(&mut s, 1150, 340); // headphones: play track 1
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mu.playing == Some(1))
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mu.playing == Some(1))
         );
         click(&mut s, 1150, 340); // headphones again: stop preview
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mu.playing.is_none())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mu.playing.is_none())
         );
 
         // Ending list tab: locked card ignored, seen card plays its ending.
         click(&mut s, 64, 554);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 3)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 3)
         );
         if let Some(d) = &out {
             let f = s.frame().unwrap();
@@ -1911,14 +1914,14 @@ mod tests {
         }
         click(&mut s, 822, 230); // cell 5, locked (byte 1007 = 0)
         assert!(matches!(
-            s.screen,
+            s.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Omake(_)
             )))
         ));
         click(&mut s, 400, 160); // cell 0, unlocked (byte 1003 = 1)
         assert!(
-            s.screen.is_none(),
+            s.play.screen.is_none(),
             "ending screen should close for endmode.mes"
         );
         for _ in 0..20000 {
@@ -1972,7 +1975,7 @@ mod tests {
             .unwrap();
         for _ in 0..2000 {
             if matches!(
-                s.screen,
+                s.play.screen,
                 Some(Screen::Game(GameScreen::ShinsouNoise(
                     ShinsouScreen::Omake(_)
                 )))
@@ -1982,11 +1985,11 @@ mod tests {
             s.tick(50).unwrap();
         }
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1)
         );
         click(&mut s, 854, 200); // scene slot 1 on page 0 (byte 3102 = 1)
         assert!(
-            s.screen.is_none(),
+            s.play.screen.is_none(),
             "scene screen should close for scmode.mes"
         );
         assert_eq!(s.vm.var_g(19), silky_vm::Value::Int(1));
@@ -2007,7 +2010,7 @@ mod tests {
         // Clicking through the scene script returns to OMAKE.MES, which
         // reopens Scene Mode (`Game.31`).
         for _ in 0..4000 {
-            if matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1)
+            if matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1)
             {
                 break;
             }
@@ -2017,9 +2020,9 @@ mod tests {
             s.tick(100).unwrap();
         }
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1),
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 1),
             "scene replay should return to Scene Mode, screen_open={} state {:?} script {:?}",
-            s.screen.is_some(),
+            s.play.screen.is_some(),
             s.state,
             s.vm.script_name()
         );
@@ -2069,7 +2072,7 @@ mod tests {
             .unwrap();
         for _ in 0..2000 {
             if matches!(
-                s.screen,
+                s.play.screen,
                 Some(Screen::Game(GameScreen::ShinsouNoise(
                     ShinsouScreen::Omake(_)
                 )))
@@ -2080,13 +2083,13 @@ mod tests {
         }
         click(&mut s, 64, 554); // Ending List tab
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 3)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.mode == 3)
         );
 
         // Cast Comment button (area 256).
         click(&mut s, 950, 600);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_some())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_some())
         );
         if let Some(d) = &out {
             std::fs::create_dir_all(d).unwrap();
@@ -2101,21 +2104,21 @@ mod tests {
 
         click(&mut s, 150, 300); // card 0 -> sn_bz.ogg
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing) == Some(0))
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing) == Some(0))
         );
         click(&mut s, 470, 300); // card 2 -> sn_ez.ogg
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing) == Some(2))
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing) == Some(2))
         );
         click(&mut s, 470, 300); // same card again -> stop
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing).is_none())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing).is_none())
         );
 
         click(&mut s, 310, 300); // card 1
         click(&mut s, 750, 580); // speaker button stops it
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing).is_none())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().and_then(|c| c.playing).is_none())
         );
 
         // Volume bar drag: x = 466 + 101 -> voice = 101/203.
@@ -2129,31 +2132,31 @@ mod tests {
         click(&mut s, 150, 300);
         s.back().unwrap();
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().is_some_and(|c| c.playing.is_none()))
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.as_ref().is_some_and(|c| c.playing.is_none()))
         );
         s.back().unwrap();
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_none() && k.mode == 3)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_none() && k.mode == 3)
         );
 
         // Reopen -> header plate closes only Cast Comment.
         click(&mut s, 950, 600);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_some())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_some())
         );
         click(&mut s, 900, 70);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_none() && k.mode == 3)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_none() && k.mode == 3)
         );
 
         // Reopen -> Back arrow closes Cast Comment and Ending List together.
         click(&mut s, 950, 600);
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_some())
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(k)))) if k.cc.is_some())
         );
         click(&mut s, 1225, 685);
         assert!(
-            s.screen.is_none(),
+            s.play.screen.is_none(),
             "Back arrow in Cast Comment should leave extras"
         );
     }

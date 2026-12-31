@@ -63,15 +63,15 @@ impl Runtime {
             0 => self.done(),
             1 => {
                 self.scene.effects.clear(DIM);
-                self.shinsou_fx.dim_alpha = 0;
+                self.play.shinsou_fx.dim_alpha = 0;
                 self.done()
             }
             2 => {
                 // (strength, colour), as pushed.
                 let color = c.int(1) as u32;
                 let target = c.int(0).clamp(0, 255) as u8;
-                let from = self.shinsou_fx.dim_alpha;
-                self.shinsou_fx.dim_alpha = target;
+                let from = self.play.shinsou_fx.dim_alpha;
+                self.play.shinsou_fx.dim_alpha = target;
                 self.tint(color, from, target, 32, true);
                 self.effect_wait()
             }
@@ -83,17 +83,17 @@ impl Runtime {
     pub(crate) fn shinsou_table(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
         match c.sub {
             0 => {
-                self.shinsou_fx.table_file = c.str(0);
+                self.play.shinsou_fx.table_file = c.str(0);
                 self.scene.effects.clear(TABLE);
                 self.done()
             }
             1 => {
                 self.scene.effects.clear(TABLE);
-                self.shinsou_fx.table_file = None;
+                self.play.shinsou_fx.table_file = None;
                 self.done()
             }
             2 if !self.scene_skip() => {
-                let Some(name) = self.shinsou_fx.table_file.clone() else {
+                let Some(name) = self.play.shinsou_fx.table_file.clone() else {
                     return self.done();
                 };
                 self.scene.effects.clear(TABLE);
@@ -108,7 +108,7 @@ impl Runtime {
                 self.effect_wait()
             }
             3 if !self.scene_skip() => {
-                let Some(name) = self.shinsou_fx.table_file.clone() else {
+                let Some(name) = self.play.shinsou_fx.table_file.clone() else {
                     return self.done();
                 };
                 self.scene.effects.clear(TABLE);
@@ -129,7 +129,7 @@ impl Runtime {
                 let Some(name) = c.str(0) else {
                     return self.done();
                 };
-                self.shinsou_fx.table_file = Some(name.clone());
+                self.play.shinsou_fx.table_file = Some(name.clone());
                 self.scene.effects.clear(TABLE);
                 spawn(
                     self,
@@ -241,17 +241,17 @@ impl Runtime {
     pub(crate) fn shinsou_item(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
         match c.sub {
             0 => {
-                self.shinsou_fx.item_file = c.str(0);
+                self.play.shinsou_fx.item_file = c.str(0);
                 self.scene.effects.clear(ITEM);
                 self.done()
             }
             1 => {
                 self.scene.effects.clear(ITEM);
-                self.shinsou_fx.item_file = None;
+                self.play.shinsou_fx.item_file = None;
                 self.done()
             }
             2 if !self.scene_skip() => {
-                let Some(name) = self.shinsou_fx.item_file.clone() else {
+                let Some(name) = self.play.shinsou_fx.item_file.clone() else {
                     return self.done();
                 };
                 self.scene.effects.clear(ITEM);
@@ -269,7 +269,7 @@ impl Runtime {
                 self.effect_wait()
             }
             3 if !self.scene_skip() => {
-                let Some(name) = self.shinsou_fx.item_file.clone() else {
+                let Some(name) = self.play.shinsou_fx.item_file.clone() else {
                     return self.done();
                 };
                 self.scene.effects.clear(ITEM);
@@ -299,14 +299,14 @@ impl Runtime {
     pub(crate) fn shinsou_sketch(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
         if self.scene_skip() || c.sub == 5 {
             self.scene.effects.clear(SKETCH);
-            self.shinsou_fx.sketch_kind = None;
+            self.play.shinsou_fx.sketch_kind = None;
             return self.done();
         }
         if c.sub != 0 {
             return None;
         }
         self.scene.effects.clear(SKETCH);
-        self.shinsou_fx.sketch_kind = c.args.last().map(Value::int);
+        self.play.shinsou_fx.sketch_kind = c.args.last().map(Value::int);
         self.done()
     }
 
@@ -365,7 +365,7 @@ impl Runtime {
     /// `Game.1006`: looping breath sprite animations (`.brt`).
     pub(crate) fn shinsou_brt(&mut self, vm: &mut Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
         if self.scene_skip() {
-            for slot in 0..self.shinsou_fx.brt_next.max(0) {
+            for slot in 0..self.play.shinsou_fx.brt_next.max(0) {
                 self.scene.effects.clear(BRT_BASE + slot as u32);
             }
             if c.sub == 0 {
@@ -375,8 +375,8 @@ impl Runtime {
         }
         match c.sub {
             0 => {
-                let slot = self.shinsou_fx.brt_next;
-                self.shinsou_fx.brt_next += 1;
+                let slot = self.play.shinsou_fx.brt_next;
+                self.play.shinsou_fx.brt_next += 1;
                 // (mode, delay, file), as pushed. The scripts give no
                 // delay.
                 let file = c.str(2).unwrap_or_default();
@@ -392,10 +392,10 @@ impl Runtime {
             }
             10 => {}
             11 => {
-                for slot in 0..self.shinsou_fx.brt_next.max(0) {
+                for slot in 0..self.play.shinsou_fx.brt_next.max(0) {
                     self.scene.effects.clear(BRT_BASE + slot as u32);
                 }
-                self.shinsou_fx.brt_next = 0;
+                self.play.shinsou_fx.brt_next = 0;
             }
             _ => return None,
         }
@@ -423,14 +423,14 @@ impl Runtime {
             1 => {
                 self.scene.effects.clear(FX_BASE + kind.max(0) as u32);
                 if kind == 6 {
-                    self.shinsou_fx.mask_on = false;
+                    self.play.shinsou_fx.mask_on = false;
                 }
             }
             2 => {
                 for k in 0..=7u32 {
                     self.scene.effects.clear(FX_BASE + k);
                 }
-                self.shinsou_fx.mask_on = false;
+                self.play.shinsou_fx.mask_on = false;
             }
             _ => return None,
         }
@@ -572,7 +572,7 @@ impl Runtime {
                 );
             }
             6 => {
-                self.shinsou_fx.mask_on = true;
+                self.play.shinsou_fx.mask_on = true;
             }
             7 => {
                 spawn(
@@ -628,8 +628,8 @@ impl Runtime {
             let Some(v) = note(self, place, 99) else {
                 continue;
             };
-            let slot = self.shinsou_fx.brt_next;
-            self.shinsou_fx.brt_next += 1;
+            let slot = self.play.shinsou_fx.brt_next;
+            self.play.shinsou_fx.brt_next += 1;
             if let Some(file) = text(&v).filter(|f| !f.is_empty()) {
                 self.breath(slot, file, int(&v, 2));
             }
@@ -649,10 +649,10 @@ impl Runtime {
             self.screen_effect(kind);
         }
         if let Some(v) = note(self, 0, 15) {
-            self.shinsou_fx.sketch_kind = Some(int(&v, 0));
+            self.play.shinsou_fx.sketch_kind = Some(int(&v, 0));
         }
         if let Some(name) = note(self, 0, 16).and_then(|v| text(&v)) {
-            self.shinsou_fx.item_file = Some(name.clone());
+            self.play.shinsou_fx.item_file = Some(name.clone());
             let key = Key::new(1)
                 .show(true)
                 .moving((340, -13), (340, -13))
@@ -661,12 +661,12 @@ impl Runtime {
             spawn(self, ITEM, 16, look, vec![key], false);
         }
         if let Some(name) = note(self, 0, 19).and_then(|v| text(&v)) {
-            self.shinsou_fx.table_file = Some(name.clone());
+            self.play.shinsou_fx.table_file = Some(name.clone());
             let key = Key::new(1).show(true).moving((320, 0), (320, 0));
             let look = Look::Picture { name, part: None };
             spawn(self, TABLE, 16, look, vec![key], false);
         }
-        if note(self, 0, 23).is_some() && self.shinsou_fx.mask_on {
+        if note(self, 0, 23).is_some() && self.play.shinsou_fx.mask_on {
             if let Some(name) = self.scene.layers.get(&3).cloned() {
                 let key = Key::new(1).show(true);
                 let look = Look::Picture { name, part: None };
@@ -675,7 +675,7 @@ impl Runtime {
         }
         if let Some(v) = note(self, 0, 25) {
             let (color, alpha) = (int(&v, 0) as u32, int(&v, 1).clamp(0, 255) as u8);
-            self.shinsou_fx.dim_alpha = alpha;
+            self.play.shinsou_fx.dim_alpha = alpha;
             self.tint(color, alpha, alpha, 1, false);
         }
     }
@@ -685,7 +685,7 @@ impl Runtime {
         if !matches!(c.sub, 0 | 1) {
             return None;
         }
-        if self.scene_skip() || !self.shinsou_fx.mask_on {
+        if self.scene_skip() || !self.play.shinsou_fx.mask_on {
             return self.done();
         }
         let owner = FX_BASE + 6;
@@ -792,8 +792,8 @@ mod tests {
         let mut owners: Vec<u32> = rt.scene.effects.sprites.iter().map(|s| s.owner).collect();
         owners.sort_unstable();
         assert_eq!(owners, [DIM, ITEM, FX_BASE + 3, BRT_BASE]);
-        assert_eq!(rt.shinsou_fx.dim_alpha, 128);
-        assert_eq!(rt.shinsou_fx.brt_next, 1);
+        assert_eq!(rt.play.shinsou_fx.dim_alpha, 128);
+        assert_eq!(rt.play.shinsou_fx.brt_next, 1);
         assert_eq!(vm.var_b(2001), 0);
         std::fs::remove_dir_all(&dir).unwrap();
     }

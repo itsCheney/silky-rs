@@ -50,16 +50,16 @@ impl Runtime {
             // white and comes back over 16 frames.
             (cmd::FLUSH, 0, 0) => {
                 scene.zoom = Some(120);
-                self.then = Some(FollowUp::FlushWhite);
+                self.play.then = Some(FollowUp::FlushWhite);
                 self.handled += 1;
                 return Some(Ok(self.transition(1, None)));
             }
             // "thread_shake": 0 sets up, 2 (size) picks 4 or 16 pixels, 3
             // starts the screen shaking up and down, 1 stops it.
-            (cmd::QUAKE, 0, 0) => self.quake_mode = 0,
-            (cmd::QUAKE, 2, 1) => self.quake_mode = c.int(0),
+            (cmd::QUAKE, 0, 0) => self.play.quake_mode = 0,
+            (cmd::QUAKE, 2, 1) => self.play.quake_mode = c.int(0),
             (cmd::QUAKE, 3, 0) => {
-                scene.quake = Some(if self.quake_mode == 1 { 16 } else { 4 });
+                scene.quake = Some(if self.play.quake_mode == 1 { 16 } else { 4 });
             }
             (cmd::QUAKE, 1, 0) => {
                 scene.quake = None;
@@ -72,17 +72,17 @@ impl Runtime {
                     .and_then(|f| self.assets.data(&f).ok())
                     .map(|b| super::vo::parse(&b))
                     .unwrap_or_default();
-                self.vo_steps.clear();
+                self.play.vo_steps.clear();
                 for (at, step) in steps {
                     if at == 0 {
                         step.apply(&mut self.scene);
                     } else {
-                        self.vo_steps.push((at, step));
+                        self.play.vo_steps.push((at, step));
                     }
                 }
             }
-            (cmd::VOICE_PICTURES, 1, 0) => self.vo_steps.clear(),
-            (cmd::AUTO_SAVE, -1, 0) => self.auto_save = true,
+            (cmd::VOICE_PICTURES, 1, 0) => self.play.vo_steps.clear(),
+            (cmd::AUTO_SAVE, -1, 0) => self.play.auto_save = true,
             // (time) with 0 first: the picture goes white through rule 17
             // ("future_in") while it shrinks away turning; with 1 or 2 it
             // comes back ("future_out"), growing while its turns slow.
@@ -90,7 +90,7 @@ impl Runtime {
                 scene.cover = (mode == 0).then_some(0xff_ffff);
                 self.handled += 1;
                 let flow = self.transition(c.int(0), Some(17));
-                if let Some(crate::host::Pause::Transition(t)) = &mut self.pause {
+                if let Some(crate::host::Pause::Transition(t)) = &mut self.play.pause {
                     t.spin = Some(crate::host::Spin {
                         grow: mode != 0,
                         reverse: mode == 2,
@@ -103,7 +103,7 @@ impl Runtime {
             // back over 8 frames.
             (cmd::PULSE, -1, 0) => {
                 scene.zoom = Some(120);
-                self.then = Some(FollowUp::EndZoom { frames: 8 });
+                self.play.then = Some(FollowUp::EndZoom { frames: 8 });
                 self.handled += 1;
                 return Some(Ok(self.transition(1, None)));
             }
@@ -115,15 +115,15 @@ impl Runtime {
                     return Some(Ok(Flow::Continue));
                 };
                 scene.flash = Some(name);
-                self.then = Some(FollowUp::EndFlash { frames: 6, rule: 0 });
+                self.play.then = Some(FollowUp::EndFlash { frames: 6, rule: 0 });
                 return Some(Ok(self.transition(4, Some(0))));
             }
             // Scene start marker and scene end: they end a running jump of
             // the bar's jump button.
             (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {
-                if self.jump_scene_skip {
-                    self.jump_scene_skip = false;
-                    self.jump_stopped = true;
+                if self.play.jump_scene_skip {
+                    self.play.jump_scene_skip = false;
+                    self.play.jump_stopped = true;
                 }
             }
             // "char_swing" (time, pixels, across, slot): the character
@@ -143,7 +143,7 @@ impl Runtime {
                 let steps = (1..=4 * t)
                     .map(|f| if across { (at(f), 0) } else { (0, at(f)) })
                     .collect();
-                self.jolts.push((
+                self.play.jolts.push((
                     c.int(3),
                     crate::host::Jolt {
                         steps,

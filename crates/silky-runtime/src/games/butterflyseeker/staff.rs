@@ -170,7 +170,7 @@ impl Runtime {
         vm: &mut Vm,
         c: &Call,
     ) -> Option<silky_vm::Result<Flow>> {
-        self.roll_cut = false;
+        self.play.roll_cut = false;
         self.scene.text = None;
         self.scene.speaker_name = None;
         let roll = if self.fan_disc() {
@@ -181,8 +181,8 @@ impl Runtime {
             ROLL
         };
         let _ = self.play_music_once(SONG);
-        self.roll_locked = vm.var_g(55).int() & CAN_SKIP == 0;
-        self.then = Some(FollowUp::EndRoll);
+        self.play.roll_locked = vm.var_g(55).int() & CAN_SKIP == 0;
+        self.play.then = Some(FollowUp::EndRoll);
         self.wait_for(Pause::Transition(Transition {
             ms: roll.ms as u32,
             rule: None,

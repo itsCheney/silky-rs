@@ -490,8 +490,8 @@ impl crate::host::Runtime {
     pub(crate) fn k1_block(&mut self, extra: u64) {
         let ms = self.scene.effects.blocking_ms().unwrap_or(0) + extra;
         if ms > 0 {
-            self.k1_hold = true;
-            self.pause = Some(Pause::Transition(Transition {
+            self.play.k1_hold = true;
+            self.play.pause = Some(Pause::Transition(Transition {
                 ms: ms as u32,
                 rule: None,
                 spin: None,
@@ -503,7 +503,7 @@ impl crate::host::Runtime {
     /// Ends a call that may have set a pause (see [`Self::k1_block`]).
     pub(crate) fn k1_done(&mut self) -> Option<silky_vm::Result<Flow>> {
         self.handled += 1;
-        Some(Ok(if self.pause.is_some() {
+        Some(Ok(if self.play.pause.is_some() {
             Flow::Yield
         } else {
             Flow::Continue

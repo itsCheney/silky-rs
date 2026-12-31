@@ -114,9 +114,9 @@ impl Session {
     /// A message waits with nothing over it (the window can move).
     fn nanairo_text_up(&self) -> bool {
         self.state == crate::session::State::Text
-            && self.dialog.is_none()
-            && self.screen.is_none()
-            && self.veil.is_none()
+            && self.play.dialog.is_none()
+            && self.play.screen.is_none()
+            && self.play.veil.is_none()
             && self.ui.title.is_none()
     }
 }
@@ -176,7 +176,7 @@ mod tests {
         s.nanairo_menu_command(super::super::menu::command::FIXED_WINDOW)
             .unwrap();
         let save = s.layout.nanairo_bar().unwrap().middle(0).unwrap();
-        let (logged, chars) = (s.logged, s.shown_chars);
+        let (logged, chars) = (s.logged, s.play.shown_chars);
         s.pointer_move(400, 600);
         s.pointer_down(400, 600).unwrap();
         s.pointer_move(400, 450);
@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(s.ui.nanairo.shift, -200);
         assert_eq!(s.rt.system.settings.window_top, Some(TOP - 200));
         assert!(
-            s.logged == logged && s.shown_chars == chars,
+            s.logged == logged && s.play.shown_chars == chars,
             "the drag went on"
         );
         let moved_save = s.layout.nanairo_bar().unwrap().middle(0).unwrap();

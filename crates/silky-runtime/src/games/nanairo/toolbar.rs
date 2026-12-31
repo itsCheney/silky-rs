@@ -246,9 +246,9 @@ impl Session {
     fn nanairo_window_up(&self) -> bool {
         self.is_nanairo()
             && self.state == State::Text
-            && self.dialog.is_none()
-            && self.screen.is_none()
-            && self.veil.is_none()
+            && self.play.dialog.is_none()
+            && self.play.screen.is_none()
+            && self.play.veil.is_none()
             && self.ui.title.is_none()
             && !self.nanairo_mode_up()
     }
@@ -274,7 +274,7 @@ impl Session {
         );
         let n = &mut self.ui.nanairo;
         n.replay = self.vm.var_h(REPLAY_VAR).int();
-        n.read = self.rt.read_before;
+        n.read = self.rt.play.read_before;
         n.at_selection = self.state == State::Choice;
         n.scene_skip_set = self.rt.config_value(SCENE_SKIP_PATH, 0) == 1;
         n.shift = super::drag::shift(&self.rt.system.settings);
@@ -298,7 +298,7 @@ impl Session {
             return Ok(());
         }
         let mut restart = false;
-        if let Some(end) = self.rt.nanairo_skip_end.take() {
+        if let Some(end) = self.rt.play.nanairo_skip_end.take() {
             self.ui.nanairo.skip_all = false;
             self.ui.nanairo.scene_skip = false;
             if end == SkipEnd::Restart {
@@ -314,7 +314,7 @@ impl Session {
                 // it is set.
                 self.ui.nanairo.right_skip = self.ui.skip;
                 // Unread text ends the scene skip.
-                restart = scene_skip_set && !self.rt.read_before;
+                restart = scene_skip_set && !self.rt.play.read_before;
             }
             State::Choice => {
                 // A selection ends the scene skip.
@@ -474,7 +474,7 @@ impl Session {
             }
             id::AUTO => {
                 self.ui.auto = !self.ui.auto;
-                self.shown_ms = 0;
+                self.play.shown_ms = 0;
             }
             id::SKIP => {
                 self.ui.skip = !self.ui.skip;
@@ -513,7 +513,7 @@ impl Session {
         }
         if self.ui.nanairo.skip_all {
             self.nanairo_end_skip_all();
-        } else if self.ui.nanairo.right_skip && self.rt.read_before {
+        } else if self.ui.nanairo.right_skip && self.rt.play.read_before {
             self.nanairo_end_skip();
         }
         self.advance()
@@ -531,7 +531,7 @@ impl Session {
             self.nanairo_end_skip_all();
             return Ok(true);
         }
-        if self.ui.nanairo.right_skip && self.rt.read_before {
+        if self.ui.nanairo.right_skip && self.rt.play.read_before {
             self.nanairo_end_skip();
             return Ok(true);
         }
@@ -578,7 +578,7 @@ impl Session {
             }
             RightClick::Auto => {
                 self.ui.auto = !self.ui.auto;
-                self.shown_ms = 0;
+                self.play.shown_ms = 0;
             }
             // Load and save fall back to the settings when they cannot
             // be used.
@@ -640,7 +640,7 @@ impl Session {
     /// The space bar: nothing on this game's message window. Returns
     /// whether it was taken.
     pub(crate) fn nanairo_space(&self) -> bool {
-        self.is_nanairo() && self.dialog.is_none() && self.screen.is_none()
+        self.is_nanairo() && self.play.dialog.is_none() && self.play.screen.is_none()
     }
 
     /// The arrow keys on the message window: where the pointer goes
@@ -922,10 +922,10 @@ mod tests {
         s.wheel(false).unwrap();
         assert!(!s.ui.nanairo.skip_all);
         // Down is a click: the text goes on (or comes up whole).
-        assert!(s.logged > logged || s.shown_chars.is_none());
+        assert!(s.logged > logged || s.play.shown_chars.is_none());
         s.press(Button::Bar(bar::SKIP_ALL)).unwrap();
         s.wheel(true).unwrap();
-        assert!(!s.ui.nanairo.skip_all && s.screen.is_none());
+        assert!(!s.ui.nanairo.skip_all && s.play.screen.is_none());
     }
 
     #[test]
@@ -951,7 +951,7 @@ mod tests {
     #[test]
     fn the_skip_of_read_text_greys_the_bar_and_a_cancel_stops_it() {
         let Some((mut s, _)) = session() else { return };
-        s.rt.read_before = true;
+        s.rt.play.read_before = true;
         s.press(Button::Bar(bar::SKIP)).unwrap();
         s.nanairo_after_run().unwrap();
         assert!(s.ui.nanairo.right_skip);
@@ -970,9 +970,9 @@ mod tests {
         assert!(!s.ui.has_quick);
         let at = middle(&s, id::QUICK_LOAD);
         assert_eq!(s.hit(at.0, at.1), None);
-        let (logged, chars) = (s.logged, s.shown_chars);
+        let (logged, chars) = (s.logged, s.play.shown_chars);
         click(&mut s, at);
-        assert!(s.logged > logged || s.shown_chars != chars);
+        assert!(s.logged > logged || s.play.shown_chars != chars);
     }
 
     #[test]
@@ -1008,10 +1008,10 @@ mod tests {
     fn scene_skip_covers_the_screen_and_ends_with_the_window_start() {
         let Some((mut s, _)) = session() else { return };
         // Greyed on unread text.
-        s.rt.read_before = false;
+        s.rt.play.read_before = false;
         s.nanairo_sync_bar();
         assert!(greyed(&s.ui, id::SCENE_SKIP));
-        s.rt.read_before = true;
+        s.rt.play.read_before = true;
         s.nanairo_sync_bar();
         s.vm.set_g(MENU_VAR, 0xf);
         s.press(Button::Bar(bar::SCENE_SKIP)).unwrap();
@@ -1037,7 +1037,7 @@ mod tests {
 
     /// Starts the scene skip on read text.
     fn start_scene_skip(s: &mut Session) {
-        s.rt.read_before = true;
+        s.rt.play.read_before = true;
         s.nanairo_sync_bar();
         s.press(Button::Bar(bar::SCENE_SKIP)).unwrap();
         assert!(s.ui.nanairo.scene_skip);
@@ -1067,7 +1067,7 @@ mod tests {
         // The message is unread: the skip ends, and the game is saved and
         // loaded again at once: the screen is cut to black and the scene
         // comes back.
-        s.rt.read_before = false;
+        s.rt.play.read_before = false;
         s.nanairo_after_run().unwrap();
         assert!(!s.ui.nanairo.scene_skip && !s.ui.nanairo.skip_all);
         assert_eq!(s.rt.config_value(SCENE_SKIP_PATH, 0), 0);
@@ -1093,7 +1093,7 @@ mod tests {
         let logged = s.log.len();
         // A selection comes up while the skip is set: no auto save then.
         let options = vec!["a".to_string(), "b".to_string()];
-        s.rt.choices = options.clone();
+        s.rt.play.choices = options.clone();
         s.ui.choices = options.clone();
         s.state = State::Choice;
         assert!(s.nanairo_no_auto_save_at_choice());
@@ -1139,7 +1139,7 @@ mod tests {
             s.rt.nanairo_load_step(&mut s.vm, crate::games::nanairo::records::LoadStep::Message);
         assert!(matches!(flow, Flow::Continue));
         // Without a scene skip the end of a day goes on at once.
-        s.rt.then = None;
+        s.rt.play.then = None;
         let flow = s.rt.nanairo_game(&mut s.vm, &c).unwrap().unwrap();
         assert!(matches!(flow, Flow::Continue));
         assert!(!s.rt.load_running());
@@ -1152,7 +1152,7 @@ mod tests {
         s.vm.set_h(REPLAY_VAR, 2);
         s.vm.set_g(MENU_VAR, 0);
         s.escape().unwrap();
-        let action = s.dialog.as_ref().map(|d| d.action.clone());
+        let action = s.play.dialog.as_ref().map(|d| d.action.clone());
         assert_eq!(action, Some(Action::ReplayEnd));
         assert_eq!(
             super::super::dialog::question_row(&Action::ReplayEnd),
@@ -1166,7 +1166,7 @@ mod tests {
             .find(|&(x, y)| s.hit(x, y) == Some(Button::Dialog(crate::screens::dialog_ids::YES)))
             .expect("no yes button");
         click(&mut s, yes);
-        assert!(s.dialog.is_none());
+        assert!(s.play.dialog.is_none());
         assert_eq!(s.vm.var_g(MENU_VAR).int() & MENU_SETTINGS, MENU_SETTINGS);
         assert_eq!(s.state, State::Text);
         assert_eq!(s.rt.scene.text, text);
@@ -1175,7 +1175,7 @@ mod tests {
     #[test]
     fn scene_skip_at_a_selection_toggles_the_setting() {
         let Some((mut s, _)) = session() else { return };
-        s.rt.read_before = true;
+        s.rt.play.read_before = true;
         s.state = State::Choice;
         s.nanairo_sync_bar();
         s.press(Button::Bar(bar::SCENE_SKIP)).unwrap();
@@ -1209,12 +1209,12 @@ mod tests {
         assert_eq!(s.arrow(Arrow::Left).unwrap(), Some(LEFT_OUT));
         assert_eq!(s.ui.hover, None);
         // Space does nothing; Enter off the buttons goes on.
-        let (logged, chars) = (s.logged, s.shown_chars);
+        let (logged, chars) = (s.logged, s.play.shown_chars);
         s.space().unwrap();
-        assert!(s.logged == logged && s.shown_chars == chars);
+        assert!(s.logged == logged && s.play.shown_chars == chars);
         s.ui.auto = false;
         s.enter().unwrap();
-        assert!(s.logged > logged || s.shown_chars != chars);
+        assert!(s.logged > logged || s.play.shown_chars != chars);
     }
 
     #[test]
@@ -1223,11 +1223,11 @@ mod tests {
         assert!(s.ui.has_log);
         s.backspace_key().unwrap();
         for _ in 0..100 {
-            if s.screen.is_some() {
+            if s.play.screen.is_some() {
                 break;
             }
             s.tick(16).unwrap();
         }
-        assert!(matches!(s.screen, Some(Screen::Backlog(_))));
+        assert!(matches!(s.play.screen, Some(Screen::Backlog(_))));
     }
 }

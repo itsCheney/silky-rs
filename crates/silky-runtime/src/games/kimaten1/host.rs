@@ -77,7 +77,7 @@ impl Runtime {
         );
         let frames = crate::games::apeiria::anim::speed_frames(n(0).max(1), self.k1_effect_speed());
         let flow = self.pause_for(frames_ms(frames), rule);
-        self.k1_hold = matches!(flow, Flow::Yield);
+        self.play.k1_hold = matches!(flow, Flow::Yield);
         Some(flow)
     }
 }

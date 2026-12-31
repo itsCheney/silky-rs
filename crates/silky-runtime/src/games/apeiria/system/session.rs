@@ -28,7 +28,7 @@ use crate::{Error, Result};
 impl Session {
     /// Whether a page of the family's frame is moving (no input then).
     pub(crate) fn family_moving(&self) -> bool {
-        matches!(&self.screen, Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) if m.anim.is_some())
+        matches!(&self.play.screen, Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) if m.anim.is_some())
     }
 
     pub(crate) fn family_gate(&self, from_title: bool) -> menu::Gate {
@@ -75,13 +75,13 @@ impl Session {
                 return;
             }
             // The thumbnail of a save made here.
-            if self.thumb.is_none() && self.can_save_here() {
-                self.thumb = self.scene_thumb().ok();
+            if self.play.thumb.is_none() && self.can_save_here() {
+                self.play.thumb = self.scene_thumb().ok();
             }
             self.ui.auto = false;
             self.ui.skip = false;
         }
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 if m.page != page {
                     m.frame_moves = m.page.settings() || page.settings();
@@ -99,7 +99,8 @@ impl Session {
                     None => return,
                 };
                 let screen = MenuScreen::new(page, grid, clock, from_title);
-                self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(screen))));
+                self.play.screen =
+                    Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(screen))));
                 self.family_enter(page);
             }
         }
@@ -113,7 +114,8 @@ impl Session {
             (Some(saves), Page::Save | Page::Load) => saveload::Records::read(saves),
             _ => Default::default(),
         };
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.play.screen
+        else {
             return;
         };
         m.page = page;
@@ -126,7 +128,7 @@ impl Session {
     /// Reads the saves again after one was written or deleted.
     pub(crate) fn family_refresh(&mut self) {
         let (Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))), Some(saves)) =
-            (&mut self.screen, &self.saves)
+            (&mut self.play.screen, &self.saves)
         else {
             return;
         };
@@ -137,7 +139,8 @@ impl Session {
 
     /// Keeps what leaving the settings pages keeps.
     pub(crate) fn family_leave_page(&mut self) {
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.play.screen
+        else {
             return;
         };
         if m.page.settings() {
@@ -153,7 +156,8 @@ impl Session {
             return self.kn_close();
         }
         let clock = self.ui.clock;
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.play.screen
+        else {
             return;
         };
         if m.delete_mode {
@@ -178,7 +182,7 @@ impl Session {
             return;
         }
         if !matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(_))))
         ) {
             for e in &mut self.log {
@@ -186,11 +190,11 @@ impl Session {
             }
         }
         self.family_leave_page();
-        self.thumb = None;
+        self.play.thumb = None;
         self.rt.system.settings.window_log = window;
         self.rt.system_changed = true;
         let strip = self.family_strip();
-        self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(
+        self.play.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(
             LogScreen::new(window, strip, self.ui.clock),
         ))));
         self.ui.auto = false;
@@ -205,7 +209,7 @@ impl Session {
         }
         let sys = self.ap_system.as_ref()?;
         let st = &self.rt.system.settings;
-        let id = match &self.screen {
+        let id = match &self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) if m.anim.is_none() => {
                 let gate = self.family_gate(m.from_title);
                 let modes = Modes {
@@ -278,8 +282,8 @@ impl Session {
             return self.kn_press(id);
         }
         self.frame = None;
-        self.strip_held = Some(id);
-        match &self.screen {
+        self.play.strip_held = Some(id);
+        match &self.play.screen {
             // The strip's buttons are on the backlog too.
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l))))
                 if l.strip && id >= menu_ids::CONFIG => {}
@@ -296,7 +300,7 @@ impl Session {
         match id {
             menu_ids::LOG
                 if matches!(
-                    self.screen,
+                    self.play.screen,
                     Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(_))))
                 ) =>
             {
@@ -314,7 +318,8 @@ impl Session {
             menu_ids::NOTEBOOK => return Ok(self.family_notebook()),
             _ => {}
         }
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.play.screen
+        else {
             return Ok(());
         };
         let step = match m.page {
@@ -367,7 +372,8 @@ impl Session {
     }
 
     fn family_reset(&mut self) {
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.play.screen
+        else {
             return;
         };
         let page = m.page;
@@ -428,7 +434,7 @@ impl Session {
         if self.kanoseka_screens() {
             return self.kn_grab(id, x, y);
         }
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) if m.anim.is_none() => {
                 let held = match m.page {
                     Page::Config => {
@@ -474,7 +480,7 @@ impl Session {
             return false;
         };
         let strip = sys.tables.strip();
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) if l.dragging => {
                 l.back = match sys.tables.column() {
                     None => bs::backlog::back_at(y),
@@ -555,7 +561,7 @@ impl Session {
         if self.kanoseka_screens() {
             self.kn_release();
         }
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 m.dragging.take().is_some()
             }
@@ -579,7 +585,7 @@ impl Session {
         }
         let d: i32 = if up { -1 } else { 1 };
         let strip = self.family_strip();
-        match &mut self.screen {
+        match &mut self.play.screen {
             // Its settings pages do not scroll.
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m))))
                 if strip && m.page.settings() => {}
@@ -633,9 +639,10 @@ impl Session {
         let Some(file) = self.log.get(i).and_then(|e| e.voice.clone()) else {
             return Ok(());
         };
-        self.voice_queue.clear();
-        self.playing_marked = false;
-        if let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) = &mut self.screen {
+        self.play.voice_queue.clear();
+        self.play.playing_marked = false;
+        if let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) = &mut self.play.screen
+        {
             l.playing = Some(i);
         }
         self.rt.replay_voice(&file)
@@ -643,7 +650,8 @@ impl Session {
 
     fn family_log_press(&mut self, id: i32) -> Result<()> {
         let len = self.log.len();
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) = &mut self.play.screen
+        else {
             return Ok(());
         };
         if !backlog::enabled(l, &self.log, id) {
@@ -689,7 +697,7 @@ impl Session {
                     };
                     self.family_backlog(true);
                     if let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) =
-                        &mut self.screen
+                        &mut self.play.screen
                     {
                         l.back = len - 1 - i;
                     }
@@ -699,19 +707,19 @@ impl Session {
                 PAGE_UP => d = -(rows as isize),
                 PAGE_DOWN => d = rows as isize,
                 PLAY_MARKED => {
-                    if self.playing_marked {
-                        self.playing_marked = false;
-                        self.voice_queue.clear();
+                    if self.play.playing_marked {
+                        self.play.playing_marked = false;
+                        self.play.voice_queue.clear();
                         self.rt.stop_sound_voice();
                     } else {
                         l.playing = None;
-                        self.voice_queue = self
+                        self.play.voice_queue = self
                             .log
                             .iter()
                             .filter(|e| e.marked)
                             .filter_map(|e| e.voice.clone())
                             .collect();
-                        self.playing_marked = true;
+                        self.play.playing_marked = true;
                     }
                 }
                 CLOSE => self.close_screen(),
@@ -719,7 +727,9 @@ impl Session {
             }
         }
         if d != 0 {
-            if let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) = &mut self.screen {
+            if let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) =
+                &mut self.play.screen
+            {
                 backlog::scroll(l, d, len);
                 let shown = backlog::entry(l.rows, l.back, len, 0);
                 if l.window {
@@ -738,7 +748,7 @@ impl Session {
         }
         let clock = self.ui.clock;
         let strip = self.family_strip();
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 if let Some(anim) = m.anim {
                     self.frame = None;
@@ -758,7 +768,7 @@ impl Session {
                             self.finish_close();
                         } else if let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(
                             m,
-                        )))) = &mut self.screen
+                        )))) = &mut self.play.screen
                         {
                             m.anim = None;
                         }
@@ -805,13 +815,13 @@ impl Session {
         }
         // The backlog lies over the game picture without its message
         // window (the full screen's own background lets it through).
-        let mut canvas = match &self.screen {
+        let mut canvas = match &self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(_)))) => self
                 .renderer
                 .render_scene(&self.rt.scene, &mut self.rt.assets, false)?,
             _ => self.renderer.canvas(),
         };
-        let gate = match &self.screen {
+        let gate = match &self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 Some(self.family_gate(m.from_title))
             }
@@ -827,7 +837,7 @@ impl Session {
         let clock = self.ui.clock;
         // The dialog is up: the screen under it shows no hover.
         let mut ui = self.ui.clone();
-        if self.dialog.is_some() {
+        if self.play.dialog.is_some() {
             ui.hover = None;
             ui.pressed = None;
         }
@@ -836,7 +846,7 @@ impl Session {
         let assets = &mut self.rt.assets;
         let st = &self.rt.system.settings;
         let mut fade = None;
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 let Some(gate) = gate else {
                     return Ok(canvas);
@@ -891,7 +901,7 @@ impl Session {
                 }
             }
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) => {
-                let marked_playing = self.playing_marked;
+                let marked_playing = self.play.playing_marked;
                 // The message whose voice is heard.
                 let playing = match marked_playing {
                     true => {
@@ -900,7 +910,7 @@ impl Session {
                             .collect();
                         marked
                             .len()
-                            .checked_sub(self.voice_queue.len() + 1)
+                            .checked_sub(self.play.voice_queue.len() + 1)
                             .map(|k| marked[k])
                     }
                     false => l.playing,
@@ -1092,7 +1102,7 @@ pub(crate) fn page_of(mode: Mode) -> Page {
 impl Session {
     pub(crate) fn family_menu_up(&self) -> bool {
         matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(_))))
         )
     }

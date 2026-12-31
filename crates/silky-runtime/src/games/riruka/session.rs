@@ -11,7 +11,7 @@ impl Session {
     /// A button of リルカは幾重に夜を彩る's extras.
     pub(crate) fn press_riruka(&mut self, id: i32, y: i32) -> Result<()> {
         use crate::games::riruka::omake::{self, ids::*, View};
-        let Some(Screen::Extras(s)) = &mut self.screen else {
+        let Some(Screen::Extras(s)) = &mut self.play.screen else {
             return Ok(());
         };
         self.frame = None;
@@ -163,7 +163,7 @@ mod tests {
             s.tick(50).unwrap();
         }
         assert_eq!(s.state, State::Extras);
-        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Music));
+        assert!(matches!(&s.play.screen, Some(Screen::Extras(e)) if e.kind == Extras::Music));
         assert!(s.frame().is_ok());
 
         let click = |s: &mut Session, x: i32, y: i32| {
@@ -174,13 +174,13 @@ mod tests {
 
         // Switch to the CG mode with its left-hand mode button.
         click(&mut s, 96, 256);
-        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Gallery));
+        assert!(matches!(&s.play.screen, Some(Screen::Extras(e)) if e.kind == Extras::Gallery));
 
         // Unlock all CG: row 9 of the question column, all 576 pictures.
         click(&mut s, 268, 650);
-        assert!(s.dialog.is_some(), "CG unlock asks for confirmation");
+        assert!(s.play.dialog.is_some(), "CG unlock asks for confirmation");
         click(&mut s, 525, 351);
-        assert!(s.dialog.is_none());
+        assert!(s.play.dialog.is_none());
         assert!((0..ro::CG_PICTURES.len()).all(|p| ro::cg_seen(&s.vm.bytes, p)));
         assert_eq!(s.vm.bytes[ro::CG_ANY], 1);
         assert!(s.frame().is_ok());
@@ -189,43 +189,43 @@ mod tests {
         // Esc goes back to the grid before closing the viewer.
         click(&mut s, 331, 147);
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
         );
         assert!(s.frame().is_ok());
         let (vx, vy) = (112 + 60, 169 + 50);
         click(&mut s, vx, vy);
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture == Some(0)))
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture == Some(0)))
         );
         s.back().unwrap();
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
         );
         s.back().unwrap();
-        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.r.view.is_none()));
+        assert!(matches!(&s.play.screen, Some(Screen::Extras(e)) if e.r.view.is_none()));
 
         // Multi-page viewer: entry 47 has 15 pictures, on CG page 3 slot 11.
         click(&mut s, 637, 646);
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Gallery && e.page == 3)
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if e.kind == Extras::Gallery && e.page == 3)
         );
         click(&mut s, 1129, 499);
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.entry == 47 && v.page == 0 && v.picture.is_none()))
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.entry == 47 && v.page == 0 && v.picture.is_none()))
         );
         click(&mut s, 768, 672);
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.page == 1))
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.page == 1))
         );
         // Last cell of viewer page 1 is picture 12 of entry 47.
         // Cell 2 of viewer page 1 is picture 14, the last of entry 47.
         click(&mut s, 837, 296);
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.entry == 47 && v.picture == Some(14)))
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.entry == 47 && v.picture == Some(14)))
         );
         // Clicking advances to the next seen picture in a later entry.
         click(&mut s, 640, 300);
-        let after = match &s.screen {
+        let after = match &s.play.screen {
             Some(Screen::Extras(e)) => e.r.view.as_ref().map(|v| (v.entry, v.picture)),
             _ => None,
         };
@@ -236,20 +236,20 @@ mod tests {
         // Esc returns to the grid of the entry and page we are on now.
         s.back().unwrap();
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
         );
-        let closed_entry = match &s.screen {
+        let closed_entry = match &s.play.screen {
             Some(Screen::Extras(e)) => e.r.view.map(|v| v.entry).unwrap_or(0),
             _ => 0,
         };
         s.back().unwrap();
         assert!(
-            matches!(&s.screen, Some(Screen::Extras(e)) if e.r.view.is_none() && e.page == closed_entry / 12)
+            matches!(&s.play.screen, Some(Screen::Extras(e)) if e.r.view.is_none() && e.page == closed_entry / 12)
         );
 
         // Scene mode: hover preview over a seen scene cell.
         click(&mut s, 96, 388);
-        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Scenes));
+        assert!(matches!(&s.play.screen, Some(Screen::Extras(e)) if e.kind == Extras::Scenes));
         s.vm.set_var_b(ro::SCENE_FIRST, 1);
         s.pointer_move(331, 147);
         assert_eq!(s.hit(331, 147), Some(Button::Screen(0)));
@@ -265,20 +265,20 @@ mod tests {
         // goes back to page 0 (clear the flag set for the hover first).
         s.vm.set_var_b(ro::SCENE_FIRST, 0);
         click(&mut s, 681, 646);
-        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.page == 1));
+        assert!(matches!(&s.play.screen, Some(Screen::Extras(e)) if e.page == 1));
         // Unlock from page 1 asks with row 10's text.
         click(&mut s, 268, 650);
-        assert!(s.dialog.is_some());
+        assert!(s.play.dialog.is_some());
         click(&mut s, 525, 351);
-        assert!(s.dialog.is_none());
+        assert!(s.play.dialog.is_none());
         assert!(!(0..12).any(|i| ro::scene_seen(&s.vm.bytes, i)));
         assert!((12..ro::SCENES).all(|i| ro::scene_seen(&s.vm.bytes, i)));
         assert_eq!(s.vm.bytes[ro::SCENE_ANY], 1);
-        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.page == 0));
+        assert!(matches!(&s.play.screen, Some(Screen::Extras(e)) if e.page == 0));
 
         // Pick scene 12 (page 1's first cell after turning the page).
         click(&mut s, 681, 646);
-        assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.page == 1));
+        assert!(matches!(&s.play.screen, Some(Screen::Extras(e)) if e.page == 1));
         click(&mut s, 331, 147);
         assert_ne!(s.state, State::Extras);
         assert_eq!(s.vm.var_g(19).int(), 1);
@@ -301,31 +301,31 @@ mod tests {
         assert_eq!(s.vm.var_h(REPLAY_VAR).int(), 1);
         s.secondary_click().unwrap();
         assert!(matches!(
-            s.dialog.as_ref().map(|d| &d.action),
+            s.play.dialog.as_ref().map(|d| &d.action),
             Some(Action::ReplayReturn)
         ));
         click(&mut s, 525, 351);
         for _ in 0..40 {
-            if s.screen.is_some() {
+            if s.play.screen.is_some() {
                 break;
             }
             let _ = s.tick(200);
         }
         assert!(
             matches!(
-                s.screen.as_ref(),
+                s.play.screen.as_ref(),
                 Some(Screen::Extras(e)) if e.kind == Extras::Scenes && e.page == 1
             ),
             "after replay exit: state={:?}, screen={:?}, g19={}, h69={}, sc_page={}",
             s.state,
-            s.screen.is_some(),
+            s.play.screen.is_some(),
             s.vm.var_g(19).int(),
             s.vm.var_h(REPLAY_VAR).int(),
             s.rt.scene.riruka.sc_page
         );
 
         // Game.42's white flash and Game.210.0's band are dispatched.
-        s.rt.pause = None;
+        s.rt.play.pause = None;
         s.rt.scene.riruka.white = 0;
         let handled = s.rt.riruka_game(
             &mut s.vm,
@@ -339,7 +339,7 @@ mod tests {
         assert!(s.rt.scene.riruka.white > 0);
         s.rt.scene.riruka.white = 0;
 
-        s.rt.pause = None;
+        s.rt.play.pause = None;
         let args = vec![
             silky_vm::Value::Str("bg_07c6.akb".to_string()),
             silky_vm::Value::Int(64),
@@ -357,10 +357,10 @@ mod tests {
         );
         assert!(matches!(handled, Some(Ok(_))));
         assert!(s.rt.scene.riruka.beam.is_some());
-        assert!(s.rt.pause.is_some(), "Game.210.0 holds the script");
+        assert!(s.rt.play.pause.is_some(), "Game.210.0 holds the script");
         s.rt.scene.riruka.advance(5000);
         assert!(s.rt.scene.riruka.beam.is_none());
-        s.rt.pause = None;
+        s.rt.play.pause = None;
         // AKB+ diff images whose header names a `.bmp` base find the `.akb` one.
         assert!(s.rt.assets.image("ev_c10h_02.akb").is_ok());
         let _ = std::fs::remove_dir_all(&dir);

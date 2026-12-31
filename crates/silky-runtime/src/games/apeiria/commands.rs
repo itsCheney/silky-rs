@@ -144,9 +144,9 @@ impl Runtime {
             return true;
         }
         match c.sub {
-            0 => self.quake_mode = 0,
+            0 => self.play.quake_mode = 0,
             2 => {
-                self.quake_mode = c.int(0).clamp(0, 1);
+                self.play.quake_mode = c.int(0).clamp(0, 1);
                 self.scene.quake_ghost = Some(super::shake::Ghost::of(&self.scene));
                 if self.scene.quake_steps.is_some() {
                     self.scene.quake_steps = Some(self.quake_steps_of().to_vec());
@@ -164,7 +164,7 @@ impl Runtime {
     }
 
     fn quake_steps_of(&self) -> [(i32, i32); 8] {
-        let kind = self.quake_mode as usize;
+        let kind = self.play.quake_mode as usize;
         if self.assets.game().title.is_after_apeiria() {
             KOTONATSU_QUAKE_STEPS[kind]
         } else {
@@ -199,12 +199,12 @@ impl Runtime {
                     .and_then(|f| self.assets.data(&f).ok())
                     .map(|b| super::vo::parse(&b))
                     .unwrap_or_default();
-                self.vo_steps = steps;
+                self.play.vo_steps = steps;
                 self.done()
             }
             VOICE_PICTURE if c.sub == 1 => {
-                self.vo_steps.clear();
-                self.vo_cancel = true;
+                self.play.vo_steps.clear();
+                self.play.vo_cancel = true;
                 self.done()
             }
             // (a, b, file) returns a timer, 1 stops one, 10 restarts one,
@@ -228,7 +228,7 @@ impl Runtime {
             FLUSH if c.sub == 0 && self.scene_skip() => self.done(),
             FLUSH if c.sub == 0 => {
                 self.scene.zoom = Some(120);
-                self.then = Some(crate::host::FollowUp::FlushWhite);
+                self.play.then = Some(crate::host::FollowUp::FlushWhite);
                 self.handled += 1;
                 Some(Ok(self.transition(1, None)))
             }
@@ -292,8 +292,8 @@ impl Runtime {
             // its end.
             CHANGE_MOVIE if c.sub == 0 => {
                 if !self.scene_skip() {
-                    self.movie = Some(c.str(0)?);
-                    self.movie_layer = true;
+                    self.play.movie = Some(c.str(0)?);
+                    self.play.movie_layer = true;
                 }
                 self.done()
             }
@@ -301,10 +301,10 @@ impl Runtime {
             // script waits (a click does not cut it), then the movie is
             // stopped.
             CHANGE_MOVIE if c.sub == 1 => {
-                self.movie = None;
-                self.movie_layer = false;
+                self.play.movie = None;
+                self.play.movie_layer = false;
                 let ms = self.scene.panels.cover_out();
-                self.k1_hold = ms > 0;
+                self.play.k1_hold = ms > 0;
                 self.live_wait(ms)
             }
             // (): the list of conclusions drawn into the background
@@ -347,14 +347,14 @@ impl Runtime {
                         vm.push(-1);
                         return self.done();
                     }
-                    self.choices = ms.labels();
-                    self.choice_status.clear();
+                    self.play.choices = ms.labels();
+                    self.play.choice_status.clear();
                     // Opening lifts the cover the script left over 12
                     // frames; the screen takes input after that.
                     if self.scene.cover.take().is_some() {
                         self.handled += 1;
                         if let Flow::Yield = self.transition(MAIL_FADE_FRAMES, None) {
-                            self.then = Some(FollowUp::MailChoice);
+                            self.play.then = Some(FollowUp::MailChoice);
                             return Some(Ok(Flow::Yield));
                         }
                         self.handled -= 1;
@@ -369,7 +369,7 @@ impl Runtime {
             }
             // (): saves to the auto save slot.
             AUTO_SAVE if c.args.is_empty() => {
-                self.auto_save = true;
+                self.play.auto_save = true;
                 self.done()
             }
             _ => None,
@@ -381,7 +381,7 @@ impl Runtime {
     /// and 10) and layers (subs 1 and 12) count once the screen is shown
     /// (subs 2, 3, 4, 6 and 11).
     fn apeiria_picture(&mut self, vm: &mut Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
-        let track = &mut self.cg_track;
+        let track = &mut self.play.cg_track;
         match (c.sub, c.args.len()) {
             (0, 1) => track.set_background(&c.str(0)?),
             // (file): the background for the CG mode only.
@@ -404,7 +404,7 @@ impl Runtime {
             }
             (2 | 3 | 4 | 6 | 11, _) => {
                 track.shown(vm);
-                self.characters_before = None;
+                self.play.characters_before = None;
             }
             _ => {}
         }
@@ -844,7 +844,7 @@ impl Runtime {
         };
         // The fades (3, 4, 7) and the waited scroll (10) take no click: it
         // neither cuts them nor is kept for later.
-        self.k1_hold = wait > 0;
+        self.play.k1_hold = wait > 0;
         self.live_wait(wait)
     }
 
@@ -862,8 +862,8 @@ impl Runtime {
         let ms = t.length_ms();
         self.scene.panels.window_fade = Some(t);
         self.scene.panels.window_coming = false;
-        self.then = Some(FollowUp::ApeiriaWindowGone);
-        self.k1_hold = true;
+        self.play.then = Some(FollowUp::ApeiriaWindowGone);
+        self.play.k1_hold = true;
         self.live_wait(ms)
     }
 
@@ -905,8 +905,8 @@ impl Runtime {
         self.scene.panels.window_coming = true;
         self.scene.text = Some(String::new());
         self.scene.panels.window_message = message;
-        self.then = Some(FollowUp::ApeiriaWindowIn);
-        self.k1_hold = true;
+        self.play.then = Some(FollowUp::ApeiriaWindowIn);
+        self.play.k1_hold = true;
         self.live_wait(ms)
     }
 
@@ -926,9 +926,9 @@ impl Runtime {
             // Scene start marker and scene end: a running jump of the
             // ring's jump button stops.
             (4 | 5, 0) => {
-                if self.jump_scene_skip {
-                    self.jump_scene_skip = false;
-                    self.jump_stopped = true;
+                if self.play.jump_scene_skip {
+                    self.play.jump_scene_skip = false;
+                    self.play.jump_stopped = true;
                 }
             }
             // Casablanca sets up the portrait window at start-up; nothing
@@ -957,8 +957,10 @@ impl Runtime {
     /// common set.
     fn apeiria_character(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
         // What is on screen is kept until the changes are applied.
-        if matches!(c.sub, 0 | 1 | 3 | 4 | 10 | 12 | 13 | 14) && self.characters_before.is_none() {
-            self.characters_before = Some(self.scene.characters.clone());
+        if matches!(c.sub, 0 | 1 | 3 | 4 | 10 | 12 | 13 | 14)
+            && self.play.characters_before.is_none()
+        {
+            self.play.characters_before = Some(self.scene.characters.clone());
         }
         if (c.sub, c.args.len()) == (2, 0) {
             return self.apeiria_show_characters();
@@ -971,7 +973,7 @@ impl Runtime {
             (0, 4) if flashes => {
                 let white = c.str(2)?;
                 let body = super::characters::under_flash(&white)?;
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
                 let character = |body| Character {
                     body,
                     face: None,
@@ -980,17 +982,17 @@ impl Runtime {
                     cheeks: None,
                     alpha: 255,
                 };
-                self.character_flash = Some((c.int(3), character(white)));
+                self.play.character_flash = Some((c.int(3), character(white)));
                 chars.insert(c.int(3), character(body));
             }
             // (time, slot, white picture): the character goes under it.
             (13, 3) if flashes => {
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
                 if let Some(mut ch) = chars.remove(&c.int(1)) {
                     ch.body = c.str(2)?;
                     ch.face = None;
                     ch.cheeks = None;
-                    self.character_flash = Some((c.int(1), ch));
+                    self.play.character_flash = Some((c.int(1), ch));
                 }
             }
             // (slot, file): cheeks over the expression, until a new body.
@@ -1009,7 +1011,7 @@ impl Runtime {
             // (time, slot, body): another body in the same place, applied
             // with sub 2.
             (13, 3) => {
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
                 if let Some(ch) = chars.get_mut(&c.int(1)) {
                     ch.body = c.str(2)?;
                     ch.face = None;
@@ -1025,17 +1027,17 @@ impl Runtime {
     /// side slots sliding (see [`super::slide`]). `None` when nothing
     /// slides: the common crossfade.
     fn apeiria_show_characters(&mut self) -> Option<silky_vm::Result<Flow>> {
-        let flash = self.character_flash.take();
-        let before = self.characters_before.take()?;
+        let flash = self.play.character_flash.take();
+        let before = self.play.characters_before.take()?;
         // Under the screen fade's cover nothing moves.
-        if self.scene.cover.is_some() || self.character_time <= 0 {
+        if self.scene.cover.is_some() || self.play.character_time <= 0 {
             return None;
         }
         let slide = super::slide::Slide::new(before, &self.scene.characters, flash)?;
-        let time = std::mem::take(&mut self.character_time);
+        let time = std::mem::take(&mut self.play.character_time);
         self.handled += 1;
         let flow = self.transition(time, None);
-        if let Some(Pause::Transition(t)) = &mut self.pause {
+        if let Some(Pause::Transition(t)) = &mut self.play.pause {
             if matches!(flow, Flow::Yield) {
                 t.live = true;
                 self.scene.slide = Some(slide);

@@ -152,7 +152,7 @@ impl Session {
 
     /// A box is up: the quit question, the title question or any other.
     fn nanairo_box_up(&self) -> bool {
-        self.dialog.is_some() || self.ui.nanairo.panel.is_some()
+        self.play.dialog.is_some() || self.ui.nanairo.panel.is_some()
     }
 
     /// Whether a command is greyed and checked now.
@@ -207,7 +207,7 @@ impl Session {
             }
             AUTO => {
                 self.ui.auto = !self.ui.auto;
-                self.shown_ms = 0;
+                self.play.shown_ms = 0;
             }
             FIXED_WINDOW => {
                 let st = &mut self.rt.system.settings;
@@ -267,7 +267,7 @@ impl Session {
         if !self.is_nanairo() || self.ui.nanairo.menu.pending == 0 {
             return Ok(());
         }
-        let free = self.dialog.is_none() && self.ui.nanairo.panel.is_none();
+        let free = self.play.dialog.is_none() && self.ui.nanairo.panel.is_none();
         let p = self.ui.nanairo.menu.pending;
         if p & pending::QUIT != 0 && free {
             self.ui.nanairo.menu.pending &= !pending::QUIT;
@@ -275,8 +275,8 @@ impl Session {
             return Ok(());
         }
         let scene = free
-            && self.screen.is_none()
-            && self.veil.is_none()
+            && self.play.screen.is_none()
+            && self.play.veil.is_none()
             && matches!(self.state, State::Text | State::Choice);
         if p & pending::TITLE != 0 && scene {
             self.ui.nanairo.menu.pending &= !pending::TITLE;
@@ -427,14 +427,14 @@ mod tests {
         // The close button asks the quit question.
         assert!(!s.close_requested().unwrap());
         assert_eq!(
-            s.dialog.as_ref().map(|d| d.action.clone()),
+            s.play.dialog.as_ref().map(|d| d.action.clone()),
             Some(Action::Quit)
         );
         // Again while it is up: nothing.
         assert!(!s.close_requested().unwrap());
         // No: the game goes on.
         answer(&mut s, crate::screens::dialog_ids::NO);
-        assert!(s.dialog.is_none() && s.state != State::Ended);
+        assert!(s.play.dialog.is_none() && s.state != State::Ended);
         // The quit key is the quit command; yes ends the game.
         assert_eq!(
             s.nanairo_key_command(0x73, true, false, false),
@@ -442,7 +442,7 @@ mod tests {
         );
         s.nanairo_menu_command(command::QUIT).unwrap();
         assert_eq!(
-            s.dialog.as_ref().map(|d| d.action.clone()),
+            s.play.dialog.as_ref().map(|d| d.action.clone()),
             Some(Action::Quit)
         );
         answer(&mut s, crate::screens::dialog_ids::YES);
@@ -455,25 +455,25 @@ mod tests {
         s.vm.set_g(MENU_VAR, 0xc);
         s.nanairo_menu_command(command::TITLE).unwrap();
         assert_eq!(
-            s.dialog.as_ref().map(|d| d.action.clone()),
+            s.play.dialog.as_ref().map(|d| d.action.clone()),
             Some(Action::Title)
         );
         assert!(!s.close_requested().unwrap());
         assert_eq!(
-            s.dialog.as_ref().map(|d| d.action.clone()),
+            s.play.dialog.as_ref().map(|d| d.action.clone()),
             Some(Action::Title)
         );
         answer(&mut s, crate::screens::dialog_ids::NO);
-        assert!(s.dialog.is_none());
+        assert!(s.play.dialog.is_none());
         // The settings command opens the settings screen.
         s.nanairo_menu_command(command::SETTINGS).unwrap();
         for _ in 0..100 {
-            if s.screen.is_some() {
+            if s.play.screen.is_some() {
                 break;
             }
             s.tick(16).unwrap();
         }
-        assert!(s.screen.is_some());
+        assert!(s.play.screen.is_some());
     }
 
     #[test]

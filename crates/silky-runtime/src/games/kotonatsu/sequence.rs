@@ -296,7 +296,7 @@ impl Runtime {
                     crate::games::apeiria::anim::Step::Start(g, vec![id]),
                     crate::games::apeiria::anim::Step::Wait(g),
                 ]);
-                self.k1_hold = true;
+                self.play.k1_hold = true;
                 self.effect_wait()
             }
             0 => self.done(),

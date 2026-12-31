@@ -23,18 +23,18 @@ impl Session {
     /// ends the walk with its id.
     pub(crate) fn tick_town(&mut self, ms: u64) -> Result<()> {
         use crate::games::doukyuusei::town::step_ms;
-        self.town_ms += ms;
+        self.play.town_ms += ms;
         let step = step_ms(self.rt.system.settings.map_speed);
-        self.town_input.pointer = self.town_pointer_down.then_some(self.ui.pointer);
-        self.town_input.hold = self.vm.var_b(CANCEL_VAR) != 0;
-        while self.town_ms >= step {
-            self.town_ms -= step;
-            let input = self.town_input;
+        self.play.town_input.pointer = self.town_pointer_down.then_some(self.ui.pointer);
+        self.play.town_input.hold = self.vm.var_b(CANCEL_VAR) != 0;
+        while self.play.town_ms >= step {
+            self.play.town_ms -= step;
+            let input = self.play.town_input;
             let found = self.rt.town_tick(&mut self.vm, &input);
             self.base = None;
             self.frame = None;
             if let Some(id) = found {
-                self.town_ms = 0;
+                self.play.town_ms = 0;
                 self.town_pointer_down = false;
                 self.ui.panel = None;
                 self.ui.side_menu = false;
@@ -50,7 +50,7 @@ impl Session {
     pub(crate) fn drag_douk_config(&mut self, id: i32, x: i32) {
         use crate::games::doukyuusei::{config, sound};
         let (Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))), Some(sys)) =
-            (&self.screen, &self.douk_system)
+            (&self.play.screen, &self.douk_system)
         else {
             return;
         };
@@ -79,10 +79,10 @@ impl Session {
     /// notice as a cancel, with the cancel sound (the save dialog's
     /// result is a cancel). Returns whether one was up.
     pub(crate) fn douk_cancel_key(&mut self) -> Result<bool> {
-        if self.douk_system.is_none() || self.veil.is_some() || self.menu_sliding() {
+        if self.douk_system.is_none() || self.play.veil.is_some() || self.menu_sliding() {
             return Ok(false);
         }
-        if self.dialog.take().is_some() {
+        if self.play.dialog.take().is_some() {
             let _ = self
                 .rt
                 .play_sound(crate::games::doukyuusei::name::CANCEL_SOUND);
@@ -94,7 +94,7 @@ impl Session {
             Some(DoukPanel::Name(n)) => n.notice,
             _ => false,
         };
-        if notice && self.screen.is_none() {
+        if notice && self.play.screen.is_none() {
             return self.back();
         }
         self.room_cancel()
@@ -106,7 +106,7 @@ impl Session {
     /// whether the room was up.
     pub(crate) fn room_cancel(&mut self) -> Result<bool> {
         use crate::games::doukyuusei::Click;
-        if self.screen.is_some() || self.dialog.is_some() {
+        if self.play.screen.is_some() || self.play.dialog.is_some() {
             return Ok(false);
         }
         let Some(DoukPanel::Room(r)) = &self.ui.panel else {
@@ -146,7 +146,7 @@ impl Session {
             return None;
         };
         if r.look {
-            let step = if self.town_input.fast {
+            let step = if self.play.town_input.fast {
                 room::STEP_FAST
             } else {
                 room::STEP
@@ -231,11 +231,11 @@ impl Session {
         key: crate::games::apeiria::keys::Arrow,
     ) -> Option<Option<(i32, i32)>> {
         use crate::games::doukyuusei::keys;
-        if self.dialog.is_some()
-            || self.screen.is_some()
-            || self.veil.is_some()
+        if self.play.dialog.is_some()
+            || self.play.screen.is_some()
+            || self.play.veil.is_some()
             || self.menu_sliding()
-            || self.hmode.is_some()
+            || self.play.hmode.is_some()
         {
             return None;
         }
@@ -264,7 +264,7 @@ impl Session {
         }) {
             return;
         }
-        self.screen = Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(
+        self.play.screen = Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(
             ConfigScreen::new(page, self.ui.clock),
         ))));
         self.fade_screen_in();
@@ -281,7 +281,7 @@ impl Session {
         use crate::games::doukyuusei::system::{side, System};
         let (can_save, has_log) = self.douk_can();
         let (Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))), Some(sys)) =
-            (&mut self.screen, &self.douk_system)
+            (&mut self.play.screen, &self.douk_system)
         else {
             return Ok(());
         };
@@ -353,7 +353,7 @@ impl Session {
             ids::AUTO => {
                 self.ui.auto = !self.ui.auto;
                 self.ui.skip = false;
-                self.shown_ms = 0;
+                self.play.shown_ms = 0;
             }
             _ => {
                 let value = sys
@@ -393,7 +393,8 @@ impl Session {
             self.ui.skip,
             self.ui.auto,
         ];
-        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))) = &mut self.screen
+        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))) =
+            &mut self.play.screen
         {
             s.speeds = speeds;
         }
@@ -402,7 +403,7 @@ impl Session {
     /// A click on 同級生 Remake's save screen.
     pub(crate) fn press_douk_save(&mut self, id: i32) -> Result<()> {
         use crate::games::doukyuusei::system::{ids, side, slot_name, SaveScreen};
-        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Save(s)))) = &mut self.screen
+        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Save(s)))) = &mut self.play.screen
         else {
             return Ok(());
         };
@@ -574,10 +575,10 @@ impl Session {
             && self.state == State::Text
             && self.rt.scene.text.is_some()
             && !self.ui.window_hidden
-            && self.screen.is_none()
-            && self.dialog.is_none()
+            && self.play.screen.is_none()
+            && self.play.dialog.is_none()
             && self.ui.panel.is_none()
-            && self.hmode.is_none()
+            && self.play.hmode.is_none()
             && self.ui.win_fx.is_none()
             && !self.menu_sliding()
             && self.can_open(sys)
@@ -610,7 +611,7 @@ impl Session {
     /// fades back in (unless the game has gone on to something else).
     pub(crate) fn tick_window_return(&mut self) {
         if !self.ui.win_off
-            || self.screen.is_some()
+            || self.play.screen.is_some()
             || self.ui.screen_fx.is_some()
             || self.ui.win_fx.is_some()
         {
@@ -639,7 +640,7 @@ impl Session {
     /// The system screen opened from the room is closed: the room slides
     /// back in.
     pub(crate) fn room_return(&mut self) {
-        if !self.ui.room_away || self.screen.is_some() || self.ui.room_fx.is_some() {
+        if !self.ui.room_away || self.play.screen.is_some() || self.ui.room_fx.is_some() {
             return;
         }
         self.ui.room_away = false;
@@ -779,7 +780,7 @@ impl Session {
         if notice {
             self.vm.set_var_b(flaglist::NOTICE_SEEN, 1);
         }
-        self.screen = Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s))));
+        self.play.screen = Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s))));
         self.fade_screen_in();
         self.ui.auto = false;
         self.ui.skip = false;
@@ -791,7 +792,7 @@ impl Session {
     pub(crate) fn press_douk_flag(&mut self, id: i32) -> Result<()> {
         use crate::games::doukyuusei::flaglist::Click as FlagClick;
         use crate::games::doukyuusei::system::side;
-        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) = &mut self.screen
+        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) = &mut self.play.screen
         else {
             return Ok(());
         };
@@ -854,12 +855,12 @@ impl Session {
     /// Puts up the panel a `Game` command asked for.
     pub(crate) fn open_doukyuusei_panel(&mut self) {
         let had_plate = self.ui.plate.is_some();
-        self.ui.panel = self.rt.panel.clone();
+        self.ui.panel = self.rt.play.panel.clone();
         self.room_opens(had_plate);
         self.ui.waiting = false;
         self.ui.skip = false;
         self.ui.auto = false;
-        self.skip_to_choice = false;
+        self.play.skip_to_choice = false;
         self.state = State::Choice;
         self.base = None;
     }
@@ -872,7 +873,8 @@ impl Session {
     /// the variables kept, as when the title menu is left for a script.
     pub(crate) fn jump_to_event(&mut self) -> Result<()> {
         use crate::games::doukyuusei::flaglist;
-        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) = &self.screen else {
+        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) = &self.play.screen
+        else {
             return Ok(());
         };
         let Some(rec) = s.target().cloned() else {
@@ -883,32 +885,33 @@ impl Session {
                 .note_unhandled(format!("event script {}", rec.script));
             return Ok(());
         };
-        self.plate_hold = self.rt.plate(&self.vm);
-        self.plate_gone = false;
+        self.play.plate_hold = self.rt.plate(&self.vm);
+        self.play.plate_gone = false;
         flaglist::start_event(&rec, &mut self.vm);
         self.store_global_bytes();
         self.rt.leave_for_event();
         self.vm.restart_at(rec.script, script);
-        self.busy = None;
-        self.screen = None;
-        self.thumb = None;
-        self.dialog = None;
-        self.voice_queue.clear();
-        self.movie = None;
-        self.jolts.clear();
-        self.vo_steps.clear();
-        self.skip_to_choice = false;
-        self.town_ms = 0;
-        self.town_input = Default::default();
+        self.play.busy = None;
+        self.play.screen = None;
+        self.play.thumb = None;
+        self.play.dialog = None;
+        self.play.voice_queue.clear();
+        self.play.movie = None;
+        self.play.jolts.clear();
+        self.play.vo_steps.clear();
+        self.play.skip_to_choice = false;
+        self.play.town_ms = 0;
+        self.play.town_input = Default::default();
         self.town_pointer_down = false;
         self.ui = Ui {
             has_saves: self.ui.has_saves,
+            clock: self.ui.clock,
             ..Ui::default()
         };
         self.state = State::Busy;
         // The picture that was up stays (the walking map) for the script's
         // own fade to start from.
-        self.ui.plate = self.plate_hold;
+        self.ui.plate = self.play.plate_hold;
         self.was_covered = self.rt.scene.cover.is_some();
         let under = self
             .renderer
@@ -927,14 +930,17 @@ impl Session {
 
 impl Session {
     pub(crate) fn douk_screen_up(&self) -> bool {
-        matches!(self.screen, Some(Screen::Game(GameScreen::Doukyuusei(_))))
+        matches!(
+            self.play.screen,
+            Some(Screen::Game(GameScreen::Doukyuusei(_)))
+        )
     }
 
     pub(crate) fn open_douk_save(&mut self, mode: Mode, can_save: bool) {
         use crate::games::doukyuusei::system::SaveScreen;
         let mut s = SaveScreen::new(mode == Mode::Load, can_save, self.saves.as_ref());
         s.log = !self.log.is_empty();
-        self.screen = Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Save(s))));
+        self.play.screen = Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Save(s))));
         self.fade_screen_in();
         self.ui.auto = false;
         self.ui.skip = false;
@@ -944,7 +950,7 @@ impl Session {
 
     /// Returns whether a held slider or track took the move.
     pub(crate) fn douk_screen_drag(&mut self, x: i32, y: i32) -> bool {
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))) => {
                 let Some(id) = s.dragging else {
                     return false;
@@ -963,7 +969,7 @@ impl Session {
     }
 
     pub(crate) fn douk_screen_press_down(&mut self, x: i32, y: i32) {
-        match (&mut self.screen, self.ui.pressed) {
+        match (&mut self.play.screen, self.ui.pressed) {
             (
                 Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))),
                 Some(Button::Screen(id)),
@@ -988,7 +994,7 @@ impl Session {
 
     /// Returns whether the release ended a drag.
     pub(crate) fn douk_screen_release(&mut self) -> bool {
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) => {
                 std::mem::take(&mut s.dragging)
             }
@@ -1008,7 +1014,7 @@ impl Session {
 
     /// Escape and the secondary click on the flag list.
     pub(crate) fn douk_screen_cancel_first(&mut self) -> bool {
-        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) = &mut self.screen
+        let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) = &mut self.play.screen
         else {
             return false;
         };
@@ -1023,7 +1029,7 @@ impl Session {
 
     /// Returns whether the wheel did anything that shows.
     pub(crate) fn douk_screen_wheel(&mut self, up: bool) -> bool {
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) => {
                 s.wheel(up);
                 true
@@ -1033,21 +1039,22 @@ impl Session {
     }
 
     pub(crate) fn douk_screen_closing(&mut self) {
-        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(_)))) = self.screen {
+        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(_)))) = self.play.screen
+        {
             self.flush_system();
         }
     }
 
     pub(crate) fn douk_screen_refresh(&mut self) {
         if let (Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Save(s)))), Some(saves)) =
-            (&mut self.screen, &self.saves)
+            (&mut self.play.screen, &self.saves)
         {
             s.refresh(saves);
         }
     }
 
     pub(crate) fn douk_screen_press(&mut self, id: i32, x: i32) -> Result<()> {
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Save(_)))) => {
                 self.press_douk_save(id)
             }
@@ -1062,7 +1069,7 @@ impl Session {
     }
 
     pub(crate) fn douk_screen_hit(&self, x: i32, y: i32) -> Option<Button> {
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Save(s)))) => self
                 .douk_system
                 .as_ref()?
@@ -1085,7 +1092,9 @@ impl Session {
     /// The held track of the flag list steps on while the pointer stays
     /// off the thumb.
     pub(crate) fn douk_screen_tick_held(&mut self) {
-        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) = &mut self.screen {
+        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Flag(s)))) =
+            &mut self.play.screen
+        {
             if s.dragging && s.drag(self.ui.pointer.1) {
                 self.frame = None;
             }
@@ -1095,7 +1104,8 @@ impl Session {
     /// The text speed sample of the settings screen types out; `before`
     /// is the clock before this tick.
     pub(crate) fn douk_screen_tick(&mut self, before: u64) {
-        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))) = &self.screen {
+        if let Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))) = &self.play.screen
+        {
             let per = self.rt.system.settings.char_ms().max(1);
             if s.page == crate::games::doukyuusei::config::Page::System1
                 && (before - s.opened) / per != (self.ui.clock - s.opened) / per
@@ -1108,7 +1118,7 @@ impl Session {
     pub(crate) fn douk_screen_frame(&mut self) -> Result<Canvas> {
         // The settings screen's window sample shows the game screen
         // through it.
-        let under = match &self.screen {
+        let under = match &self.play.screen {
             Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(_)))) => {
                 let c = self
                     .renderer
@@ -1123,7 +1133,7 @@ impl Session {
             _ => None,
         };
         let douk_can = self.douk_can();
-        let dialog = self.dialog.as_ref().map(|d| d.opener);
+        let dialog = self.play.dialog.as_ref().map(|d| d.opener);
         let mut c = self.renderer.canvas();
         let assets = &mut self.rt.assets;
         let Some(sys) = &self.douk_system else {
@@ -1131,7 +1141,7 @@ impl Session {
         };
         let ui = &self.ui;
         let (hover, state) = under_dialog(ui, dialog);
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(GameScreen::Doukyuusei(DoukScreen::Config(s)))) => {
                 let (can_save, has_log) = douk_can;
                 sys.draw_config(

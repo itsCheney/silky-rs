@@ -75,7 +75,7 @@ impl Runtime {
         let scene = &mut self.scene;
         match (c.command, c.sub) {
             (TITLE, _) => {
-                self.k1_title_extras = c.int(0) == 1;
+                self.play.k1_title_extras = c.int(0) == 1;
                 self.wait_for(Pause::Title)
             }
             // The extras: CG, scene and music modes. The script gets -1 to
@@ -85,7 +85,7 @@ impl Runtime {
                     vm.push(omake::LEAVE);
                     return self.done();
                 };
-                self.k1 = Some(screen);
+                self.play.k1 = Some(screen);
                 self.wait_for(crate::games::GamePause::Kimaten1)
             }
             (PORTRAIT2, 6) => {
@@ -155,19 +155,19 @@ impl Runtime {
                     .and_then(|f| self.assets.data(&f).ok())
                     .map(|b| super::vo::parse(&b))
                     .unwrap_or_default();
-                self.vo_steps.clear();
+                self.play.vo_steps.clear();
                 for (at, step) in steps {
                     if at == 0 {
                         step.apply(&mut self.scene);
                     } else {
-                        self.vo_steps.push((at, step));
+                        self.play.vo_steps.push((at, step));
                     }
                 }
                 self.handled += 1;
                 Some(Ok(Flow::Continue))
             }
             (VOICE_PICTURES, 1) => {
-                self.vo_steps.clear();
+                self.play.vo_steps.clear();
                 self.handled += 1;
                 Some(Ok(Flow::Continue))
             }
@@ -175,7 +175,7 @@ impl Runtime {
             // comes back over 16 frames.
             (FLUSH, 0) => {
                 self.scene.zoom = Some(120);
-                self.then = Some(FollowUp::FlushWhite);
+                self.play.then = Some(FollowUp::FlushWhite);
                 self.handled += 1;
                 Some(Ok(self.transition(1, None)))
             }
@@ -201,7 +201,7 @@ impl Runtime {
             }
             // The auto save point.
             (AUTO_SAVE, -1) => {
-                self.auto_save = true;
+                self.play.auto_save = true;
                 self.handled += 1;
                 Some(Ok(Flow::Continue))
             }

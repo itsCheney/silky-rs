@@ -207,7 +207,8 @@ impl Runtime {
     /// (`misa_z_r18.mes`) name the table of the plain one (`misa_z`), which
     /// has the lines of both.
     pub(crate) fn table_stem(&self, script: &str) -> String {
-        self.table_stem
+        self.play
+            .table_stem
             .clone()
             .unwrap_or_else(|| script.to_string())
     }
@@ -237,21 +238,21 @@ impl Runtime {
     /// The table of `script` in the configured language, kept loaded.
     pub(crate) fn doukyuusei_table(&mut self, script: &str) -> crate::Result<&MapFile> {
         let name = table_name(script, self.config.language);
-        if self.text_table.as_ref().map(|t| t.0.as_str()) != Some(name.as_str()) {
+        if self.play.text_table.as_ref().map(|t| t.0.as_str()) != Some(name.as_str()) {
             let map = MapFile::parse(&self.assets.data(&name)?)?;
-            self.text_table = Some((name, map));
+            self.play.text_table = Some((name, map));
         }
-        Ok(&self.text_table.as_ref().unwrap().1)
+        Ok(&self.play.text_table.as_ref().unwrap().1)
     }
 
     /// Labels of the options before `Select.2`: each option body leaves
     /// its line id of the script's text table in `h[40 + N]`, N being the
     /// option's number.
     pub(crate) fn doukyuusei_options(&mut self, vm: &Vm) -> Vec<String> {
-        let script = self.table_stem(&self.message_script);
+        let script = self.table_stem(&self.play.message_script);
         let hero = self.hero_name(vm);
         // The line of option N is h[40 + N].
-        let numbers = self.option_numbers.clone();
+        let numbers = self.play.option_numbers.clone();
         numbers
             .iter()
             .enumerate()
@@ -270,7 +271,8 @@ impl Runtime {
     /// option N is `b[1900 + N]`.
     pub(crate) fn doukyuusei_status(&self, vm: &Vm) -> Vec<select::Status> {
         let mode = vm.var_h(69).int();
-        self.option_numbers
+        self.play
+            .option_numbers
             .iter()
             .map(|&n| select::status(mode, vm.var_b((1900 + n).max(0) as usize)))
             .collect()
@@ -279,10 +281,10 @@ impl Runtime {
     /// After a language change: the message shown, again in the new
     /// language.
     pub(crate) fn doukyuusei_relanguage(&mut self, vm: &Vm) {
-        let (Some(id), true) = (self.last_text, self.scene.text.is_some()) else {
+        let (Some(id), true) = (self.play.last_text, self.scene.text.is_some()) else {
             return;
         };
-        let script = self.table_stem(&self.message_script);
+        let script = self.table_stem(&self.play.message_script);
         let hero = self.hero_name(vm);
         if let Ok(t) = self.doukyuusei_table(&script) {
             if let Some(line) = t.get(0, id as u32) {

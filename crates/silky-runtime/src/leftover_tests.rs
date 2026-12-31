@@ -39,13 +39,13 @@ fn a_pending_effect_step_goes_on_reset_and_load() {
     let mut s = session(&dir);
     let state = s.rt.save_state(&s.vm);
 
-    s.rt.then = Some(FollowUp::FlushWhite);
+    s.rt.play.then = Some(FollowUp::FlushWhite);
     s.rt.reset();
-    assert!(s.rt.then.is_none(), "after a reset");
+    assert!(s.rt.play.then.is_none(), "after a reset");
 
-    s.rt.then = Some(FollowUp::MailChoice);
+    s.rt.play.then = Some(FollowUp::MailChoice);
     s.rt.load_state(&mut s.vm, state).unwrap();
-    assert!(s.rt.then.is_none(), "after a load");
+    assert!(s.rt.play.then.is_none(), "after a load");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -55,12 +55,12 @@ fn notice_after(leave: fn(&mut Session), name: &str) {
     let mut s = session(&dir);
     s.tick(3_600_000).unwrap();
     leave(&mut s);
-    s.rt.k1_notices.push("abc");
-    s.rt.k1_notices.show();
+    s.rt.play.k1_notices.push("abc");
+    s.rt.play.k1_notices.show();
     for _ in 0..100 {
         s.tick(100).unwrap();
     }
-    assert!(!s.rt.k1_notices.busy(), "the strip is stuck");
+    assert!(!s.rt.play.k1_notices.busy(), "the strip is stuck");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -101,13 +101,19 @@ fn a_dropped_effect_step_leaves_no_roll_lock() {
     let mut s = session(&dir);
     let state = s.rt.save_state(&s.vm);
 
-    (s.rt.roll_locked, s.rt.roll_cut) = (true, true);
+    (s.rt.play.roll_locked, s.rt.play.roll_cut) = (true, true);
     s.rt.reset();
-    assert!(!s.rt.roll_locked && !s.rt.roll_cut, "after a reset");
+    assert!(
+        !s.rt.play.roll_locked && !s.rt.play.roll_cut,
+        "after a reset"
+    );
 
-    (s.rt.roll_locked, s.rt.roll_cut) = (true, true);
+    (s.rt.play.roll_locked, s.rt.play.roll_cut) = (true, true);
     s.rt.load_state(&mut s.vm, state).unwrap();
-    assert!(!s.rt.roll_locked && !s.rt.roll_cut, "after a load");
+    assert!(
+        !s.rt.play.roll_locked && !s.rt.play.roll_cut,
+        "after a load"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -134,20 +140,69 @@ fn a_gauge_goes_on_from_where_it_was_saved() {
 }
 
 #[test]
+fn a_reset_and_a_load_start_the_play_state_afresh() {
+    let dir = folder("afresh", "kimaten.exe");
+    let mut s = session(&dir);
+    let state = s.rt.save_state(&s.vm);
+    let dirty = |s: &mut Session| {
+        s.rt.play.k1_notices.push("abc");
+        s.rt.play.k1_notices.show();
+        s.rt.play.voice = Some("a.ogg".into());
+        s.rt.play.vo_cancel = true;
+        s.rt.play.auto_save = true;
+    };
+    let check = |s: &Session, after: &str| {
+        let p = &s.rt.play;
+        assert!(!p.k1_notices.visible(), "a notice stays after a {after}");
+        assert!(p.voice.is_none() && !p.vo_cancel && !p.auto_save, "{after}");
+    };
+
+    dirty(&mut s);
+    s.rt.reset();
+    check(&s, "reset");
+
+    dirty(&mut s);
+    s.play.script_quit = true;
+    s.restore(state.clone()).unwrap();
+    check(&s, "load");
+    assert!(!s.play.script_quit);
+
+    dirty(&mut s);
+    s.play.script_quit = true;
+    s.to_title().unwrap();
+    check(&s, "return to the title");
+    assert!(!s.play.script_quit);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A save from before the fields that have a default was made loads.
+#[test]
+fn a_save_without_the_later_fields_loads() {
+    let dir = folder("older", "apeiria.exe");
+    let mut s = session(&dir);
+    let mut old = serde_json::to_value(s.rt.save_state(&s.vm)).unwrap();
+    for field in ["town", "at_panel", "reasoning", "cg"] {
+        old.as_object_mut().unwrap().remove(field);
+    }
+    s.restore(serde_json::from_value(old).unwrap()).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_cg_picture_on_screen_comes_back_with_a_load() {
     let dir = folder("cg", "apeiria.exe");
     let mut s = session(&dir);
     let tables = &crate::games::apeiria::omake::APEIRIA;
     let row = tables.cg_images.iter().find(|r| r.len() == 2).unwrap();
-    s.rt.cg_track.set_background(row[0]);
-    s.rt.cg_track.set_layer(0, row[1]);
+    s.rt.play.cg_track.set_background(row[0]);
+    s.rt.play.cg_track.set_layer(0, row[1]);
     let state = s.rt.save_state(&s.vm);
     let json = serde_json::to_string(&state).unwrap();
 
-    s.rt.cg_track.set_background("bg_elsewhere.akb");
+    s.rt.play.cg_track.set_background("bg_elsewhere.akb");
     s.rt.load_state(&mut s.vm, serde_json::from_str(&json).unwrap())
         .unwrap();
-    s.rt.cg_track.shown(&mut s.vm);
+    s.rt.play.cg_track.shown(&mut s.vm);
     let any = crate::games::apeiria::omake::CG_ANY;
     assert_eq!(s.vm.var_b(any), 1, "the picture is not marked as seen");
     let _ = std::fs::remove_dir_all(&dir);

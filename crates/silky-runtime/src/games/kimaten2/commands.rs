@@ -38,7 +38,7 @@ impl Runtime {
     ) -> Option<silky_vm::Result<Flow>> {
         match command {
             ACTION_MENU => {
-                self.actions = (0..7)
+                self.play.actions = (0..7)
                     .filter_map(|i| {
                         let v = vm.var_b(i) as u32;
                         (v != 0).then_some(ActionButton {
@@ -52,7 +52,7 @@ impl Runtime {
                         })
                     })
                     .collect();
-                if self.actions.is_empty() {
+                if self.play.actions.is_empty() {
                     vm.push(-1);
                     return self.done();
                 }
@@ -72,7 +72,7 @@ impl Runtime {
                         return Some(Err(e.into()));
                     }
                 }
-                self.map = Some(map::Map {
+                self.play.map = Some(map::Map {
                     second,
                     back,
                     bytes: (0..30).map(|i| vm.var_b(i)).collect(),
@@ -85,7 +85,7 @@ impl Runtime {
             EMOTE if self.kimaten2_emote(args, sub) => self.done(),
             // Apply: crossfade over the longest time given.
             EMOTES if sub == 2 && args.len() == 1 => {
-                let t = std::mem::take(&mut self.character_time);
+                let t = std::mem::take(&mut self.play.character_time);
                 self.handled += 1;
                 Some(Ok(self.transition(t, None)))
             }
@@ -130,9 +130,9 @@ impl Runtime {
             // Scene start marker: it ends a running jump of the bar's jump
             // button of きまぐれテンプテーション2 (scene skip off again).
             (4, 0) => {
-                if self.assets.game().title == Title::Kimaten2 && self.jump_scene_skip {
-                    self.jump_scene_skip = false;
-                    self.jump_stopped = true;
+                if self.assets.game().title == Title::Kimaten2 && self.play.jump_scene_skip {
+                    self.play.jump_scene_skip = false;
+                    self.play.jump_stopped = true;
                 }
             }
             (9, 0) => emote.iter_mut().for_each(|e| e.visible = true),
@@ -176,7 +176,7 @@ impl Runtime {
                     _ => return false,
                 };
                 let scale = n(args.len() - 4);
-                self.character_time = self.character_time.max(n(args.len() - 5));
+                self.play.character_time = self.play.character_time.max(n(args.len() - 5));
                 let place = crate::scene::Place::standing(last, scale, a);
                 let files = [a.clone(), b.clone()];
                 self.scene.emotes.insert(
@@ -219,21 +219,21 @@ impl Runtime {
             }
             (3, 2) => {
                 self.scene.emotes.remove(&last);
-                self.character_time = self.character_time.max(n(0));
+                self.play.character_time = self.play.character_time.max(n(0));
             }
             (4, 1) => {
                 self.scene.emotes.clear();
-                self.character_time = self.character_time.max(n(0));
+                self.play.character_time = self.play.character_time.max(n(0));
             }
             (16, 1) => {
                 let Some(name) = args[0].as_str() else {
                     return false;
                 };
-                self.lip_track = None;
-                self.lip = match self.assets.data(name) {
+                self.play.lip_track = None;
+                self.play.lip = match self.assets.data(name) {
                     Ok(bytes) => {
                         let track = parse_lip(&bytes);
-                        self.lip_track = Some(track.clone());
+                        self.play.lip_track = Some(track.clone());
                         Some((track, 0.0))
                     }
                     Err(_) => {

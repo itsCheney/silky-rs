@@ -100,7 +100,7 @@ impl Runtime {
         let tabs = [Mode::Cg, Mode::Music, Mode::Scene].map(|m| vm.var_b(m.tab_byte()));
         let screen = match mode {
             Mode::Cg => {
-                self.cancelled = false;
+                self.play.cancelled = false;
                 let flags: Vec<u8> = ROWS.iter().map(|r| vm.var_b(r.flag as usize)).collect();
                 // With the resume flag at 1 the screen opens on the picker of
                 // the picture in the result variable, and clears the flag.
@@ -139,7 +139,7 @@ impl Runtime {
                 Screen::NanairoMusic(Box::new(screen))
             }
         };
-        self.k1 = Some(screen);
+        self.play.k1 = Some(screen);
         // Every pass of the mode loop starts the mode BGM when nothing
         // plays, so a mode opened over silence plays it at once.
         self.nanairo_mode_bgm();
@@ -150,7 +150,7 @@ impl Runtime {
     /// `Game.17` and the start of the calendar.
     pub(crate) fn nanairo_auto_save(&mut self) {
         if self.config_value("/Config/AutoSave/Enable", 1) != 0 {
-            self.auto_save = true;
+            self.play.auto_save = true;
         }
     }
 
@@ -239,7 +239,7 @@ impl Runtime {
                 // the game starts again from this point, as after a load.
                 if self.config_value(toolbar::SCENE_SKIP_PATH, 0) == 1 {
                     self.xml_set(toolbar::SCENE_SKIP_PATH, 0);
-                    self.nanairo_skip_end = Some(toolbar::SkipEnd::Restart);
+                    self.play.nanairo_skip_end = Some(toolbar::SkipEnd::Restart);
                     return Some(Ok(self.nanairo_restart_here(vm)));
                 }
                 self.done()
@@ -249,7 +249,7 @@ impl Runtime {
                 // The scene skip and the skip of all text end, and the
                 // skip picture goes.
                 self.xml_set(toolbar::SCENE_SKIP_PATH, 0);
-                self.nanairo_skip_end = Some(toolbar::SkipEnd::Stop);
+                self.play.nanairo_skip_end = Some(toolbar::SkipEnd::Stop);
                 self.done()
             }
             CG_MODE => {
@@ -315,7 +315,7 @@ impl Runtime {
             0 if c.args.len() == 4 => {
                 let (size, slot) = (c.int(1), c.int(3));
                 let body = c.str(2)?;
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
                 // A figure of another character has its own order and
                 // place; the same one keeps them.
                 if !scene
@@ -342,7 +342,7 @@ impl Runtime {
                 // With the full-screen sprite up the figure is gone at
                 // once, with no fade.
                 if !veil {
-                    self.character_time = self.character_time.max(c.int(0));
+                    self.play.character_time = self.play.character_time.max(c.int(0));
                 }
                 scene.characters.remove(&c.int(1));
                 scene.figures.forget(c.int(1));
@@ -364,10 +364,10 @@ impl Runtime {
                     if skip {
                         continue;
                     }
-                    self.character_time = self.character_time.max(steps.len() as i32);
-                    self.jolts.push((slot, Jolt { steps, step_ms: 16 }));
+                    self.play.character_time = self.play.character_time.max(steps.len() as i32);
+                    self.play.jolts.push((slot, Jolt { steps, step_ms: 16 }));
                 }
-                let t = std::mem::take(&mut self.character_time);
+                let t = std::mem::take(&mut self.play.character_time);
                 let t = if veil { 0 } else { t };
                 self.handled += 1;
                 return Some(Ok(self.transition(t, None)));
@@ -384,7 +384,7 @@ impl Runtime {
                     ch.face = c.str(2).filter(|f| !f.is_empty());
                     if !veil {
                         let frames = scene.figures.face_frames(slot, true);
-                        self.character_time = self.character_time.max(frames);
+                        self.play.character_time = self.play.character_time.max(frames);
                     }
                 }
             }
@@ -397,7 +397,7 @@ impl Runtime {
             // (time): remove all.
             7 if c.args.len() == 1 => {
                 if !veil {
-                    self.character_time = self.character_time.max(c.int(0));
+                    self.play.character_time = self.play.character_time.max(c.int(0));
                 }
                 scene.characters.clear();
                 scene.figures.forget_all();

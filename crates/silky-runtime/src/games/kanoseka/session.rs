@@ -15,7 +15,7 @@ impl Session {
         if self.rt.assets.game().title != Game::Kanoseka {
             return;
         }
-        self.ui.kano = Some(Title::new(self.ui.clock, self.rt.k1_title_extras));
+        self.ui.kano = Some(Title::new(self.ui.clock, self.rt.play.k1_title_extras));
         self.ui.hover = None;
     }
 
@@ -23,8 +23,8 @@ impl Session {
     pub(crate) fn kano_title_up(&self) -> bool {
         self.ui.title.is_some()
             && self.ui.kano.is_some()
-            && self.screen.is_none()
-            && self.dialog.is_none()
+            && self.play.screen.is_none()
+            && self.play.dialog.is_none()
     }
 
     /// The rows drop and fall.
@@ -32,7 +32,7 @@ impl Session {
         if self.ui.title.is_none() {
             return;
         }
-        let (hover, asking) = (self.ui.hover, self.dialog.is_some());
+        let (hover, asking) = (self.ui.hover, self.play.dialog.is_some());
         if let Some(k) = &mut self.ui.kano {
             if !asking && k.clicked.is_some_and(|e| hover != Some(Button::Title(e))) {
                 k.clicked = None;

@@ -116,8 +116,8 @@ impl Runtime {
         c: &Call,
     ) -> Option<silky_vm::Result<Flow>> {
         let ending = c.sub.clamp(0, LAST_ENDING);
-        self.roll_cut = false;
-        self.roll_locked = vm.var_g(55).int() & CAN_SKIP == 0;
+        self.play.roll_cut = false;
+        self.play.roll_locked = vm.var_g(55).int() & CAN_SKIP == 0;
         self.scene.text = None;
         self.scene.speaker_name = None;
         self.scene.kano_ending = Some(Roll { ending, ms: 0 });
@@ -128,7 +128,7 @@ impl Runtime {
         };
         // A missing track only leaves the roll silent.
         let _ = self.play_music(song);
-        self.then = Some(FollowUp::EndRoll);
+        self.play.then = Some(FollowUp::EndRoll);
         self.wait_for(Pause::Transition(Transition {
             ms: ROLL_MS as u32,
             rule: None,

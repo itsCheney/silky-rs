@@ -867,7 +867,7 @@ impl Runtime {
             return self.done();
         }
         self.scene.zoom = Some(120);
-        self.then = Some(FollowUp::KanosekaWhite);
+        self.play.then = Some(FollowUp::KanosekaWhite);
         self.handled += 1;
         Some(Ok(self.transition(1, None)))
     }
@@ -1004,7 +1004,7 @@ impl Runtime {
                 .show(true)
                 .fade(0, 255)]);
                 blocking(st, vec![s, cover], &[]);
-                self.then = Some(FollowUp::KanosekaWhite);
+                self.play.then = Some(FollowUp::KanosekaWhite);
                 self.effect_wait()
             }
             // (): rings spreading from the middle.

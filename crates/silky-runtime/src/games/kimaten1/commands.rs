@@ -127,14 +127,14 @@ impl Runtime {
             // The title menu; its argument 1 opens the extras page (back
             // from one of the modes).
             TITLE => {
-                self.k1_title_extras = sub == 1;
+                self.play.k1_title_extras = sub == 1;
                 self.wait_for(Pause::Title)
             }
             EMOTE if self.kimaten1_emote(args, sub) => self.k1_done(),
             ACTION => {
                 let areas = self.k1_areas("actselect.area")?;
                 let b = |i: usize| vm.var_b(i);
-                self.k1 = Some(Screen::Action(
+                self.play.k1 = Some(Screen::Action(
                     ActSelect::open(
                         areas,
                         [b(0), b(1), b(2), b(3)],
@@ -158,7 +158,7 @@ impl Runtime {
                 let progress: Vec<u8> = (0..super::actsel::PROGRESS_LEN)
                     .map(|i| vm.var_b(super::actsel::PROGRESS_FIRST + i))
                     .collect();
-                self.k1 = Some(Screen::Area(AreaSelect::open(
+                self.play.k1 = Some(Screen::Area(AreaSelect::open(
                     areas,
                     map,
                     vm.var_b(NOTEBOOK_UNLOCKED) != 0,
@@ -170,8 +170,8 @@ impl Runtime {
             // the number of the one picked plus one, 100 for back.
             OPTIONS => {
                 let labels = std::mem::take(&mut vm.option_labels);
-                let numbers = std::mem::take(&mut self.option_numbers);
-                self.option_count = 0;
+                let numbers = std::mem::take(&mut self.play.option_numbers);
+                self.play.option_count = 0;
                 let areas = self.k1_areas("areaselect.area")?;
                 let entries = numbers
                     .iter()
@@ -185,7 +185,7 @@ impl Runtime {
                             .is_ok_and(|n| vm.raw.get(exselect::FLAG_FIRST + n).copied() == Some(1))
                     })
                     .collect();
-                self.k1 = Some(Screen::Ex(
+                self.play.k1 = Some(Screen::Ex(
                     ExSelect::open(areas, entries, vm.var_b(NOTEBOOK_UNLOCKED) != 0)
                         .with_flags(flags),
                 ));
@@ -197,7 +197,7 @@ impl Runtime {
                 for (f, i) in flags.iter_mut().zip(ITEM_FLAGS) {
                     *f = vm.var_b(i);
                 }
-                self.k1 = Some(Screen::Item(ItemSelect::open(
+                self.play.k1 = Some(Screen::Item(ItemSelect::open(
                     areas,
                     flags,
                     vm.var_b(NOTEBOOK_UNLOCKED) != 0,
@@ -210,7 +210,7 @@ impl Runtime {
                     vm.push(omake::LEAVE);
                     return self.done();
                 };
-                self.k1 = Some(screen);
+                self.play.k1 = Some(screen);
                 self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // The staff roll: 0 after the normal endings, 1 after the true
@@ -218,7 +218,7 @@ impl Runtime {
             STAFF => {
                 let true_end = sub == 1;
                 let _ = self.play_music_once(Staff::track(true_end));
-                self.k1 = Some(Screen::Staff(Staff::open(true_end, vm.var_g(55).int())));
+                self.play.k1 = Some(Screen::Staff(Staff::open(true_end, vm.var_g(55).int())));
                 self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // The viewer of アンネ.
@@ -235,12 +235,12 @@ impl Runtime {
                 if !self.audio.is_playing(Bus::Music, 0) {
                     let _ = self.play_music(super::viewer::BGM);
                 }
-                self.k1 = Some(Screen::Viewer(Box::new(viewer)));
+                self.play.k1 = Some(Screen::Viewer(Box::new(viewer)));
                 self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // Apply: crossfade over the longest time given.
             EMOTES if sub == 2 && args.len() == 1 => {
-                let t = std::mem::take(&mut self.character_time);
+                let t = std::mem::take(&mut self.play.character_time);
                 self.handled += 1;
                 Some(Ok(self.transition(t, None)))
             }
@@ -248,7 +248,7 @@ impl Runtime {
             EMOTE_CG if self.kimaten1_cg(args, sub) => self.k1_done(),
             MAP => match Map::new(&self.assets, sub == 1, |i| vm.var_b(i)) {
                 Ok(map) => {
-                    self.k1 = Some(Screen::Map(map));
+                    self.play.k1 = Some(Screen::Map(map));
                     self.wait_for(crate::games::GamePause::Kimaten1)
                 }
                 // Without its pictures there is no map to pick from: go
@@ -262,29 +262,29 @@ impl Runtime {
                 match (sub, args.first()) {
                     (0, Some(text)) => {
                         if let Some(text) = text.as_str() {
-                            self.k1_notices.push(text);
+                            self.play.k1_notices.push(text);
                         }
                     }
-                    (1, _) => self.k1_notices.show(),
-                    (2, _) => self.k1_notices.clear(),
-                    (3, _) => self.k1_notices.clear_queue(),
-                    (4, _) => vm.push(self.k1_notices.busy() as i32),
+                    (1, _) => self.play.k1_notices.show(),
+                    (2, _) => self.play.k1_notices.clear(),
+                    (3, _) => self.play.k1_notices.clear_queue(),
+                    (4, _) => vm.push(self.play.k1_notices.busy() as i32),
                     _ => return None,
                 }
                 self.done()
             }
             // Auto save point.
             14 => {
-                self.auto_save = true;
+                self.play.auto_save = true;
                 self.done()
             }
             // The screen shake, set up as in 景の海のアペイリア's engine.
             993 => {
                 let scene = &mut self.scene;
                 match sub {
-                    0 => self.quake_mode = 0,
-                    2 => self.quake_mode = args.first().map(Value::int).unwrap_or(0),
-                    3 => scene.quake = Some(if self.quake_mode == 1 { 16 } else { 4 }),
+                    0 => self.play.quake_mode = 0,
+                    2 => self.play.quake_mode = args.first().map(Value::int).unwrap_or(0),
+                    3 => scene.quake = Some(if self.play.quake_mode == 1 { 16 } else { 4 }),
                     1 => {
                         scene.quake = None;
                         scene.shake = (0, 0);
@@ -306,8 +306,8 @@ impl Runtime {
                 }
                 // Enter, Ctrl and a click end the wait (and the wipe) at once; skip
                 // mode does not.
-                self.k1_keywait = true;
-                self.k1_hold = true;
+                self.play.k1_keywait = true;
+                self.play.k1_hold = true;
                 self.wait_for(Pause::Transition(crate::host::Transition {
                     ms: ms as u32,
                     rule: None,
@@ -385,7 +385,7 @@ impl Runtime {
             // (see [`super::vo`]). The story never ends the list with sub
             // 1; it drops what is left.
             1007 if matches!(sub, 0 | 1) => {
-                self.vo_steps = match (sub, args.first().and_then(Value::as_str)) {
+                self.play.vo_steps = match (sub, args.first().and_then(Value::as_str)) {
                     (0, Some(file)) => self
                         .assets
                         .data(&file.to_ascii_uppercase())

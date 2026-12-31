@@ -149,7 +149,7 @@ fn cell(canvas: &mut Canvas, sheet: &Arc<Image>, sx: u32, sy: u32, w: u32, h: u3
 
 impl Session {
     pub(crate) fn open_shinsou_phone(&mut self) {
-        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+        self.play.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
             ShinsouScreen::Phone(PhoneSelect::new()),
         )));
         self.ui.hover = None;
@@ -160,14 +160,14 @@ impl Session {
     }
 
     pub(crate) fn press_shinsou_phone(&mut self, id: i32) -> crate::Result<()> {
-        let page = match &self.screen {
+        let page = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) => s.page,
             _ => return Ok(()),
         };
         match id {
             0 | 1 => {
                 if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) =
-                    &mut self.screen
+                    &mut self.play.screen
                 {
                     s.page = id as usize;
                 }
@@ -183,7 +183,7 @@ impl Session {
     }
 
     fn finish_shinsou_phone(&mut self, result: i32) -> crate::Result<()> {
-        self.screen = None;
+        self.play.screen = None;
         self.ui.hover = None;
         self.ui.pressed = None;
         self.base = None;
@@ -198,7 +198,7 @@ impl Session {
     }
 
     pub(crate) fn tick_shinsou_phone(&mut self) {
-        let want = match &self.screen {
+        let want = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) => {
                 let (px, py) = self.ui.pointer;
                 s.hit(px, py).map(Button::Screen)
@@ -217,7 +217,8 @@ impl Session {
         let mut canvas = self
             .renderer
             .render_scene(&self.rt.scene, &mut self.rt.assets, false)?;
-        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) = &self.screen
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) =
+            &self.play.screen
         {
             draw_panel(&mut canvas, &mut self.rt.assets, s, &self.ui)?;
         }
@@ -229,7 +230,7 @@ impl Session {
                 false,
             )?;
             self.renderer
-                .draw_text(&mut canvas, &self.rt.scene, self.shown_chars);
+                .draw_text(&mut canvas, &self.rt.scene, self.play.shown_chars);
         }
         Ok(canvas)
     }
@@ -313,7 +314,7 @@ mod tests {
         s.state = crate::State::Busy;
         s.run().unwrap();
         assert!(matches!(
-            s.screen,
+            s.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Phone(_)
             )))
@@ -337,14 +338,14 @@ mod tests {
         s.state = crate::State::Busy;
         s.run().unwrap();
         assert!(matches!(
-            s.screen,
+            s.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Phone(_)
             )))
         ));
         click(&mut s, 690, 115); // tab 1 (発信)
         assert!(
-            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(p)))) if p.page == 1)
+            matches!(&s.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(p)))) if p.page == 1)
         );
         s.pointer_move(550, 160);
         s.tick(50).unwrap();
@@ -361,7 +362,7 @@ mod tests {
         s.state = crate::State::Busy;
         s.run().unwrap();
         assert!(matches!(
-            s.screen,
+            s.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Phone(_)
             )))
@@ -394,14 +395,14 @@ mod tests {
         s.state = crate::State::Busy;
         s.run().unwrap();
         assert!(matches!(
-            s.screen,
+            s.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(
                 _
             ))))
         ));
         s.tick(500).unwrap();
         assert!(matches!(
-            s.screen,
+            s.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(
                 _
             ))))
@@ -412,7 +413,7 @@ mod tests {
             }
         }
         s.tick(2000).unwrap();
-        assert!(s.screen.is_none(), "logo card should close on its own");
+        assert!(s.play.screen.is_none(), "logo card should close on its own");
         assert_eq!(
             s.vm.var_g(18).int(),
             99,

@@ -125,10 +125,10 @@ impl Runtime {
                 self.scene.speaker_name = None;
             }
             (15, 0) => {
-                self.k1_blink = true;
+                self.play.k1_blink = true;
                 // Five fixed pauses; skip and clicks do not cut them.
-                self.k1_hold = true;
-                self.pause = Some(crate::host::Pause::Transition(crate::host::Transition {
+                self.play.k1_hold = true;
+                self.play.pause = Some(crate::host::Pause::Transition(crate::host::Transition {
                     ms: BAR_BLINK_MS,
                     rule: None,
                     spin: None,
@@ -324,8 +324,8 @@ impl Runtime {
                 }
             }
             (21, 0) => {
-                self.lip = None;
-                self.lip_track = None;
+                self.play.lip = None;
+                self.play.lip_track = None;
             }
             _ => return false,
         }

@@ -58,8 +58,8 @@ impl Session {
     pub(crate) fn k1_replay_ask(&mut self) -> Result<bool> {
         if !self.layout.is_kimaten1()
             || self.state != State::Text
-            || self.dialog.is_some()
-            || self.screen.is_some()
+            || self.play.dialog.is_some()
+            || self.play.screen.is_some()
             || self.ui.k1_menu.is_some()
             || self.vm.var_h(REPLAY_VAR).int() != 1
         {
@@ -182,7 +182,7 @@ impl Session {
     /// Puts up the screen of きまぐれテンプテーション (or one of the game
     /// modes of なないろリンカネーション) the runtime has ready.
     pub(crate) fn show_k1(&mut self) {
-        self.ui.k1 = self.rt.k1.take();
+        self.ui.k1 = self.rt.play.k1.take();
         self.k1_grey_bars();
         self.ui.k1_menu = None;
         self.ui.k1_since = self.ui.clock;
@@ -190,7 +190,7 @@ impl Session {
         self.ui.waiting = false;
         self.ui.skip = false;
         self.ui.auto = false;
-        self.skip_to_choice = false;
+        self.play.skip_to_choice = false;
         self.state = State::Choice;
         self.base = None;
     }
@@ -381,7 +381,7 @@ impl Session {
         &mut self,
         key: crate::games::apeiria::keys::Arrow,
     ) -> Option<Option<(i32, i32)>> {
-        if self.dialog.is_some() || self.screen.is_some() || self.veil.is_some() {
+        if self.play.dialog.is_some() || self.play.screen.is_some() || self.play.veil.is_some() {
             return None;
         }
         // The title's own keys put the pointer on its buttons.
@@ -437,7 +437,7 @@ impl Session {
         let on = self.ui.k1_read_wait || (self.ui.skip && !self.ui.skip_all);
         self.ui.k1_read_wait = false;
         self.ui.skip_all = false;
-        self.skip_to_choice = false;
+        self.play.skip_to_choice = false;
         self.ui.auto = false;
         self.ui.skip = !on;
         if !on && self.ui.ring_closed {
@@ -449,7 +449,7 @@ impl Session {
     /// Read skip reached unread text: it stops there but stays on.
     pub(crate) fn k1_read_skip_waits(&mut self) {
         self.ui.k1_read_wait =
-            self.layout.is_kimaten1() && !self.ui.skip_all && !self.skip_to_choice;
+            self.layout.is_kimaten1() && !self.ui.skip_all && !self.play.skip_to_choice;
     }
 
     /// Read skip that waits goes on at a line read before. A selection
@@ -463,7 +463,7 @@ impl Session {
             // The title and its extras leave the mode as it is.
         } else if at_choice && !self.rt.system.settings.keep_skip_after_choices {
             self.ui.k1_read_wait = false;
-        } else if self.state == State::Text && self.rt.read_before && !self.ui.skip {
+        } else if self.state == State::Text && self.rt.play.read_before && !self.ui.skip {
             self.ui.k1_read_wait = false;
             self.ui.skip = true;
         }
@@ -478,7 +478,7 @@ impl Session {
         self.ui.k1_read_wait = false;
         self.ui.skip = false;
         self.ui.skip_all = false;
-        self.skip_to_choice = false;
+        self.play.skip_to_choice = false;
         self.ui.auto = false;
         true
     }
@@ -492,7 +492,7 @@ impl Session {
         self.ui.auto = !self.ui.auto;
         self.ui.skip = false;
         self.ui.k1_read_wait = false;
-        self.shown_ms = 0;
+        self.play.shown_ms = 0;
         self.frame = None;
     }
 
@@ -505,7 +505,9 @@ impl Session {
         }
         let file = match b {
             // A running jump takes no press on skip all (the jump goes on).
-            Button::Bar(crate::ui::bar::SKIP_ALL) if self.ui.skip && self.skip_to_choice => return,
+            Button::Bar(crate::ui::bar::SKIP_ALL) if self.ui.skip && self.play.skip_to_choice => {
+                return
+            }
             Button::Bar(action) => crate::games::kimaten1::window::press_sound(action),
             Button::Title(_) => crate::games::kimaten1::chrome::OK_SOUND,
             _ => return,
@@ -520,7 +522,7 @@ impl Session {
             return;
         }
         let sound = page.unwrap_or_else(|| self.rt.k1_top_page_sound());
-        if let Some(Screen::Settings(s)) = &mut self.screen {
+        if let Some(Screen::Settings(s)) = &mut self.play.screen {
             s.page = if sound {
                 crate::menus::Page::Sound
             } else {
@@ -551,11 +553,11 @@ impl Session {
         use crate::games::kimaten1::window::{cells, Facts};
         self.k1_read_skip_goes_on();
         self.k1_keep_read_skip();
-        let jumping = self.skip_to_choice;
+        let jumping = self.play.skip_to_choice;
         let f = Facts {
             skipping: self.ui.skip && (self.ui.skip_all || jumping),
             read_skip: (self.ui.skip && !self.ui.skip_all && !jumping) || self.ui.k1_read_wait,
-            read: self.rt.read_before,
+            read: self.rt.play.read_before,
             choice: !self.ui.choices.is_empty(),
             replay: self.ui.k1_replay,
             no_jump: self.vm.var_h(68).int() != 0,
@@ -604,8 +606,8 @@ impl Session {
         if self.state == State::Title {
             return;
         }
-        let on =
-            (self.ui.skip && !self.ui.skip_all && !self.skip_to_choice) || self.ui.k1_read_wait;
+        let on = (self.ui.skip && !self.ui.skip_all && !self.play.skip_to_choice)
+            || self.ui.k1_read_wait;
         self.rt.xml_set("/Config/OneMes", on as i32);
     }
 
@@ -742,10 +744,10 @@ mod tests {
     fn skip_all_leaves_a_running_jump_alone() {
         let Some(mut s) = session() else { return };
         s.ui.skip = true;
-        s.skip_to_choice = true;
+        s.play.skip_to_choice = true;
         s.press(crate::ui::Button::Bar(crate::ui::bar::SKIP_ALL))
             .unwrap();
-        assert!(s.ui.skip && s.skip_to_choice && !s.ui.skip_all);
+        assert!(s.ui.skip && s.play.skip_to_choice && !s.ui.skip_all);
     }
 
     #[test]

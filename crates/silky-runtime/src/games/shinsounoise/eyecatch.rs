@@ -40,7 +40,7 @@ pub struct KeyHit {
 impl Session {
     pub(crate) fn open_shinsou_eyecatch(&mut self, chapter: i32) {
         let opened = self.ui.clock;
-        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+        self.play.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
             ShinsouScreen::Eyecatch(Eyecatch { chapter, opened }),
         )));
         self.ui.hover = None;
@@ -52,14 +52,14 @@ impl Session {
 
     pub(crate) fn close_shinsou_eyecatch(&mut self) -> crate::Result<()> {
         if !matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Eyecatch(_)
             )))
         ) {
             return Ok(());
         }
-        self.screen = None;
+        self.play.screen = None;
         self.ui.hover = None;
         self.ui.pressed = None;
         self.base = None;
@@ -69,7 +69,7 @@ impl Session {
     }
 
     pub(crate) fn tick_shinsou_eyecatch(&mut self) -> crate::Result<()> {
-        let done = match &self.screen {
+        let done = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(e)))) => {
                 self.ui.clock.saturating_sub(e.opened) >= TOTAL_MS
             }
@@ -78,7 +78,7 @@ impl Session {
         if done {
             self.close_shinsou_eyecatch()?;
         } else if matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Eyecatch(_)
             )))
@@ -114,7 +114,7 @@ impl Session {
 
     pub(crate) fn open_shinsou_key_hit(&mut self) {
         let opened = self.ui.clock;
-        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+        self.play.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
             ShinsouScreen::KeyHit(KeyHit { opened }),
         )));
         self.ui.hover = None;
@@ -126,14 +126,14 @@ impl Session {
 
     pub(crate) fn close_shinsou_key_hit(&mut self) -> crate::Result<()> {
         if !matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::KeyHit(_)
             )))
         ) {
             return Ok(());
         }
-        self.screen = None;
+        self.play.screen = None;
         self.ui.hover = None;
         self.ui.pressed = None;
         self.base = None;

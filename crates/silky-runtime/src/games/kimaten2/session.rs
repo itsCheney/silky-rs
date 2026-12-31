@@ -24,7 +24,7 @@ impl Session {
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(1, |d| d.as_nanos() as u64);
-        self.hmode = Some(crate::games::kimaten2::hmode::HMode::new(
+        self.play.hmode = Some(crate::games::kimaten2::hmode::HMode::new(
             areas,
             carea,
             |i| vm.var_b(i),
@@ -33,7 +33,7 @@ impl Session {
         self.ui.waiting = false;
         self.ui.skip = false;
         self.ui.auto = false;
-        self.skip_to_choice = false;
+        self.play.skip_to_choice = false;
         self.state = State::Choice;
         self.base = None;
         self.frame = None;
@@ -53,7 +53,7 @@ impl Session {
         #[cfg(not(feature = "emote"))]
         let main = true;
         let mut ops = Vec::new();
-        let Some(h) = &mut self.hmode else {
+        let Some(h) = &mut self.play.hmode else {
             return Ok(());
         };
         h.tick(ms, voice, main, &mut ops);
@@ -61,7 +61,7 @@ impl Session {
         self.apply_hmode(ops);
         self.frame = None;
         if done {
-            self.hmode = None;
+            self.play.hmode = None;
             self.base = None;
             self.state = State::Busy;
             self.run()?;
@@ -186,20 +186,20 @@ impl Session {
                 if self.rt.system.settings.auto_save_at_choices {
                     self.auto_save();
                 }
-                self.ui.actions = self.rt.actions.clone();
+                self.ui.actions = self.rt.play.actions.clone();
                 self.ui.waiting = false;
                 self.ui.skip = false;
                 self.ui.auto = false;
-                self.skip_to_choice = false;
+                self.play.skip_to_choice = false;
                 self.state = State::Choice;
                 self.base = None;
             }
             super::Pause::Map => {
-                self.ui.map = self.rt.map.clone();
+                self.ui.map = self.rt.play.map.clone();
                 self.ui.waiting = false;
                 self.ui.skip = false;
                 self.ui.auto = false;
-                self.skip_to_choice = false;
+                self.play.skip_to_choice = false;
                 self.state = State::Choice;
                 self.base = None;
             }
@@ -208,12 +208,12 @@ impl Session {
                 let vm = &self.vm;
                 let mut c = CostumeScreen::with_mode(|i| vm.var_b(i), mode);
                 c.script = true;
-                self.screen = Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Costume(c))));
+                self.play.screen = Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Costume(c))));
                 self.ui.title = None;
                 self.ui.waiting = false;
                 self.ui.skip = false;
                 self.ui.auto = false;
-                self.skip_to_choice = false;
+                self.play.skip_to_choice = false;
                 self.ui.hover = None;
                 self.state = State::Choice;
                 self.base = None;
@@ -230,7 +230,7 @@ impl Session {
             return;
         }
         let vm = &self.vm;
-        self.screen = Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Costume(
+        self.play.screen = Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Costume(
             CostumeScreen::new(|i| vm.var_b(i)),
         ))));
         self.ui.hover = None;
@@ -240,7 +240,7 @@ impl Session {
     pub(crate) fn open_archive(&mut self, book: Book) {
         let global = self.state == State::Title;
         let vm = &self.vm;
-        self.screen = Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(
+        self.play.screen = Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(
             ArchiveScreen::new(book, |i| vm.var_b(i), global),
         ))));
         self.ui.hover = None;
@@ -248,7 +248,7 @@ impl Session {
     }
 
     pub(crate) fn press_archive(&mut self, id: i32, x: i32, y: i32) -> Result<()> {
-        let action = match &mut self.screen {
+        let action = match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s)))) => {
                 let max = self.archive.max_scroll(&mut self.rt.assets, s);
                 if id == archive::ids::TEXT_SCROLL {
@@ -267,7 +267,7 @@ impl Session {
         };
         match action {
             ArchiveAction::Close => {
-                let script = match &self.screen {
+                let script = match &self.play.screen {
                     Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Costume(c)))) if c.script => {
                         Some(c.script_result())
                     }
@@ -283,7 +283,7 @@ impl Session {
             ArchiveAction::Seen(i) => self.vm.set_var_b(i, 1),
             ArchiveAction::Recording => {
                 let Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s)))) =
-                    &mut self.screen
+                    &mut self.play.screen
                 else {
                     return Ok(());
                 };
@@ -311,7 +311,7 @@ impl Session {
     }
 
     pub(crate) fn advance_recording(&mut self) {
-        let Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s)))) = &mut self.screen
+        let Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s)))) = &mut self.play.screen
         else {
             return;
         };
@@ -336,7 +336,7 @@ impl Session {
 
 impl Session {
     pub(crate) fn kimaten2_screen_back(&mut self) -> Result<()> {
-        match &self.screen {
+        match &self.play.screen {
             // From アンネの部屋 a secondary click is もどる.
             Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Costume(c)))) if c.script => {
                 self.press_archive(archive::costume_ids::BACK, 0, 0)?
@@ -348,7 +348,7 @@ impl Session {
 
     /// Returns whether the wheel did anything that shows.
     pub(crate) fn kimaten2_screen_wheel(&mut self, up: bool) -> bool {
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s)))) => {
                 let max = self.archive.max_scroll(&mut self.rt.assets, s);
                 Archive::wheel(s, up, max);
@@ -359,7 +359,7 @@ impl Session {
     }
 
     pub(crate) fn kimaten2_screen_closing(&mut self) {
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s))))
                 if s.recording.is_some() =>
             {
@@ -377,7 +377,7 @@ impl Session {
     }
 
     pub(crate) fn kimaten2_screen_hit(&self, x: i32, y: i32) -> Option<Button> {
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s)))) => {
                 self.archive.hit(s, x, y)
             }
@@ -391,7 +391,7 @@ impl Session {
     pub(crate) fn kimaten2_screen_frame(&mut self) -> Result<Canvas> {
         let mut c = self.renderer.canvas();
         let assets = &mut self.rt.assets;
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Archive(s)))) => {
                 self.archive.draw(&mut c, assets, &self.ui, s)?
             }

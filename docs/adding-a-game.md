@@ -40,6 +40,8 @@ With the story running to its endings, do what the player sees around it: effect
 
 A screen or a pause of this game alone stays in its module. Give the module a `Screen` enum (and a `Pause` enum if it needs more than one pause), add it to `GameScreen` or `GamePause` in `games/mod.rs`, and fill in the matches there for what the screen does with input, time and drawing. `session.rs`, `screens.rs` and `host.rs` do not change. See [ADR 1](adr/0001-per-game-pauses-and-screens.md).
 
+State that belongs to the game in play goes in one struct in the game's module, with one field in `Play` (`host.rs`), or in `Scene` if it has to be saved. `Play` starts afresh on a reset and on a load, so nothing there needs clearing by hand. Put a field on `Runtime` itself only if it outlives a game, and say why. See [ADR 3](adr/0003-per-game-state.md).
+
 ## 5. Its page
 
 Add `docs/games/<game>.md` and its Chinese copy: the build tested, the SHA-256 of its program file, what works and what is left, and the executable addresses behind what was read from it. Add the game to [games.md](games.md). Game data never goes into the repository; tests build their small files in code.

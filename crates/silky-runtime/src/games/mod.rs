@@ -195,7 +195,7 @@ enum ScreenOf {
 impl Session {
     /// Whose screen is up.
     fn game_screen(&self) -> Option<ScreenOf> {
-        match &self.screen {
+        match &self.play.screen {
             Some(Screen::Game(g)) => Some(match g {
                 GameScreen::Kimaten2(_) => ScreenOf::Kimaten2,
                 GameScreen::Doukyuusei(_) => ScreenOf::Doukyuusei,
@@ -526,22 +526,24 @@ impl Runtime {
     fn show_text(&mut self, index: usize) -> silky_vm::Result<Flow> {
         let section = self.config.language.map_section();
         let text = self
+            .play
             .text_table
             .as_ref()
             .and_then(|(_, m)| m.line(section, index))
             .ok_or_else(|| host_error(format!("no text line {index}")))?;
         self.scene.text = Some(text.to_string());
-        self.last_text = Some(index);
+        self.play.last_text = Some(index);
         let key = format!(
             "{}:{index}",
-            self.text_table
+            self.play
+                .text_table
                 .as_ref()
                 .map_or("", |t| t.0.as_str())
                 .to_ascii_lowercase()
         );
-        self.read_before = !self.system.read.insert(key);
-        self.system_changed |= !self.read_before;
-        self.pause = Some(Pause::Text { index });
+        self.play.read_before = !self.system.read.insert(key);
+        self.system_changed |= !self.play.read_before;
+        self.play.pause = Some(Pause::Text { index });
         self.handled += 1;
         Ok(Flow::Yield)
     }
@@ -554,7 +556,7 @@ impl Runtime {
 
     /// Counts a call as carried out and waits for the frontend.
     pub(crate) fn wait_for(&mut self, pause: impl Into<Pause>) -> Option<silky_vm::Result<Flow>> {
-        self.pause = Some(pause.into());
+        self.play.pause = Some(pause.into());
         self.handled += 1;
         Some(Ok(Flow::Yield))
     }
@@ -573,13 +575,13 @@ impl Runtime {
         // Character changes are applied together by CHARACTER.2, over the
         // longest time given.
         if command == cmd::CHARACTER && matches!(sub, 0 | 1 | 3 | 4 | 10) {
-            self.character_time = self.character_time.max(c.int(0));
+            self.play.character_time = self.play.character_time.max(c.int(0));
         }
         if command == cmd::CHARACTER && sub == 14 {
-            self.character_time = self.character_time.max(c.int(2));
+            self.play.character_time = self.play.character_time.max(c.int(2));
         }
         if command == cmd::CHARACTER && sub == 12 {
-            self.character_time = self.character_time.max(c.int(1));
+            self.play.character_time = self.play.character_time.max(c.int(1));
         }
         let scene = &mut self.scene;
         match (command, sub, c.args.len()) {
@@ -601,15 +603,15 @@ impl Runtime {
             // strings the option bodies left.
             (cmd::SELECT, _, 2) if c.str(1).is_some() => {
                 scene.text = c.str(1).filter(|q| !q.is_empty());
-                self.choices = std::mem::take(&mut vm.option_labels);
-                self.option_count = 0;
+                self.play.choices = std::mem::take(&mut vm.option_labels);
+                self.play.option_count = 0;
                 return self.wait_for(Pause::Choice);
             }
             // (question line): the question and option labels are lines of
             // the loaded text table.
             (cmd::SELECT, _, 1) => {
                 let section = self.config.language.map_section();
-                let map = self.text_table.as_ref().map(|t| &t.1);
+                let map = self.play.text_table.as_ref().map(|t| &t.1);
                 let line = |pos: i32| {
                     map.and_then(|m| m.line(section, pos.max(0) as usize))
                         .map(str::to_string)
@@ -617,10 +619,10 @@ impl Runtime {
                 if let Some(q) = line(c.int(0)) {
                     scene.text = Some(q);
                 }
-                self.choices = (0..self.option_count)
+                self.play.choices = (0..self.play.option_count)
                     .map(|i| line(vm.var_h(40 + i).int()).unwrap_or_else(|| format!("{}", i + 1)))
                     .collect();
-                self.option_count = 0;
+                self.play.option_count = 0;
                 return self.wait_for(Pause::Choice);
             }
             // Back to the whole picture after a close-up.
@@ -753,7 +755,9 @@ impl Runtime {
                 };
                 // A step of the engine's sprite animation task, which runs
                 // once more than 15 ms have passed: 16 ms.
-                self.jolts.push((c.int(2), Jolt { steps, step_ms: 16 }));
+                self.play
+                    .jolts
+                    .push((c.int(2), Jolt { steps, step_ms: 16 }));
             }
             // (time, new slot, slot): a character moves to another slot.
             (cmd::CHARACTER, 10, 3) => {
@@ -769,7 +773,7 @@ impl Runtime {
             }
             // Apply: crossfade over the longest time given.
             (cmd::CHARACTER, 2, 0) => {
-                let t = std::mem::take(&mut self.character_time);
+                let t = std::mem::take(&mut self.play.character_time);
                 self.handled += 1;
                 return Some(Ok(self.transition(t, None)));
             }
@@ -790,7 +794,7 @@ impl Runtime {
                     Ok(m) => m,
                     Err(e) => return Some(Err(e.into())),
                 };
-                self.text_table = Some((name, map));
+                self.play.text_table = Some((name, map));
             }
             (cmd::TEXT, 0, 1) => return Some(self.show_text(c.int(0).max(0) as usize)),
             // Extras screens, CG (30), scenes (31) and music (32); the
@@ -808,7 +812,7 @@ impl Runtime {
             (cmd::TITLE, _, _) => {
                 // 言の葉舞い散る夏の風鈴 and 缶詰少女ノ終末世界 pass the page: 1 opens its extras.
                 if self.assets.game().title.is_after_apeiria() {
-                    self.k1_title_extras = c.int(0) == 1;
+                    self.play.k1_title_extras = c.int(0) == 1;
                 }
                 return self.wait_for(Pause::Title);
             }

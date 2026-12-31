@@ -227,7 +227,7 @@ impl Runtime {
                 self.done()
             }
             (AUTO_SAVE, _, 0) => {
-                self.auto_save = true;
+                self.play.auto_save = true;
                 self.done()
             }
             (QUAKE, 1, 0) => {
@@ -241,7 +241,7 @@ impl Runtime {
             (FLUSH, _, 1) if self.scene_skip() => self.done(),
             (FLUSH, _, 1) => {
                 self.scene.zoom = Some(120);
-                self.then = Some(crate::host::FollowUp::FlushWhite);
+                self.play.then = Some(crate::host::FollowUp::FlushWhite);
                 self.handled += 1;
                 Some(Ok(self.transition(1, None)))
             }
@@ -252,7 +252,7 @@ impl Runtime {
             // turn, 0.4 s each, pressed first, five times over 2 s; a
             // click does not cut it short.
             (PORTRAIT, 15, 0) => {
-                self.bs_blink = true;
+                self.play.bs_blink = true;
                 self.wait_for(crate::host::Pause::Transition(crate::host::Transition {
                     ms: 2000,
                     rule: None,
@@ -275,12 +275,12 @@ impl Runtime {
                     .and_then(|f| self.assets.data(&f).ok())
                     .map(|b| crate::games::apeiria::vo::parse(&b))
                     .unwrap_or_default();
-                self.vo_steps = steps;
+                self.play.vo_steps = steps;
                 self.done()
             }
             (VOICE_PICTURE, 1, 0) => {
-                self.vo_steps.clear();
-                self.vo_cancel = true;
+                self.play.vo_steps.clear();
+                self.play.vo_cancel = true;
                 self.done()
             }
             // The runtime draws every frame anyway.
@@ -297,14 +297,15 @@ impl Runtime {
         // label and is not shown.
         let labels = std::mem::take(&mut vm.option_labels);
         let options: Vec<SearchOption> = self
+            .play
             .option_numbers
             .iter()
             .zip(labels)
             .filter(|(_, l)| !l.is_empty())
             .map(|(&number, label)| SearchOption { number, label })
             .collect();
-        self.option_count = 0;
-        self.option_numbers.clear();
+        self.play.option_count = 0;
+        self.play.option_numbers.clear();
         let g2 = vm.var_g(2).int();
         let g3 = vm.var_g(3).int();
         let (mut screen, store) = SearchSelect::open(question, options, |i| vm.var_b(i), g2, g3);
@@ -313,8 +314,8 @@ impl Runtime {
             vm.set_g(3, n);
         }
         self.scene.search_select = Some(screen);
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         self.wait_for(crate::host::Pause::Choice)
             .expect("wait_for answers")
     }
@@ -328,8 +329,8 @@ impl Runtime {
         if let Some(s) = &mut self.scene.search_select {
             s.shown = false;
         }
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         let _ = self.play(
             crate::audio::Bus::Effect,
             silky_format::game::Kind::Effect,
@@ -438,8 +439,8 @@ impl Runtime {
             return Some(Ok(Flow::Continue));
         };
         s.shown = true;
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         self.wait_for(crate::host::Pause::Choice)
     }
 
@@ -498,8 +499,8 @@ impl Runtime {
             s.flash = None;
             s.ending = None;
         }
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         vm.push(result);
     }
 
@@ -589,8 +590,8 @@ impl Runtime {
             notebook::SOUND_CHANNEL,
             notebook::SOUND_OPEN,
         );
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
     }
 
     /// The notebook is up. A tutorial screen is a modal screen that is
@@ -634,8 +635,8 @@ impl Runtime {
             notebook::SOUND_CHANNEL,
             notebook::SOUND_CLOSE,
         );
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         true
     }
 
@@ -687,8 +688,8 @@ impl Runtime {
     pub fn close_notebook(&mut self) {
         if self.tutorial_up() {
             self.scene.bsfx.tutorial = None;
-            self.choices.clear();
-            self.choice_status.clear();
+            self.play.choices.clear();
+            self.play.choice_status.clear();
             return;
         }
         self.apply_notebook(super::notebook::Event::Close);
@@ -726,8 +727,8 @@ impl Runtime {
             t.closing = Some(0);
             t.hover = false;
         }
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         true
     }
 
@@ -747,8 +748,8 @@ impl Runtime {
             return Some(Ok(Flow::Continue));
         };
         s.shown = true;
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         self.wait_for(crate::host::Pause::Choice)
     }
 
@@ -778,8 +779,8 @@ impl Runtime {
             s.shown = false;
             s.drag = None;
         }
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         vm.push(result);
         true
     }
@@ -1057,8 +1058,8 @@ impl Runtime {
                     super::overlay::SOUND_CHANNEL,
                     super::overlay::SOUND_OPEN,
                 );
-                self.choices.clear();
-                self.choice_status.clear();
+                self.play.choices.clear();
+                self.play.choice_status.clear();
                 return self.wait_for(crate::host::Pause::Choice);
             }
             // (frames, to, from): the picture turns into blocks of `from`
@@ -1164,7 +1165,7 @@ impl Runtime {
         if !self.audio.is_playing(crate::audio::Bus::Music, 0) {
             let _ = self.play_music(book.bgm);
         }
-        self.k1 = Some(crate::games::kimaten1::Screen::Butterfly(Box::new(
+        self.play.k1 = Some(crate::games::kimaten1::Screen::Butterfly(Box::new(
             Omake::open(book, mode, areas, saved),
         )));
         self.wait_for(crate::games::GamePause::Kimaten1)

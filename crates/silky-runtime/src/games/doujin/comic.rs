@@ -557,16 +557,17 @@ impl Runtime {
                     comic.settle();
                 }
                 let name = self
+                    .play
                     .message_script
                     .is_empty()
                     .then(|| vm.script_name().unwrap_or("").to_ascii_lowercase());
                 if let Some(name) = name {
-                    self.message_script = name;
+                    self.play.message_script = name;
                 }
-                let key = format!("{}:{n}", self.message_script);
-                self.read_before = !self.system.read.insert(key);
-                self.system_changed |= !self.read_before;
-                self.pause = Some(Pause::Text {
+                let key = format!("{}:{n}", self.play.message_script);
+                self.play.read_before = !self.system.read.insert(key);
+                self.system_changed |= !self.play.read_before;
+                self.play.pause = Some(Pause::Text {
                     index: n.max(0) as usize,
                 });
                 vm.push(0);

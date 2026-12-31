@@ -415,8 +415,8 @@ impl Runtime {
         self.scene.speaker_name = None;
         roll(&mut self.scene.effects, &picture, &strip);
         let _ = self.play_music_once(ROLL_MUSIC);
-        self.roll_locked = vm.var_g(55).int() & CAN_CANCEL == 0;
-        self.then = Some(FollowUp::EndStaff(ROLL_MS));
+        self.play.roll_locked = vm.var_g(55).int() & CAN_CANCEL == 0;
+        self.play.then = Some(FollowUp::EndStaff(ROLL_MS));
         self.wait_for(Pause::Transition(Transition {
             ms: ROLL_MS as u32,
             rule: None,
@@ -430,7 +430,7 @@ impl Runtime {
     /// The staff roll is over, `ms` in: the music stops and the screen
     /// keeps what the roll leaves (see [`leave_screen`]).
     pub(crate) fn nanairo_staff_end(&mut self, ms: u64) -> Flow {
-        self.roll_locked = false;
+        self.play.roll_locked = false;
         self.stop_music();
         leave_screen(&mut self.scene.effects, ms);
         Flow::Continue

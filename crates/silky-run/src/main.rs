@@ -634,7 +634,7 @@ impl Replay {
                 true
             }
             Pause::Game(GamePause::Doukyuusei) => !matches!(
-                rt.panel,
+                rt.play.panel,
                 Some(Panel::Name(_) | Panel::Notice(_) | Panel::Unlocked(_))
             ),
             _ => false,
@@ -800,13 +800,13 @@ fn snap(
             silky_runtime::games::apeiria::vo::flush(&mut rt.scene, due);
         }
         // A pause a follow-up put up is answered before the scripts go on.
-        let stop = if rt.pause.is_some() {
+        let stop = if rt.play.pause.is_some() {
             Stop::Yield
         } else {
             vm.run(&mut rt, 50_000_000)?
         };
         match stop {
-            Stop::Yield => match rt.pause.take() {
+            Stop::Yield => match rt.play.pause.take() {
                 Some(p) if picks.replay.is_some() && Replay::answers(&p, &rt) => {
                     let replay = picks.replay.as_ref().unwrap();
                     let answer = match replay.answer(vm.trace_calls()) {
@@ -819,7 +819,7 @@ fn snap(
                     replayed += 1;
                     match p {
                         Pause::Choice => {
-                            let n = rt.choices.len();
+                            let n = rt.play.choices.len();
                             let Some(i) = (0..n).find(|&i| rt.option_result(i) == answer) else {
                                 println!("replay stopped: no option returns {answer}");
                                 break;
@@ -948,8 +948,8 @@ fn snap(
                     rt.answer_title(vm, choice);
                 }
                 Some(Pause::Text { index }) => {
-                    rt.jolts.clear();
-                    voice_pictures = std::mem::take(&mut rt.vo_steps);
+                    rt.play.jolts.clear();
+                    voice_pictures = std::mem::take(&mut rt.play.vo_steps);
                     after_movie = None;
                     let name = rt.message_script();
                     if name != script {
@@ -968,7 +968,7 @@ fn snap(
                             waiting: true,
                             shinsou_sheet: rt.scene.shinsou_sheet,
                             plate: rt.plate(&vm),
-                            jump_off: layout.is_kimaten2() && !rt.read_before,
+                            jump_off: layout.is_kimaten2() && !rt.play.read_before,
                             menu_lock: st.menu_lock,
                             ..Ui::default()
                         };
@@ -988,7 +988,7 @@ fn snap(
                 Some(Pause::Transition(t)) => {
                     // バタフライシーカー: the bar's title icon blinks; the
                     // first blink is saved at its first two steps.
-                    if std::mem::take(&mut rt.bs_blink) && blinks == 0 {
+                    if std::mem::take(&mut rt.play.bs_blink) && blinks == 0 {
                         blinks += 1;
                         for (n, ms) in [0u64, 400].into_iter().enumerate() {
                             let mut frame = renderer.render(&rt.scene, &mut rt.assets)?;
@@ -1093,10 +1093,10 @@ fn snap(
                     // Second steps of effects end at once too; a choice or
                     // a message one puts up is kept for its own arm.
                     while rt.follow_up(vm) {
-                        if matches!(rt.pause, Some(Pause::Choice | Pause::Text { .. })) {
+                        if matches!(rt.play.pause, Some(Pause::Choice | Pause::Text { .. })) {
                             break;
                         }
-                        rt.pause = None;
+                        rt.play.pause = None;
                     }
                 }
                 Some(Pause::Frame) => {
@@ -1109,7 +1109,7 @@ fn snap(
                     }
                     polls += 1;
                     if polls % 600 == 0 {
-                        rt.clicked = true;
+                        rt.play.clicked = true;
                     }
                 }
                 // Headless: H mode is left at once with its finish button.
@@ -1286,7 +1286,7 @@ fn snap(
                         if !k1_game {
                             return None;
                         }
-                        if let Some(i) = route.label(&rt.choices) {
+                        if let Some(i) = route.label(&rt.play.choices) {
                             return Some(i);
                         }
                         // By script and labels, so that the story played
@@ -1296,16 +1296,17 @@ fn snap(
                         let key = format!(
                             "{}|{}",
                             vm.script_name().unwrap_or("?"),
-                            rt.choices.join("|")
+                            rt.play.choices.join("|")
                         );
-                        let i = (0..rt.choices.len()).find(|i| !asked.contains(&(key.clone(), *i)));
+                        let i = (0..rt.play.choices.len())
+                            .find(|i| !asked.contains(&(key.clone(), *i)));
                         i.inspect(|&i| {
                             asked.insert((key.clone(), i));
                         })
                     });
                     let choose = path.get(selections).copied().or(wanted).unwrap_or(choose);
                     selections += 1;
-                    println!("select [{}] -> {}", rt.choices.join(" | "), choose);
+                    println!("select [{}] -> {}", rt.play.choices.join(" | "), choose);
                     if std::env::var_os("K1_TRACE").is_some() {
                         let e: Vec<u8> = (205..242).map(|i| vm.var_b(i)).collect();
                         println!(
@@ -1333,18 +1334,19 @@ fn snap(
                     // バタフライシーカー: the first ordinary selections are
                     // saved without and with the pointer on the last
                     // bar (with pages, on the last page).
-                    let paged = rt.choices.len() > 4;
+                    let paged = rt.play.choices.len() > 4;
                     if (bs_selects < 3 || paged && !bs_paged)
                         && !mail
                         && rt.assets.game().title.is_butterfly()
                     {
                         bs_paged |= paged;
                         bs_selects += 1;
-                        for (suffix, hover) in [("a", None), ("b", Some(rt.choices.len() - 1))] {
+                        for (suffix, hover) in [("a", None), ("b", Some(rt.play.choices.len() - 1))]
+                        {
                             let scene = settled(&rt.scene, picks.settle);
                             let mut frame = renderer.render(&scene, &mut rt.assets)?;
                             let ui = Ui {
-                                choices: rt.choices.clone(),
+                                choices: rt.play.choices.clone(),
                                 hover: hover.map(silky_runtime::ui::Button::Choice),
                                 choice_page: hover.map_or(0, |h| h / 4),
                                 clock: 1000,
@@ -1356,14 +1358,14 @@ fn snap(
                             println!("{}", path.display());
                         }
                     }
-                    let pick = choose.min(rt.choices.len().saturating_sub(1));
+                    let pick = choose.min(rt.play.choices.len().saturating_sub(1));
                     rt.answer_choice(vm, pick);
                 }
                 Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::Actions))) => {
                     if action_menus < 5 {
                         let mut frame = renderer.render_scene(&rt.scene, &mut rt.assets, false)?;
                         let ui = Ui {
-                            actions: rt.actions.clone(),
+                            actions: rt.play.actions.clone(),
                             ..Ui::default()
                         };
                         layout.draw(&mut frame, &mut rt.assets, &ui, false, None)?;
@@ -1373,21 +1375,21 @@ fn snap(
                     }
                     // Buttons not done yet (no pink tick), taken in turn
                     // while the same menu comes back.
-                    let icons: Vec<u32> = rt.actions.iter().map(|a| a.icon).collect();
+                    let icons: Vec<u32> = rt.play.actions.iter().map(|a| a.icon).collect();
                     if last_menu.0 == icons {
                         last_menu.1 += 1;
                     } else {
                         last_menu = (icons, 0);
                     }
-                    let open: Vec<_> = rt.actions.iter().filter(|a| a.tick != 2).collect();
+                    let open: Vec<_> = rt.play.actions.iter().filter(|a| a.tick != 2).collect();
                     let turn = match open.len() {
-                        0 => rt.actions.first(),
+                        0 => rt.play.actions.first(),
                         n => Some(open[last_menu.1 % n]),
                     };
                     let pick = picks
                         .actions
                         .get(action_menus)
-                        .and_then(|&i| rt.actions.get(i))
+                        .and_then(|&i| rt.play.actions.get(i))
                         .or(turn)
                         .map_or(-1, |a| a.result);
                     println!("actions {:?} -> {pick}", last_menu.0);
@@ -1396,7 +1398,7 @@ fn snap(
                 }
                 Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::Map))) => {
                     use silky_runtime::games::kimaten2::map::{Click, BACK};
-                    let mut m = rt.map.clone().unwrap();
+                    let mut m = rt.play.map.clone().unwrap();
                     // The first place not done yet, through its panel on
                     // the second map; else back.
                     let mut pick = BACK;
@@ -1442,7 +1444,7 @@ fn snap(
                     // frames of each kind, then the screen's own presses
                     // until it answers.
                     use silky_runtime::games::kimaten1::Click;
-                    let mut screen = rt.k1.take().unwrap();
+                    let mut screen = rt.play.k1.take().unwrap();
                     let (_, name) = screen.auto_pick();
                     let n = k1_shots.entry(name).or_default();
                     // A fade the screen started (the viewer's model) is over.
@@ -1603,7 +1605,7 @@ fn snap(
                 }
                 Some(Pause::Game(GamePause::Doukyuusei))
                     if matches!(
-                        rt.panel,
+                        rt.play.panel,
                         Some(silky_runtime::games::doukyuusei::Panel::Town)
                     ) =>
                 {
@@ -1614,7 +1616,7 @@ fn snap(
                     if towns < 5 {
                         let mut frame = renderer.render_scene(&rt.scene, &mut rt.assets, false)?;
                         let ui = Ui {
-                            panel: rt.panel.clone(),
+                            panel: rt.play.panel.clone(),
                             plate: rt.plate(&vm),
                             ..Ui::default()
                         };
@@ -1624,6 +1626,7 @@ fn snap(
                         println!("{}", path.display());
                     }
                     let keys = rt
+                        .play
                         .town
                         .as_ref()
                         .and_then(|t| route_to_place(t, 4, towns))
@@ -1643,7 +1646,7 @@ fn snap(
                     let Some(id) = found else {
                         let frame = renderer.render_scene(&rt.scene, &mut rt.assets, false)?;
                         write_png(&out.join("town_stuck.png"), &frame)?;
-                        let h = rt.town.as_ref().map(|t| t.walkers[0]);
+                        let h = rt.play.town.as_ref().map(|t| t.walkers[0]);
                         anyhow::bail!("no place reached on the map: {h:?}");
                     };
                     if towns < 5 {
@@ -1662,7 +1665,7 @@ fn snap(
                 }
                 Some(Pause::Game(GamePause::Doukyuusei)) => {
                     use silky_runtime::games::doukyuusei::{room::THING, Click, Panel};
-                    let mut panel = rt.panel.clone().unwrap();
+                    let mut panel = rt.play.panel.clone().unwrap();
                     let (name, pick) = match &mut panel {
                         // Each thing in turn but the bed (the last) at
                         // home, then talk (away from home), then out.
@@ -1782,7 +1785,7 @@ fn snap(
                     rooms += 1;
                     match &panel {
                         Panel::Name(n) => rt.finish_name(vm, &n.text()),
-                        Panel::Notice(_) | Panel::Unlocked(_) => rt.panel = None,
+                        Panel::Notice(_) | Panel::Unlocked(_) => rt.play.panel = None,
                         _ => rt.answer_action(vm, pick),
                     }
                 }
@@ -1801,14 +1804,14 @@ fn snap(
                     | shinsounoise::Pause::KeyHit,
                 ))) => {}
                 Some(Pause::Game(GamePause::ShinsouNoise(shinsounoise::Pause::Reasoning))) => {
-                    if let Some(st) = &mut rt.shinsou_reasoning {
+                    if let Some(st) = &mut rt.play.shinsou_reasoning {
                         silky_runtime::games::shinsounoise::reasoning::headless_step(st, vm);
                     }
                     rt.answer_extras(vm, 0);
                 }
                 Some(Pause::Movie) => {
-                    println!("movie {}", rt.movie.as_deref().unwrap_or("?"));
-                    after_movie = rt.movie.clone();
+                    println!("movie {}", rt.play.movie.as_deref().unwrap_or("?"));
+                    after_movie = rt.play.movie.clone();
                     let answer = !rt.movie_answers_skip();
                     rt.answer_movie(vm, answer)
                 }

@@ -247,16 +247,12 @@ pub struct Runtime {
     pub assets: Assets,
     pub scene: Scene,
     pub config: Config,
-    pub(crate) text_table: Option<(String, MapFile)>,
-    /// 同級生 Remake: the name a script gave its text table (`Game.24`, sub
-    /// 2), without language and extension; kept until the next one.
-    pub(crate) table_stem: Option<String>,
-    /// なないろリンカネーション: the sound that times the layer movies.
+    /// なないろリンカネーション: the sound that times the layer movies. It
+    /// follows the scene by itself, and stops its own sounds only while it
+    /// remembers them, so it is not part of [`Play`].
     pub(crate) layer_audio: crate::games::nanairo::video::LayerAudio,
-    /// The hero's name entered on the name screen (同級生 Remake).
-    /// Set when a callback yields.
-    pub pause: Option<Pause>,
-    /// The `.ax` file of the `Anime` class (see [`crate::anime`]).
+    /// The `.ax` file of the `Anime` class (see [`crate::anime`]), a cache
+    /// by file name.
     pub(crate) ax: crate::anime::Loaded,
     /// Engine calls not carried out yet, by name, with counts.
     pub unhandled: BTreeMap<String, u64>,
@@ -264,6 +260,35 @@ pub struct Runtime {
     pub missing_sounds: std::collections::BTreeSet<String>,
     /// Engine calls carried out.
     pub handled: u64,
+    /// 言の葉舞い散る夏の風鈴: the texts of `Game.40`, read from the program.
+    pub(crate) kotonatsu_books: Option<std::sync::Arc<Vec<Vec<(String, String)>>>>,
+    /// Sound output; disabled unless the frontend plays sound.
+    pub audio: Mixer,
+    /// Settings and what was seen, kept across saves.
+    pub system: crate::system::SystemData,
+    /// Set when the system data changed and should be stored.
+    pub system_changed: bool,
+    /// Sprite animations (class 19, subs 16 to 28). The scripts define
+    /// them and nothing saves them, so they outlive a reset and a load.
+    pub(crate) sprites: crate::sprite::Sprites,
+    /// Values the scripts wrote to the original's XML configuration
+    /// (`Xml.1`); the rest read as the configuration the games ship.
+    pub(crate) xml: HashMap<String, i32>,
+    /// What belongs to the game in play (see [`Play`]).
+    pub play: Play,
+}
+
+/// What belongs to the game in play. A reset and a load start from a new
+/// one, so a field is cleared unless it is put on [`Runtime`] instead,
+/// with what outlives a game.
+#[derive(Default)]
+pub struct Play {
+    pub(crate) text_table: Option<(String, MapFile)>,
+    /// 同級生 Remake: the name a script gave its text table (`Game.24`, sub
+    /// 2), without language and extension; kept until the next one.
+    pub(crate) table_stem: Option<String>,
+    /// Set when a callback yields.
+    pub pause: Option<Pause>,
     /// Position of the last text line shown in its table.
     pub(crate) last_text: Option<usize>,
     /// Number of options whose bodies ran before the next selection.
@@ -293,10 +318,6 @@ pub struct Runtime {
     /// 景の海のアペイリア: the characters as they were before the changes
     /// that wait to be applied.
     pub(crate) characters_before: Option<std::collections::BTreeMap<i32, crate::scene::Character>>,
-    /// 言の葉舞い散る夏の風鈴: the texts of `Game.40`, read from the program.
-    pub(crate) kotonatsu_books: Option<std::sync::Arc<Vec<Vec<(String, String)>>>>,
-    /// Sound output; disabled unless the frontend plays sound.
-    pub audio: Mixer,
     /// Voice file of the current message, for the backlog.
     pub voice: Option<String>,
     /// Mouth track of the voice playing (きまぐれテンプテーション2, command
@@ -305,10 +326,6 @@ pub struct Runtime {
     pub lip: Option<(Vec<f32>, f32)>,
     /// The last mouth track, for the voice loop.
     pub(crate) lip_track: Option<Vec<f32>>,
-    /// Settings and what was seen, kept across saves.
-    pub system: crate::system::SystemData,
-    /// Set when the system data changed and should be stored.
-    pub system_changed: bool,
     /// Whether the current message was read before.
     pub read_before: bool,
     /// Movie file set up by `Movie.0`, played by `Movie.2`.
@@ -328,7 +345,7 @@ pub struct Runtime {
     /// pass it to `BackLog.3` before `MesWnd.3` shows it).
     pub(crate) pending_text: Option<String>,
     /// 景の海のアペイリア: cell size and line distance it was given with.
-    pending_cell: Option<(i32, i32)>,
+    pub(crate) pending_cell: Option<(i32, i32)>,
     /// Script of the current message, for its read key (the text is shown
     /// from a library function, so the VM is in `liblary.lib` by then).
     pub(crate) message_script: String,
@@ -381,8 +398,6 @@ pub struct Runtime {
     pub cover_under_name: Option<u32>,
     /// 同級生 Remake: the walking map loaded (`Game.20`).
     pub town: Option<crate::games::doukyuusei::town::Town>,
-    /// Sprite animations (class 19, subs 16 to 28).
-    pub(crate) sprites: crate::sprite::Sprites,
     /// Second step of an effect, after the transition that started it.
     pub(crate) then: Option<FollowUp>,
     /// Pictures of the `.vo` timeline still to come, with their time
@@ -413,9 +428,17 @@ pub struct Runtime {
     pub(crate) shinsou_fx: crate::games::shinsounoise::effects::State,
     /// What 景の海のアペイリア's `Game.12` has put up, for its CG mode.
     pub(crate) cg_track: crate::games::apeiria::omake::CgTrack,
-    /// Values the scripts wrote to the original's XML configuration
-    /// (`Xml.1`); the rest read as the configuration the games ship.
-    pub(crate) xml: HashMap<String, i32>,
+}
+
+impl Play {
+    fn new(title: Title) -> Self {
+        Self {
+            cg_track: crate::games::apeiria::omake::CgTrack::new(
+                crate::games::apeiria::omake::tables(title),
+            ),
+            ..Self::default()
+        }
+    }
 }
 
 /// Second step of a two-step effect.
@@ -465,73 +488,18 @@ impl Runtime {
             assets,
             scene: Scene::default(),
             config,
-            text_table: None,
-            table_stem: None,
             layer_audio: Default::default(),
-            pause: None,
             ax: None,
             unhandled: BTreeMap::new(),
             missing_sounds: Default::default(),
             handled: 0,
-            last_text: None,
-            option_count: 0,
-            option_numbers: Vec::new(),
-            choice_status: Vec::new(),
-            choices: Vec::new(),
-            clicked: false,
-            wheel: Default::default(),
-            cancelled: false,
-            character_time: 0,
-            character_flash: None,
-            characters_before: None,
             kotonatsu_books: None,
-            jolts: Vec::new(),
             audio,
-            voice: None,
-            lip: None,
-            lip_track: None,
             system,
             system_changed: false,
-            read_before: false,
-            movie: None,
-            movie_unplayed: false,
-            movie_layer: false,
-            pending_text: None,
-            pending_cell: None,
-            message_script: String::new(),
-            actions: Vec::new(),
-            map: None,
-            panel: None,
-            cursor: Default::default(),
-            k1: None,
-            k1_notices: Default::default(),
-            k1_title_extras: false,
-            k1_blink: false,
-            bs_blink: false,
-            k1_keywait: false,
-            k1_hold: false,
-            jump_scene_skip: false,
-            nanairo_skip_end: None,
-            k1_no_voice: false,
-            jump_stopped: false,
-            cover_under_name: None,
-            town: None,
             sprites: Default::default(),
-            then: None,
-            vo_steps: Vec::new(),
-            vo_cancel: false,
-            quake_mode: 0,
-            roll_locked: false,
-            roll_cut: false,
-            queued_music: BTreeMap::new(),
-            queued_effect: BTreeMap::new(),
-            auto_save: false,
-            shinsou_reasoning: None,
-            shinsou_fx: Default::default(),
-            cg_track: crate::games::apeiria::omake::CgTrack::new(
-                crate::games::apeiria::omake::tables(title),
-            ),
             xml: HashMap::new(),
+            play: Play::new(title),
         }
     }
 
@@ -539,7 +507,7 @@ impl Runtime {
     /// and sets [`Runtime::pause`] to its transition (or leaves it empty
     /// when effects are turned off). False if none is due.
     pub fn follow_up(&mut self, vm: &mut Vm) -> bool {
-        let Some(step) = self.then.take() else {
+        let Some(step) = self.play.then.take() else {
             return false;
         };
         let flow = match step {
@@ -554,7 +522,7 @@ impl Runtime {
             FollowUp::FlushWhite => {
                 self.scene.zoom = None;
                 self.scene.cover = Some(0xff_ffff);
-                self.then = Some(FollowUp::FlushEnd { frames: 16 });
+                self.play.then = Some(FollowUp::FlushEnd { frames: 16 });
                 self.transition(1, None)
             }
             FollowUp::KanosekaWhite => {
@@ -570,7 +538,7 @@ impl Runtime {
                 Flow::Continue
             }
             FollowUp::MailChoice => {
-                self.pause = Some(Pause::Choice);
+                self.play.pause = Some(Pause::Choice);
                 Flow::Yield
             }
             FollowUp::ApeiriaWindowGone => {
@@ -582,19 +550,19 @@ impl Runtime {
                 None => Flow::Continue,
             },
             FollowUp::EndRoll => {
-                self.roll_locked = false;
+                self.play.roll_locked = false;
                 self.scene.ending = None;
                 self.scene.kano_ending = None;
                 self.scene.shinsou_ending = None;
                 // The staff roll answers once it is over.
-                vm.push(std::mem::take(&mut self.roll_cut) as i32);
+                vm.push(std::mem::take(&mut self.play.roll_cut) as i32);
                 Flow::Continue
             }
             FollowUp::EndStaff(ms) => self.nanairo_staff_end(ms),
             FollowUp::NanairoLoad(step) => self.nanairo_load_step(vm, step),
         };
         if matches!(flow, Flow::Continue) {
-            self.pause = None;
+            self.play.pause = None;
         }
         true
     }
@@ -602,14 +570,14 @@ impl Runtime {
     /// Shows a message and waits for the player (`MesWnd.3`).
     fn show_message(&mut self, vm: &mut Vm, text: String, index: usize) -> Flow {
         self.scene.text = Some(text);
-        self.scene.text_cell = self.pending_cell.take();
-        if self.message_script.is_empty() {
-            self.message_script = vm.script_name().unwrap_or("").to_ascii_lowercase();
+        self.scene.text_cell = self.play.pending_cell.take();
+        if self.play.message_script.is_empty() {
+            self.play.message_script = vm.script_name().unwrap_or("").to_ascii_lowercase();
         }
-        let key = format!("{}:{index}", self.message_script);
-        self.read_before = !self.system.read.insert(key);
-        self.system_changed |= !self.read_before;
-        self.pause = Some(Pause::Text { index });
+        let key = format!("{}:{index}", self.play.message_script);
+        self.play.read_before = !self.system.read.insert(key);
+        self.system_changed |= !self.play.read_before;
+        self.play.pause = Some(Pause::Text { index });
         vm.push(0);
         Flow::Yield
     }
@@ -622,20 +590,23 @@ impl Runtime {
 
     /// Whether the staff roll is running.
     pub fn rolling(&self) -> bool {
-        matches!(self.then, Some(FollowUp::EndRoll | FollowUp::EndStaff(_)))
+        matches!(
+            self.play.then,
+            Some(FollowUp::EndRoll | FollowUp::EndStaff(_))
+        )
     }
 
     /// Whether a load is still bringing its scene back (the fades before
     /// the message shows); the scripts do not run until it is done.
     pub(crate) fn load_running(&self) -> bool {
-        matches!(self.then, Some(FollowUp::NanairoLoad(_)))
+        matches!(self.play.then, Some(FollowUp::NanairoLoad(_)))
     }
 
     /// Notes that a cancel key or the secondary click cut the staff roll short.
     /// `at` is how far into the roll it was cut, in ms.
     pub(crate) fn cut_roll(&mut self, at: u32) {
-        match &mut self.then {
-            Some(FollowUp::EndRoll) => self.roll_cut = true,
+        match &mut self.play.then {
+            Some(FollowUp::EndRoll) => self.play.roll_cut = true,
             Some(FollowUp::EndStaff(ms)) => *ms = at as u64,
             _ => {}
         }
@@ -650,7 +621,7 @@ impl Runtime {
     /// The original's scene skip setting (`/Config/SceneSkip`), off unless
     /// a script wrote it.
     pub(crate) fn scene_skip(&self) -> bool {
-        scene_skip_on(&self.xml, self.jump_scene_skip)
+        scene_skip_on(&self.xml, self.play.jump_scene_skip)
     }
 
     /// Whether a script wrote the scene skip setting on, which is all the
@@ -666,7 +637,7 @@ impl Runtime {
 
     /// Script the current message is in (lowercase).
     pub fn message_script(&self) -> &str {
-        &self.message_script
+        &self.play.message_script
     }
 
     /// Starts the game at its first script (`start.mes`).
@@ -683,27 +654,27 @@ impl Runtime {
     /// script tests a flag before each (先輩が私の妄想にドージンする
     /// hides the routes already taken so); the runs add up.
     pub fn begin_options(&mut self, numbers: &[i32]) {
-        if self.option_count == 0 {
-            self.option_numbers.clear();
+        if self.play.option_count == 0 {
+            self.play.option_numbers.clear();
         }
-        self.option_numbers.extend_from_slice(numbers);
-        self.option_count = self.option_numbers.len();
+        self.play.option_numbers.extend_from_slice(numbers);
+        self.play.option_count = self.play.option_numbers.len();
     }
 
     /// Whether runs of options were taken for a selection that has not
     /// come yet, so that the next run adds to them.
     pub fn options_pending(&self) -> bool {
-        self.option_count > 0
+        self.play.option_count > 0
     }
 
     /// Returns the option picked (from 0) to the script; call after
     /// [`Pause::Choice`].
     pub fn answer_choice(&mut self, vm: &mut Vm, index: usize) {
-        self.choices.clear();
-        self.choice_status.clear();
+        self.play.choices.clear();
+        self.play.choice_status.clear();
         // The options are used up: the next run of options starts a new
         // list.
-        self.option_count = 0;
+        self.play.option_count = 0;
         // 同級生 Remake's selection takes its status plate down again.
         self.scene.plate = false;
         // The search select screen answers as a player who knows the
@@ -751,7 +722,7 @@ impl Runtime {
                 | silky_format::game::Title::ChaosNightmare
                 | silky_format::game::Title::Doukyuusei
         ) {
-            if let Some(&n) = self.option_numbers.get(index) {
+            if let Some(&n) = self.play.option_numbers.get(index) {
                 return n + 1;
             }
         }
@@ -770,8 +741,8 @@ impl Runtime {
         let result = ms.click_at(&areas, x, y);
         if let Some(result) = result {
             ms.shown = false;
-            self.choices.clear();
-            self.choice_status.clear();
+            self.play.choices.clear();
+            self.play.choice_status.clear();
             self.scene.plate = false;
             vm.push(result);
         }
@@ -798,9 +769,10 @@ impl Runtime {
         SaveState {
             vm: vm.snapshot(),
             scene,
-            text_table: self.text_table.as_ref().map(|t| t.0.clone()),
-            last_text: self.last_text,
+            text_table: self.play.text_table.as_ref().map(|t| t.0.clone()),
+            last_text: self.play.last_text,
             town: self
+                .play
                 .town
                 .as_ref()
                 .filter(|_| self.scene.town.is_some())
@@ -811,9 +783,9 @@ impl Runtime {
                     log.sheets = t.sheets.clone();
                     log
                 }),
-            at_panel: matches!(self.panel, Some(crate::games::doukyuusei::Panel::Town)),
-            reasoning: self.shinsou_reasoning.clone(),
-            cg: Some(self.cg_track.picture().clone()),
+            at_panel: matches!(self.play.panel, Some(crate::games::doukyuusei::Panel::Town)),
+            reasoning: self.play.shinsou_reasoning.clone(),
+            cg: Some(self.play.cg_track.picture().clone()),
         }
     }
 
@@ -827,11 +799,14 @@ impl Runtime {
                 .map_err(|e| silky_vm::Error::Host(e.to_string()))
         })
         .map_err(|e| crate::Error::Invalid(e.to_string()))?;
-        self.table_stem = state
+        // What the save does not hold starts afresh; what the scene shows is
+        // built again below.
+        self.play = Play::new(self.assets.game().title);
+        self.play.table_stem = state
             .text_table
             .as_deref()
             .and_then(crate::games::doukyuusei::table_stem_of);
-        self.text_table = match state.text_table {
+        self.play.text_table = match state.text_table {
             Some(name) => {
                 let map = MapFile::parse(&self.assets.data(&name)?)?;
                 Some((name, map))
@@ -839,19 +814,20 @@ impl Runtime {
             None => None,
         };
         self.scene = state.scene;
-        self.drop_follow_up();
         if let Some(battle) = &mut self.scene.panels.battle {
             battle.forget_clock();
         }
         match state.cg {
-            Some(picture) => self.cg_track.restore(picture),
+            Some(picture) => self.play.cg_track.restore(picture),
             None => self.cg_track_from_scene(),
         }
-        self.last_text = state.last_text;
+        self.play.last_text = state.last_text;
+        // The saved message was on screen when it was saved.
+        self.play.read_before = self.scene.text.is_some();
         // The map is built again from what the scripts set up, as the
         // original's load does; the view is drawn from the byte variables
         // as they are now.
-        self.town = match &state.town {
+        self.play.town = match &state.town {
             Some(log) => Some(crate::games::doukyuusei::town::Town::replay(
                 log,
                 &mut self.assets,
@@ -860,7 +836,7 @@ impl Runtime {
             None => None,
         };
         self.refresh_town(&vm.bytes);
-        self.panel = state
+        self.play.panel = state
             .at_panel
             .then_some(crate::games::doukyuusei::Panel::Town);
         if state.at_panel {
@@ -881,35 +857,18 @@ impl Runtime {
         if self.assets.game().title == Title::Kanoseka {
             self.kanoseka_load();
         }
-        self.pause = None;
-        self.option_count = 0;
-        self.character_flash = None;
-        self.characters_before = None;
-        self.choices.clear();
-        self.choice_status.clear();
-        // The effects' sprites are not saved, so what was noted about them
-        // goes too.
-        self.shinsou_fx.reset();
         (crate::games::spec(self.assets.game().title).after_load)(self, vm);
-        self.shinsou_reasoning = state.reasoning;
+        self.play.shinsou_reasoning = state.reasoning;
         Ok(())
-    }
-
-    /// Forgets the second step of an effect, and what only that step
-    /// would have cleared.
-    fn drop_follow_up(&mut self) {
-        self.then = None;
-        self.roll_locked = false;
-        self.roll_cut = false;
     }
 
     /// The CG picture of a save that did not keep it, as far as the scene
     /// shows it.
     fn cg_track_from_scene(&mut self) {
         let background = self.scene.background.as_deref().unwrap_or_default();
-        self.cg_track.set_background(background);
+        self.play.cg_track.set_background(background);
         for (&slot, name) in &self.scene.overlays {
-            self.cg_track.set_layer(slot, name);
+            self.play.cg_track.set_layer(slot, name);
         }
     }
 
@@ -924,28 +883,7 @@ impl Runtime {
     pub fn reset(&mut self) {
         self.stop_sound();
         self.scene = Scene::default();
-        self.text_table = None;
-        self.table_stem = None;
-        self.town = None;
-        self.panel = None;
-        self.pause = None;
-        self.drop_follow_up();
-        self.cg_track.restore(Default::default());
-        self.last_text = None;
-        self.option_count = 0;
-        self.choices.clear();
-        self.choice_status.clear();
-        self.character_time = 0;
-        self.character_flash = None;
-        self.characters_before = None;
-        self.lip = None;
-        self.jolts.clear();
-        self.shinsou_fx.reset();
-        self.shinsou_reasoning = None;
-        self.clicked = false;
-        self.cancelled = false;
-        self.queued_music.clear();
-        self.queued_effect.clear();
+        self.play = Play::new(self.assets.game().title);
     }
 
     /// Returns the result of an extras screen to the script: -1 to leave,
@@ -974,6 +912,7 @@ impl Runtime {
     /// Opens the movie set up with `Movie.0` and starts its sound.
     pub fn open_movie(&mut self) -> crate::Result<crate::movie::Movie> {
         let name = self
+            .play
             .movie
             .clone()
             .ok_or_else(|| crate::Error::Invalid("no movie set up".into()))?;
@@ -1106,7 +1045,7 @@ impl Runtime {
             return;
         }
         let section = language.map_section();
-        if let (Some(index), Some((_, map))) = (self.last_text, &self.text_table) {
+        if let (Some(index), Some((_, map))) = (self.play.last_text, &self.play.text_table) {
             if self.scene.text.is_some() {
                 if let Some(t) = map.line(section, index) {
                     self.scene.text = Some(t.to_string());
@@ -1123,10 +1062,10 @@ impl Runtime {
 
     /// Plays the mouth track of the voice again from its start.
     pub fn restart_lip(&mut self) {
-        if let Some((_, played)) = &mut self.lip {
+        if let Some((_, played)) = &mut self.play.lip {
             *played = 0.0;
-        } else if let Some(track) = self.lip_track.clone() {
-            self.lip = Some((track, 0.0));
+        } else if let Some(track) = self.play.lip_track.clone() {
+            self.play.lip = Some((track, 0.0));
         }
     }
 
@@ -1159,8 +1098,8 @@ impl Runtime {
     /// The name entry is done: keeps the name in the raw area and goes
     /// on without a result.
     pub fn finish_name(&mut self, vm: &mut Vm, name: &str) {
-        self.panel = None;
-        if let Some(c) = self.cover_under_name.take() {
+        self.play.panel = None;
+        if let Some(c) = self.play.cover_under_name.take() {
             self.scene.cover = Some(c);
         }
         Self::store_hero_name(vm, name);
@@ -1168,12 +1107,12 @@ impl Runtime {
 
     /// Answers the action menu or the map with a button's result.
     pub fn answer_action(&mut self, vm: &mut Vm, result: i32) {
-        self.actions.clear();
-        self.map = None;
-        self.k1 = None;
+        self.play.actions.clear();
+        self.play.map = None;
+        self.play.k1 = None;
         // 同級生 Remake's room takes its status plate down; the walking
         // maps leave it up.
-        if let Some(crate::games::doukyuusei::Panel::Room(r)) = self.panel.take() {
+        if let Some(crate::games::doukyuusei::Panel::Room(r)) = self.play.panel.take() {
             if !r.is_plain() {
                 self.scene.plate = false;
             }
@@ -1184,7 +1123,7 @@ impl Runtime {
     /// Closes a screen of きまぐれテンプテーション whose call returns
     /// nothing.
     pub fn close_k1(&mut self) {
-        self.k1 = None;
+        self.play.k1 = None;
     }
 
     /// Sprite calls of ふゆから、くるる。 besides loading the title
@@ -1356,7 +1295,7 @@ impl Runtime {
         if ms == 0 {
             return Flow::Continue;
         }
-        self.pause = Some(Pause::Transition(Transition {
+        self.play.pause = Some(Pause::Transition(Transition {
             ms,
             rule,
             spin: None,
@@ -1418,8 +1357,8 @@ impl Runtime {
                 let ms = n(0).max(0) as u32;
                 if ms > 0 {
                     // きまぐれテンプテーション: skip and clicks do not end it.
-                    self.k1_hold = self.assets.game().title == Title::Kimaten1;
-                    self.pause = Some(Pause::Transition(Transition {
+                    self.play.k1_hold = self.assets.game().title == Title::Kimaten1;
+                    self.play.pause = Some(Pause::Transition(Transition {
                         ms,
                         rule: None,
                         spin: None,
@@ -1432,12 +1371,12 @@ impl Runtime {
             }
             (UI, ui_call::POLL, 1) => {
                 let hit = match n(0) {
-                    256 => std::mem::take(&mut self.clicked),
-                    257 => std::mem::take(&mut self.cancelled),
+                    256 => std::mem::take(&mut self.play.clicked),
+                    257 => std::mem::take(&mut self.play.cancelled),
                     _ => false,
                 };
                 vm.push(hit as i32);
-                self.pause = Some(Pause::Frame);
+                self.play.pause = Some(Pause::Frame);
                 Flow::Yield
             }
             // (dx, dy): shift the screen; 0 starts and 2 ends a shake.
@@ -1550,8 +1489,8 @@ impl Runtime {
         match (sub, args) {
             (sound::CHANNELS, [_]) => {}
             (sound::VOICE_PLAY, [_, Value::Str(file)]) if bus == Bus::Voice => {
-                self.voice = Some(file.clone());
-                if !self.k1_no_voice {
+                self.play.voice = Some(file.clone());
+                if !self.play.k1_no_voice {
                     self.play(bus, kind, ch, file)?;
                 }
             }
@@ -1579,12 +1518,12 @@ impl Runtime {
             }
             // (channel, file): music to start with the next `Music.4`.
             (5, [_, Value::Str(file)]) if bus == Bus::Music => {
-                self.queued_music.insert(ch, file.clone());
+                self.play.queued_music.insert(ch, file.clone());
             }
             // (channel, time): start the queued music, fading it in over
             // the time in frames.
             (4, [_, t]) if bus == Bus::Music => {
-                if let Some(file) = self.queued_music.remove(&ch) {
+                if let Some(file) = self.play.queued_music.remove(&ch) {
                     self.scene.music.insert(ch, file.clone());
                     if self.system.music.insert(file.to_ascii_lowercase()) {
                         self.system_changed = true;
@@ -1595,11 +1534,11 @@ impl Runtime {
             }
             // (channel, file): sound effect to start with the next `Effect.6`.
             (5, [_, Value::Str(file)]) if bus == Bus::Effect => {
-                self.queued_effect.insert(ch, file.clone());
+                self.play.queued_effect.insert(ch, file.clone());
             }
             // (channel): start the queued sound effect.
             (6, [_]) if bus == Bus::Effect => {
-                if let Some(file) = self.queued_effect.remove(&ch) {
+                if let Some(file) = self.play.queued_effect.remove(&ch) {
                     self.play(bus, kind, ch, &file)?;
                 }
             }
@@ -1731,11 +1670,11 @@ impl Host for Runtime {
                     && args.iter().any(|a| matches!(a, Value::Str(_)))
                 {
                     let cell = (vm.var_g(30).int(), vm.var_g(31).int());
-                    self.pending_cell = (cell.0 > 0 && cell.1 > 0).then_some(cell);
+                    self.play.pending_cell = (cell.0 > 0 && cell.1 > 0).then_some(cell);
                 }
                 if class == BACKLOG && sub == 2 {
                     if let Some(text) = args.iter().filter_map(Value::as_str).next_back() {
-                        self.pending_text = Some(text.to_string());
+                        self.play.pending_text = Some(text.to_string());
                     }
                 }
                 if class == BACKLOG && sub == 3 {
@@ -1746,24 +1685,25 @@ impl Host for Runtime {
                     }
                     if !args.is_empty() && args.iter().all(|a| matches!(a, Value::Str(_))) {
                         let text: String = args.iter().filter_map(Value::as_str).collect();
-                        self.pending_text = Some(text);
+                        self.play.pending_text = Some(text);
                         self.handled += 1;
                         return Ok(Flow::Continue);
                     }
                 }
                 // 先輩が私の妄想にドージンする passes the text itself:
                 // MesWnd.3 (text, -1, 1).
-                if class == MESWND && sub == 3 && self.pending_text.is_none() {
+                if class == MESWND && sub == 3 && self.play.pending_text.is_none() {
                     if let Some(Value::Str(_)) = args.first() {
-                        self.pending_text = args.first().and_then(Value::as_str).map(String::from);
+                        self.play.pending_text =
+                            args.first().and_then(Value::as_str).map(String::from);
                     }
                 }
                 if class == MESWND && sub == 3 {
-                    if let Some(text) = self.pending_text.take() {
+                    if let Some(text) = self.play.pending_text.take() {
                         // 同級生 Remake gives no index: its text call keeps
                         // the line id.
                         let index = match args.first() {
-                            Some(Value::Str(_)) | None => self.last_text.unwrap_or(0),
+                            Some(Value::Str(_)) | None => self.play.last_text.unwrap_or(0),
                             Some(v) => v.int().max(0) as usize,
                         };
                         self.handled += 1;
@@ -1825,7 +1765,7 @@ impl Host for Runtime {
                         };
                     match (sub, movie_args) {
                         (0, [Value::Str(name)]) => {
-                            self.movie = Some(name.clone());
+                            self.play.movie = Some(name.clone());
                             // It plays from here on, in the background; the
                             // scripts of some scenes go on without Movie.3.
                             if self.assets.game().title.is_apeiria() {
@@ -1840,16 +1780,16 @@ impl Host for Runtime {
                             if self.assets.game().title == Title::Nanairo
                                 && self.nanairo_background_movie(name) =>
                         {
-                            self.movie_unplayed = true;
+                            self.play.movie_unplayed = true;
                         }
                         // Movie.3 may wait for one that plays once.
                         (1, [_, Value::Str(name)])
                             if self.assets.game().title.is_apeiria()
                                 && self.apeiria_background_movie(name) =>
                         {
-                            self.movie =
+                            self.play.movie =
                                 (!self.movie_loops(name)).then(|| self.movie_stream_name(name));
-                            self.movie_unplayed = true;
+                            self.play.movie_unplayed = true;
                         }
                         (1, [_, Value::Str(name)]) => {
                             let still = format!(
@@ -1859,24 +1799,24 @@ impl Host for Runtime {
                             if self.assets.exists(silky_format::game::Kind::Layer, &still) {
                                 self.scene.background = Some(still);
                             }
-                            self.movie_unplayed = true;
+                            self.play.movie_unplayed = true;
                         }
                         (2, []) => {
-                            self.movie = None;
+                            self.play.movie = None;
                             // The moving background stops with the close.
                             crate::games::nanairo::video::background_end(&mut self.scene.effects);
                         }
-                        (3, []) if self.movie.is_some() => {
+                        (3, []) if self.play.movie.is_some() => {
                             if self.assets.game().title.is_apeiria() {
                                 crate::games::nanairo::video::background_end(
                                     &mut self.scene.effects,
                                 );
                             }
                             self.handled += 1;
-                            self.pause = Some(Pause::Movie);
+                            self.play.pause = Some(Pause::Movie);
                             return Ok(Flow::Yield);
                         }
-                        (3, []) => vm.push(std::mem::take(&mut self.movie_unplayed) as i32),
+                        (3, []) => vm.push(std::mem::take(&mut self.play.movie_unplayed) as i32),
                         _ => {}
                     }
                     if matches!((sub, movie_args.len()), (0, 1) | (1, 2) | (2, 0) | (3, 0)) {
@@ -1902,7 +1842,7 @@ impl Host for Runtime {
                         }
                         // (0, name): set up a movie.
                         (0, [_, Value::Str(name)]) => {
-                            self.movie = Some(name.clone());
+                            self.play.movie = Some(name.clone());
                             self.handled += 1;
                             return Ok(Flow::Continue);
                         }
@@ -1910,8 +1850,8 @@ impl Host for Runtime {
                         // [`Runtime::answer_movie`]).
                         (2, []) => {
                             self.handled += 1;
-                            if self.movie.is_some() {
-                                self.pause = Some(Pause::Movie);
+                            if self.play.movie.is_some() {
+                                self.play.pause = Some(Pause::Movie);
                                 return Ok(Flow::Yield);
                             }
                             vm.push(0);
@@ -1919,7 +1859,7 @@ impl Host for Runtime {
                         }
                         // Close.
                         (1, []) => {
-                            self.movie = None;
+                            self.play.movie = None;
                             crate::games::nanairo::video::background_end(&mut self.scene.effects);
                             self.handled += 1;
                             return Ok(Flow::Continue);
@@ -1935,14 +1875,15 @@ impl Host for Runtime {
                     if let Some(Value::Str(path)) = args.last() {
                         match sub {
                             0 => {
-                                let value = if path == "/Config/SceneSkip" && self.jump_scene_skip {
-                                    1
-                                } else {
-                                    self.xml
-                                        .get(path)
-                                        .copied()
-                                        .unwrap_or((path == "/Config/Movie/Play") as i32)
-                                };
+                                let value =
+                                    if path == "/Config/SceneSkip" && self.play.jump_scene_skip {
+                                        1
+                                    } else {
+                                        self.xml
+                                            .get(path)
+                                            .copied()
+                                            .unwrap_or((path == "/Config/Movie/Play") as i32)
+                                    };
                                 vm.push(value);
                             }
                             1 => {
@@ -1970,7 +1911,7 @@ impl Host for Runtime {
                         .all(|a| matches!(a, Value::Str(_)))
                 {
                     let text: String = args.iter().filter_map(Value::as_str).collect();
-                    self.pending_text = Some(text);
+                    self.play.pending_text = Some(text);
                     args = vec![args[args.len() - 1].clone()];
                 }
                 if matches!(class, MUSIC | EFFECT | VOICE)
@@ -2035,7 +1976,7 @@ impl Host for Runtime {
                         if ms == 0 {
                             return Ok(Flow::Continue);
                         }
-                        self.pause = Some(Pause::Transition(Transition {
+                        self.play.pause = Some(Pause::Transition(Transition {
                             ms,
                             rule: None,
                             spin: None,
@@ -2049,8 +1990,8 @@ impl Host for Runtime {
                 // scripts use it, not from the executable).
                 if title.is_butterfly() && class == native::SELECT && sub == 0 {
                     vm.option_labels.clear();
-                    self.option_count = 0;
-                    self.option_numbers.clear();
+                    self.play.option_count = 0;
+                    self.play.option_numbers.clear();
                     self.handled += 1;
                     return Ok(Flow::Continue);
                 }
@@ -2067,11 +2008,11 @@ impl Host for Runtime {
                     if title == Title::Kimaten1 {
                         // The device's wheel counter; a click ends the
                         // script's wait through its own input poll.
-                        vm.push(self.wheel.get());
+                        vm.push(self.play.wheel.get());
                     } else {
-                        vm.push(std::mem::take(&mut self.clicked) as i32);
+                        vm.push(std::mem::take(&mut self.play.clicked) as i32);
                     }
-                    self.pause = Some(Pause::Frame);
+                    self.play.pause = Some(Pause::Frame);
                     self.handled += 1;
                     return Ok(Flow::Yield);
                 }
@@ -2080,9 +2021,9 @@ impl Host for Runtime {
                 if base && class == MOUSE && sub == 5 && args.len() == 1 {
                     if title == Title::Kimaten1 {
                         // Sets the wheel counter (the scripts pass 0).
-                        self.wheel.set(args[0].int());
+                        self.play.wheel.set(args[0].int());
                     } else {
-                        self.clicked = false;
+                        self.play.clicked = false;
                     }
                     self.handled += 1;
                     return Ok(Flow::Continue);
@@ -2091,15 +2032,15 @@ impl Host for Runtime {
                 // whose bodies left their labels; returns the option
                 // picked, from 1.
                 if class == native::SELECT && sub == 2 && args.is_empty() {
-                    self.choices = std::mem::take(&mut vm.option_labels);
-                    self.choice_status.clear();
+                    self.play.choices = std::mem::take(&mut vm.option_labels);
+                    self.play.choice_status.clear();
                     if title == Title::Doukyuusei {
-                        self.choices = self.doukyuusei_options(vm);
-                        self.choice_status = self.doukyuusei_status(vm);
+                        self.play.choices = self.doukyuusei_options(vm);
+                        self.play.choice_status = self.doukyuusei_status(vm);
                         self.scene.plate = true;
                     }
-                    self.option_count = 0;
-                    self.pause = Some(Pause::Choice);
+                    self.play.option_count = 0;
+                    self.play.pause = Some(Pause::Choice);
                     self.handled += 1;
                     return Ok(Flow::Yield);
                 }
@@ -2112,12 +2053,12 @@ impl Host for Runtime {
 
     /// Start of a message: the speaker is set again for each line.
     fn message(&mut self, vm: &mut Vm, _number: u32) -> silky_vm::Result<Flow> {
-        self.message_script = vm.script_name().unwrap_or("").to_ascii_lowercase();
+        self.play.message_script = vm.script_name().unwrap_or("").to_ascii_lowercase();
         self.scene.speaker = None;
         self.scene.speaker_name = None;
         self.scene.speaker_hero = false;
-        self.voice = None;
-        self.lip_track = None;
+        self.play.voice = None;
+        self.play.lip_track = None;
         // A new message cuts the voice of the last one, unless the player
         // turned that off.
         if self.system.settings.cut_voice {
@@ -2240,13 +2181,13 @@ mod queued_effect_tests {
             )
             .unwrap());
         assert_eq!(
-            rt.queued_effect.get(&2).map(String::as_str),
+            rt.play.queued_effect.get(&2).map(String::as_str),
             Some("ses_005.wav")
         );
 
         // Headless audio returns Ok(()) without opening the file.
         assert!(rt.sound(&mut vm, EFFECT, 6, &[Value::Int(2)]).unwrap());
-        assert!(!rt.queued_effect.contains_key(&2));
+        assert!(!rt.play.queued_effect.contains_key(&2));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

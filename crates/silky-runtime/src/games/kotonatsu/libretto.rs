@@ -293,7 +293,7 @@ impl Runtime {
                 let d = driver(st, TURN, vec![key]);
                 blocking(st, vec![d]);
                 // Nothing cuts the page turn.
-                self.k1_hold = true;
+                self.play.k1_hold = true;
                 self.effect_wait()
             }
             (5, 1) => {

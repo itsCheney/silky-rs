@@ -40,6 +40,8 @@ silky-run snap <游戏目录> --out snaps --font <字体> --lines 0,10,100
 
 只属于这款游戏的画面或暂停留在它自己的模块里。在模块中定义 `Screen` 枚举（需要不止一种暂停时再定义 `Pause` 枚举），把它加进 `games/mod.rs` 的 `GameScreen` 或 `GamePause`，并在那里的 `match` 中写明这个画面如何处理输入、时间和绘制。`session.rs`、`screens.rs` 和 `host.rs` 不用改。见 [ADR 1](adr/0001-per-game-pauses-and-screens.md)。
 
+属于正在进行的这一局的状态，放在游戏模块里的一个结构体中，并在 `Play`（`host.rs`）里加一个字段；需要存档的则放进 `Scene`。重置和读档时 `Play` 会重新创建，里面的内容不用手工清除。只有要在多局之间保留的字段才直接放在 `Runtime` 上，并注明原因。见 [ADR 3](adr/0003-per-game-state.md)。
+
 ## 5. 它的页面
 
 加入 `docs/games/<游戏>.md` 及其中文版：测试的版本、程序文件的 SHA-256、哪些能用、还剩什么，以及从可执行文件读出的内容所在的地址。在 [games.zh-CN.md](games.zh-CN.md) 中加入这款游戏。游戏数据不进入仓库；测试在代码中构造小文件。

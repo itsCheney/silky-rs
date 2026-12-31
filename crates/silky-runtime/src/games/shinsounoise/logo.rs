@@ -23,7 +23,7 @@ impl Session {
     pub(crate) fn open_shinsou_logo(&mut self) {
         self.rt.stop_music();
         let opened = self.ui.clock;
-        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(
+        self.play.screen = Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(
             LogoCard { opened },
         ))));
         self.ui.hover = None;
@@ -35,14 +35,14 @@ impl Session {
 
     pub(crate) fn close_shinsou_logo(&mut self) -> crate::Result<()> {
         if !matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(
                 _
             ))))
         ) {
             return Ok(());
         }
-        self.screen = None;
+        self.play.screen = None;
         self.ui.hover = None;
         self.ui.pressed = None;
         self.base = None;
@@ -52,7 +52,7 @@ impl Session {
     }
 
     pub(crate) fn tick_shinsou_logo(&mut self) -> crate::Result<()> {
-        let done = match &self.screen {
+        let done = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(l)))) => {
                 self.ui.clock.saturating_sub(l.opened) >= LOGO_HOLD_MS
             }

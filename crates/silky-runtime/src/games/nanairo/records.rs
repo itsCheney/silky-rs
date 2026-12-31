@@ -285,7 +285,7 @@ impl Runtime {
                 self.nanairo_rebuild(vm);
             }
             LoadCover::Cut => self.nanairo_rebuild(vm),
-            LoadCover::Fade => self.then = Some(FollowUp::NanairoLoad(LoadStep::FadeIn)),
+            LoadCover::Fade => self.play.then = Some(FollowUp::NanairoLoad(LoadStep::FadeIn)),
         }
     }
 
@@ -307,8 +307,11 @@ impl Runtime {
             );
         }
         self.nanairo_load(vm);
-        if matches!(self.then, Some(FollowUp::NanairoLoad(LoadStep::FadeIn))) {
-            self.then = Some(FollowUp::NanairoLoad(LoadStep::Cut));
+        if matches!(
+            self.play.then,
+            Some(FollowUp::NanairoLoad(LoadStep::FadeIn))
+        ) {
+            self.play.then = Some(FollowUp::NanairoLoad(LoadStep::Cut));
         }
     }
 
@@ -316,10 +319,10 @@ impl Runtime {
     /// runs at once.
     pub(crate) fn nanairo_restart_here(&mut self, vm: &mut Vm) -> Flow {
         self.nanairo_restart(vm);
-        match self.then.take() {
+        match self.play.then.take() {
             Some(FollowUp::NanairoLoad(step)) => self.nanairo_load_step(vm, step),
             other => {
-                self.then = other;
+                self.play.then = other;
                 Flow::Continue
             }
         }
@@ -345,8 +348,8 @@ impl Runtime {
             }
             LoadStep::FadeOut => self.transition(LOAD_FADE_FRAMES, None),
             // A restart at a selection shows the selection again.
-            LoadStep::Message if !self.choices.is_empty() => {
-                self.pause = Some(Pause::Choice);
+            LoadStep::Message if !self.play.choices.is_empty() => {
+                self.play.pause = Some(Pause::Choice);
                 Flow::Yield
             }
             // A load made between two messages (the end of a scene skip
@@ -354,14 +357,14 @@ impl Runtime {
             // goes on.
             LoadStep::Message if self.scene.text.is_none() => Flow::Continue,
             LoadStep::Message => {
-                self.pause = Some(Pause::Text {
-                    index: self.last_text.unwrap_or(0),
+                self.play.pause = Some(Pause::Text {
+                    index: self.play.last_text.unwrap_or(0),
                 });
                 Flow::Yield
             }
         };
         if let Some(next) = step.next() {
-            self.then = Some(FollowUp::NanairoLoad(next));
+            self.play.then = Some(FollowUp::NanairoLoad(next));
         }
         flow
     }
@@ -483,7 +486,7 @@ impl Runtime {
             }
             // Nothing the routine starts holds the script back: what it
             // would wait for has run to its end.
-            self.pause = None;
+            self.play.pause = None;
             self.scene.effects.settle();
         }
     }

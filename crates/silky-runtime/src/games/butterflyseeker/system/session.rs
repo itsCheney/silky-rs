@@ -35,23 +35,23 @@ impl Session {
     pub(crate) fn strip_frame(&mut self) -> Result<Canvas> {
         // Under a dialog the control that opened it stays pressed.
         let mut ui = self.ui.clone();
-        if self.dialog.is_some() {
-            ui.hover = self.strip_held.map(Button::Screen);
+        if self.play.dialog.is_some() {
+            ui.hover = self.play.strip_held.map(Button::Screen);
             ui.pressed = ui.hover;
         }
-        match self.screen.take() {
+        match self.play.screen.take() {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 let canvas = self.strip_page(&m, &ui);
-                self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m))));
+                self.play.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m))));
                 canvas
             }
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) => {
                 let canvas = self.strip_log(&l, &ui);
-                self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l))));
+                self.play.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l))));
                 canvas
             }
             other => {
-                self.screen = other;
+                self.play.screen = other;
                 Ok(self.renderer.canvas())
             }
         }
@@ -187,14 +187,14 @@ impl Session {
         if self.state != State::Text || !self.family_gate(false).notebook {
             return;
         }
-        if self.screen.is_some() {
+        if self.play.screen.is_some() {
             self.family_leave_page();
             self.finish_close();
         }
         self.ui.auto = false;
         self.ui.skip = false;
         self.rt.notebook_by_hand(&self.vm);
-        self.notebook_by_hand = true;
+        self.play.notebook_by_hand = true;
         self.state = State::Choice;
         self.base = None;
         self.frame = None;

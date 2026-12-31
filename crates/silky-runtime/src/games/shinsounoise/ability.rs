@@ -152,7 +152,7 @@ impl AbilityList {
 
 impl Session {
     pub(crate) fn open_shinsou_ability(&mut self, mode: i32) {
-        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+        self.play.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
             ShinsouScreen::Ability(AbilityList::new(mode)),
         )));
         self.ui.hover = None;
@@ -164,14 +164,14 @@ impl Session {
 
     pub(crate) fn close_shinsou_ability(&mut self) -> crate::Result<()> {
         if !matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Ability(_)
             )))
         ) {
             return Ok(());
         }
-        self.screen = None;
+        self.play.screen = None;
         self.ui.hover = None;
         self.ui.pressed = None;
         self.base = None;
@@ -181,7 +181,7 @@ impl Session {
     }
 
     pub(crate) fn press_shinsou_ability(&mut self, id: i32) -> crate::Result<()> {
-        let close = match &mut self.screen {
+        let close = match &mut self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(a)))) => a.press(id),
             _ => return Ok(()),
         };

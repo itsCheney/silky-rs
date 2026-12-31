@@ -444,7 +444,7 @@ impl Runtime {
         }
         // The calendar writes an auto save, whatever the configuration says
         // (the original does it as the calendar ends).
-        self.auto_save = true;
+        self.play.auto_save = true;
         // The one value is the last before the command, so it may arrive
         // as the sub command.
         let days = if c.sub >= 0 { c.sub } else { c.int(0) };

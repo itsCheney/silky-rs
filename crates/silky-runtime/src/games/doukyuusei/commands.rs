@@ -130,7 +130,7 @@ impl Runtime {
     /// The intro is over: its colour picture is drawn over the whole
     /// background for good.
     pub(crate) fn end_intro(&mut self) {
-        self.then = None;
+        self.play.then = None;
         if let Some(intro) = self.scene.intro.take() {
             self.scene.background = Some(intro.background);
             self.scene.background_offset = (0, 0);
@@ -148,7 +148,7 @@ impl Runtime {
             (TEXT, 0) => {
                 let id = c.int(0);
                 let script = vm.script_name().unwrap_or("").to_ascii_lowercase();
-                self.message_script = script.clone();
+                self.play.message_script = script.clone();
                 let hero = self.hero_name(vm);
                 let stem = self.table_stem(&script);
                 let line = match self.doukyuusei_table(&stem) {
@@ -158,8 +158,8 @@ impl Runtime {
                 let Some(text) = line else {
                     return Some(Err(host_error(format!("{script}: no text line {id}"))));
                 };
-                self.pending_text = Some(text);
-                self.last_text = Some(id.max(0) as usize);
+                self.play.pending_text = Some(text);
+                self.play.last_text = Some(id.max(0) as usize);
                 self.done()
             }
             (TEXT, 1) => {
@@ -192,7 +192,7 @@ impl Runtime {
                     self.config.language,
                 ) {
                     Ok(r) => {
-                        self.panel = Some(Panel::Room(r));
+                        self.play.panel = Some(Panel::Room(r));
                         self.scene.plate = true;
                     }
                     Err(e) => return Some(Err(host_error(e.to_string()))),
@@ -202,7 +202,7 @@ impl Runtime {
             }
             (HOURS, _) => {
                 match super::hours::Hours::load(&self.assets, c.sub) {
-                    Ok(h) => self.panel = Some(Panel::Hours(h)),
+                    Ok(h) => self.play.panel = Some(Panel::Hours(h)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
@@ -210,14 +210,14 @@ impl Runtime {
             }
             (NAME, _) => {
                 let areas = crate::screens::area_file(&self.assets, "nameinput.area");
-                self.panel = Some(Panel::Name(super::name::Name::new(
+                self.play.panel = Some(Panel::Name(super::name::Name::new(
                     self.config.language,
                     areas,
                 )));
                 // The page shows the background the script put up; the
                 // screen stays covered under it, as the scripts find
                 // afterwards.
-                self.cover_under_name = self.scene.cover.take();
+                self.play.cover_under_name = self.scene.cover.take();
                 self.scene.text = None;
                 self.wait_for(crate::games::GamePause::Doukyuusei)
             }
@@ -226,7 +226,7 @@ impl Runtime {
                 let Some(n) = super::notice::Notice::new(kind) else {
                     return self.done();
                 };
-                self.panel = Some(Panel::Notice(n));
+                self.play.panel = Some(Panel::Notice(n));
                 self.scene.text = None;
                 self.wait_for(crate::games::GamePause::Doukyuusei)
             }
@@ -243,10 +243,10 @@ impl Runtime {
                     .map(std::sync::Arc::new);
                 self.scene.intro = Some(super::intro::Intro::new(bg, rule));
                 self.scene.text = None;
-                self.then = Some(crate::host::FollowUp::EndIntro);
+                self.play.then = Some(crate::host::FollowUp::EndIntro);
                 self.handled += 1;
                 let flow = self.transition(super::intro::FRAMES, None);
-                match &mut self.pause {
+                match &mut self.play.pause {
                     Some(crate::host::Pause::Transition(t)) => t.live = true,
                     // Effects turned off: it is over at once.
                     _ => self.end_intro(),
@@ -261,7 +261,7 @@ impl Runtime {
             (TOWN, sub) => self.doukyuusei_town(vm, c, sub),
             (PICKER, sub) => {
                 match super::picker::Picker::load(&self.assets, sub, &vm.bytes) {
-                    Ok(p) => self.panel = Some(Panel::Picker(p)),
+                    Ok(p) => self.play.panel = Some(Panel::Picker(p)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.wait_for(crate::games::GamePause::Doukyuusei)
@@ -269,7 +269,7 @@ impl Runtime {
             (ALBUM, _) => {
                 let g = |i: usize| vm.var_g(i).int();
                 match super::album::Album::load(&self.assets, &vm.bytes, g) {
-                    Ok(a) => self.panel = Some(Panel::Album(a)),
+                    Ok(a) => self.play.panel = Some(Panel::Album(a)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
@@ -278,7 +278,7 @@ impl Runtime {
             (REEL, _) => {
                 let g = |i: usize| vm.var_g(i).int();
                 match super::reel::Reel::load(&self.assets, &vm.bytes, g) {
-                    Ok(r) => self.panel = Some(Panel::Reel(r)),
+                    Ok(r) => self.play.panel = Some(Panel::Reel(r)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
@@ -288,7 +288,7 @@ impl Runtime {
                 self.stop_music();
                 let st = &self.system.settings;
                 match super::music::Music::load(&self.assets, &vm.bytes, st.music, st.music_on) {
-                    Ok(m) => self.panel = Some(Panel::Music(m)),
+                    Ok(m) => self.play.panel = Some(Panel::Music(m)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
@@ -296,7 +296,7 @@ impl Runtime {
             }
             (COMMENT, _) => {
                 match super::comment::Comment::load(&self.assets, &vm.bytes) {
-                    Ok(c) => self.panel = Some(Panel::Comment(c)),
+                    Ok(c) => self.play.panel = Some(Panel::Comment(c)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
@@ -345,7 +345,7 @@ impl Runtime {
                     return self.done();
                 };
                 // The message window stays up under the pop-up.
-                self.panel = Some(Panel::Unlocked(u));
+                self.play.panel = Some(Panel::Unlocked(u));
                 self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (PAN, _) => {
@@ -371,7 +371,7 @@ impl Runtime {
                 }
                 pan.progress(0, ms);
                 self.scene.pan = Some(pan);
-                self.pause = Some(crate::host::Pause::Transition(crate::host::Transition {
+                self.play.pause = Some(crate::host::Pause::Transition(crate::host::Transition {
                     ms,
                     rule: None,
                     spin: None,
@@ -404,7 +404,7 @@ impl Runtime {
                 };
                 self.handled += 1;
                 let flow = self.transition(mv.frames(), None);
-                if let Some(crate::host::Pause::Transition(t)) = &mut self.pause {
+                if let Some(crate::host::Pause::Transition(t)) = &mut self.play.pause {
                     t.live = true;
                 }
                 Some(Ok(flow))
@@ -441,7 +441,7 @@ impl Runtime {
                 let area = self.scene.room_area.clone();
                 match super::room::Room::plain(&self.assets, area.as_deref(), self.config.language)
                 {
-                    Ok(r) => self.panel = Some(Panel::Room(r)),
+                    Ok(r) => self.play.panel = Some(Panel::Room(r)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
@@ -504,7 +504,7 @@ impl Runtime {
             // itself (only a hot spot under the pointer does), off (1)
             // takes it away until the hover changes.
             (POINTER, 1) => {
-                self.cursor.hide();
+                self.play.cursor.hide();
                 self.done()
             }
             // The marks of scenes that the "skip scenes" setting jumps
@@ -522,7 +522,7 @@ impl Runtime {
                     Some(n) => n.to_ascii_lowercase(),
                     None => vm.script_name().unwrap_or("").to_ascii_lowercase(),
                 };
-                self.table_stem = Some(name.clone());
+                self.play.table_stem = Some(name.clone());
                 if let Err(e) = self.doukyuusei_table(&name) {
                     return Some(Err(host_error(e.to_string())));
                 }
@@ -558,7 +558,7 @@ impl Runtime {
         sub: i32,
     ) -> Option<silky_vm::Result<Flow>> {
         use super::town::{labels_shown, step_ms, Town};
-        let town = self.town.get_or_insert_with(Town::default);
+        let town = self.play.town.get_or_insert_with(Town::default);
         let walker = back_int(c, 0).max(0) as usize;
         let failed = |e: crate::Error| Some(Err(host_error(e.to_string())));
         match sub {
@@ -570,7 +570,7 @@ impl Runtime {
                     Ok(d) => d,
                     Err(e) => return failed(e),
                 };
-                let town = self.town.as_mut().unwrap();
+                let town = self.play.town.as_mut().unwrap();
                 let r = match sub {
                     0 => town.load_grid(&data),
                     4 => town.load_walkers(data.to_vec()),
@@ -631,7 +631,8 @@ impl Runtime {
             // Draw the map into the background.
             2 | 3 | 6 | 10 | 11 => {
                 self.scene.town = Some(
-                    self.town
+                    self.play
+                        .town
                         .as_ref()
                         .unwrap()
                         .view(labels_shown(&vm.bytes, self.easy_mode())),
@@ -640,7 +641,7 @@ impl Runtime {
             }
             // A place the hero stands in, as after a step.
             13 => {
-                let t = self.town.as_mut().unwrap();
+                let t = self.play.town.as_mut().unwrap();
                 let id = t.reached.take().unwrap_or_else(|| t.find_place());
                 vm.set_g(RESULT, id as i32);
             }
@@ -667,14 +668,15 @@ impl Runtime {
             8 | 33 => vm.push(0),
             30 => {
                 self.scene.town = Some(
-                    self.town
+                    self.play
+                        .town
                         .as_ref()
                         .unwrap()
                         .view(labels_shown(&vm.bytes, self.easy_mode())),
                 );
                 self.scene.background = None;
                 self.scene.text = None;
-                self.panel = Some(super::Panel::Town);
+                self.play.panel = Some(super::Panel::Town);
                 self.scene.plate = true;
                 return self.wait_for(crate::games::GamePause::Doukyuusei);
             }
@@ -687,7 +689,7 @@ impl Runtime {
                 self.refresh_town(&vm.bytes);
             }
             34 => {
-                self.town = None;
+                self.play.town = None;
                 self.scene.town = None;
             }
             _ => return None,
@@ -701,44 +703,44 @@ impl Runtime {
     /// stays on screen until the script covers it), the music and the text
     /// table stay for the script to change.
     pub fn leave_for_event(&mut self) {
-        self.town = None;
-        self.panel = None;
-        self.map = None;
-        self.actions.clear();
-        self.pause = None;
+        self.play.town = None;
+        self.play.panel = None;
+        self.play.map = None;
+        self.play.actions.clear();
+        self.play.pause = None;
         self.scene.text = None;
-        self.last_text = None;
-        self.option_count = 0;
-        self.choices.clear();
-        self.choice_status.clear();
-        self.lip = None;
-        self.jolts.clear();
-        self.clicked = false;
+        self.play.last_text = None;
+        self.play.option_count = 0;
+        self.play.choices.clear();
+        self.play.choice_status.clear();
+        self.play.lip = None;
+        self.play.jolts.clear();
+        self.play.clicked = false;
     }
 
     /// The map drawn again after its walkers moved, when it is shown.
     pub(crate) fn refresh_town(&mut self, bytes: &[u8]) {
         use super::town::labels_shown;
-        if let (Some(_), Some(t)) = (&self.scene.town, &self.town) {
+        if let (Some(_), Some(t)) = (&self.scene.town, &self.play.town) {
             self.scene.town = Some(t.view(labels_shown(bytes, self.easy_mode())));
         }
     }
 
     /// Whether an automatic walk is going.
     pub fn town_walking(&self) -> bool {
-        self.town.as_ref().is_some_and(|t| t.walking())
+        self.play.town.as_ref().is_some_and(|t| t.walking())
     }
 
     /// A click or key during the automatic walk (see `Town::cancel_walk`).
     pub fn cancel_town_walk(&mut self) {
-        if let Some(t) = &mut self.town {
+        if let Some(t) = &mut self.play.town {
             t.cancel_walk();
         }
     }
 
     /// A step of the walk (`Game.20(30)`); the place reached, if any.
     pub fn town_tick(&mut self, vm: &mut Vm, input: &super::town::Input) -> Option<i32> {
-        let t = self.town.as_mut()?;
+        let t = self.play.town.as_mut()?;
         let found = t.tick(input, &mut vm.raw);
         self.refresh_town(&vm.bytes);
         found.map(i32::from)

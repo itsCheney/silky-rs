@@ -13,11 +13,11 @@ impl Session {
     /// picture stays on the movie's layer, and `Movie.3` answers 0. Returns
     /// whether it was one.
     pub(crate) fn apeiria_movie_ended(&mut self, movie: &crate::movie::Movie) -> bool {
-        if !std::mem::take(&mut self.rt.movie_layer) {
+        if !std::mem::take(&mut self.rt.play.movie_layer) {
             return false;
         }
         self.rt.scene.panels.cover_with(movie_picture(movie));
-        self.rt.movie = None;
+        self.rt.play.movie = None;
         self.base = None;
         self.frame = None;
         true
@@ -48,18 +48,18 @@ impl Session {
     /// goes on playing on its layer while the script goes on (the layer
     /// fades out over it with `Game.999` sub 1); any other is closed.
     fn apeiria_cut_movie(&mut self) -> crate::Result<()> {
-        if !self.rt.movie_layer {
+        if !self.rt.play.movie_layer {
             return self.end_movie(true);
         }
-        let Some(play) = self.movie.take() else {
+        let Some(play) = self.play.movie.take() else {
             return Ok(());
         };
-        self.rt.movie_layer = false;
+        self.rt.play.movie_layer = false;
         self.rt.scene.panels.cover_with(movie_picture(&play.movie));
-        self.rt.movie = None;
+        self.rt.play.movie = None;
         self.base = None;
         self.frame = None;
-        self.movie_behind = Some(play);
+        self.play.movie_behind = Some(play);
         self.rt.answer_movie(&mut self.vm, true);
         self.state = State::Busy;
         self.run()
@@ -68,11 +68,11 @@ impl Session {
     /// A clothes-change movie cut short goes a tick on, on its layer; it
     /// stops when the layer is gone (or with its last picture).
     pub(crate) fn apeiria_movie_behind(&mut self, ms: u64) {
-        let Some(p) = &mut self.movie_behind else {
+        let Some(p) = &mut self.play.movie_behind else {
             return;
         };
         let Some(cover) = &mut self.rt.scene.panels.movie_cover else {
-            self.movie_behind = None;
+            self.play.movie_behind = None;
             return;
         };
         p.ms += ms as f64;
@@ -82,7 +82,7 @@ impl Session {
             self.frame = None;
         }
         if p.movie.ended {
-            self.movie_behind = None;
+            self.play.movie_behind = None;
         }
     }
 
@@ -111,10 +111,10 @@ impl Session {
     /// starts (a standing character fading in) to fade from; when a change
     /// was ended or made, it is drawn again with the change done.
     pub(crate) fn apeiria_flush_vo(&mut self) {
-        if self.vo_steps.is_empty() && self.rt.scene.vo_fade.is_none() {
+        if self.play.vo_steps.is_empty() && self.rt.scene.vo_fade.is_none() {
             return;
         }
-        let pending = std::mem::take(&mut self.vo_steps)
+        let pending = std::mem::take(&mut self.play.vo_steps)
             .into_iter()
             .map(|(_, step)| step)
             .collect();
@@ -132,14 +132,15 @@ impl Session {
     pub(crate) fn apeiria_play_vo(&mut self, clock: u64) {
         use crate::games::apeiria::vo;
         let n = self
+            .play
             .vo_steps
             .iter()
             .take_while(|(at, _)| *at <= clock)
             .count();
         let mut changed = false;
         if n > 0 {
-            let at = self.vo_steps[0].0;
-            let due: Vec<_> = self.vo_steps.drain(..n).map(|(_, s)| s).collect();
+            let at = self.play.vo_steps[0].0;
+            let due: Vec<_> = self.play.vo_steps.drain(..n).map(|(_, s)| s).collect();
             vo::begin(&mut self.rt.scene, due, at);
             changed = true;
         }
@@ -153,7 +154,7 @@ impl Session {
     /// A button of 景の海のアペイリア's extras.
     pub(crate) fn press_apeiria(&mut self, id: i32, _x: i32, _y: i32) -> Result<()> {
         use crate::games::apeiria::omake::{self, ids::*, View};
-        let Some(Screen::Extras(s)) = &mut self.screen else {
+        let Some(Screen::Extras(s)) = &mut self.play.screen else {
             return Ok(());
         };
         self.frame = None;
@@ -270,7 +271,7 @@ impl Session {
     /// 景の海のアペイリア: the music of its extras. The music mode stops what
     /// plays; the others play their own track when nothing does.
     pub(crate) fn apeiria_extras_music(&mut self, kind: Extras) {
-        let extras_music = match &self.screen {
+        let extras_music = match &self.play.screen {
             Some(Screen::Extras(e)) => e.ap.t.extras_music,
             _ => return,
         };
@@ -284,7 +285,7 @@ impl Session {
 
     /// The scroll bar of 景の海のアペイリア's music mode follows the pointer.
     pub(crate) fn drag_apeiria_scroll(&mut self, y: i32) {
-        if let Some(Screen::Extras(e)) = &mut self.screen {
+        if let Some(Screen::Extras(e)) = &mut self.play.screen {
             e.scroll = crate::games::apeiria::omake::scroll_at(e.ap.t, y);
             self.frame = None;
         }
@@ -297,7 +298,7 @@ impl Session {
         if !self.menus.is_apeiria() {
             return;
         }
-        let Some(Screen::Extras(e)) = &mut self.screen else {
+        let Some(Screen::Extras(e)) = &mut self.play.screen else {
             return;
         };
         let scene = match (e.kind, self.ui.hover) {

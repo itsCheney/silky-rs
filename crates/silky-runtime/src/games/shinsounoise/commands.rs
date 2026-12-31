@@ -59,7 +59,7 @@ impl Runtime {
                 if c.sub != -1 {
                     return None;
                 }
-                self.auto_save = true;
+                self.play.auto_save = true;
             }
             12 => match c.sub {
                 // 10 (picture): a whole CG picture for the gallery; 12
@@ -123,25 +123,26 @@ impl Runtime {
             }
             cmd::EFFECT => match c.sub {
                 0 => {
-                    self.shinsou_reasoning = Some(
+                    self.play.shinsou_reasoning = Some(
                         crate::games::shinsounoise::reasoning::ReasoningState::new(c.int(0)),
                     );
                 }
                 1 => {
-                    self.shinsou_reasoning = None;
+                    self.play.shinsou_reasoning = None;
                 }
                 2 => {
-                    if let Some(st) = &mut self.shinsou_reasoning {
+                    if let Some(st) = &mut self.play.shinsou_reasoning {
                         st.visible = true;
                     }
                 }
                 3 => {
-                    if let Some(st) = &mut self.shinsou_reasoning {
+                    if let Some(st) = &mut self.play.shinsou_reasoning {
                         st.visible = false;
                     }
                 }
                 4 => {
                     if self
+                        .play
                         .shinsou_reasoning
                         .as_ref()
                         .is_some_and(|r| r.supported())
@@ -176,7 +177,7 @@ impl Runtime {
                         [(0, 0), (0, 0), (0, 0), (0, 0)],
                     ];
                     match c.sub {
-                        0 => self.quake_mode = 0,
+                        0 => self.play.quake_mode = 0,
                         1 => {
                             self.scene.quake_steps = None;
                             self.scene.quake_ghost = None;
@@ -185,17 +186,18 @@ impl Runtime {
                             self.scene.shake = (0, 0);
                         }
                         2 => {
-                            self.quake_mode = c.int(0).clamp(0, 3);
+                            self.play.quake_mode = c.int(0).clamp(0, 3);
                             self.scene.quake_ghost =
                                 Some(crate::games::apeiria::shake::Ghost::of(&self.scene));
                             if self.scene.quake_steps.is_some() {
-                                self.scene.quake_steps =
-                                    Some(SHINSOU_QUAKE_STEPS[self.quake_mode as usize].to_vec());
+                                self.scene.quake_steps = Some(
+                                    SHINSOU_QUAKE_STEPS[self.play.quake_mode as usize].to_vec(),
+                                );
                             }
                         }
                         3 => {
                             self.scene.quake_steps =
-                                Some(SHINSOU_QUAKE_STEPS[self.quake_mode as usize].to_vec());
+                                Some(SHINSOU_QUAKE_STEPS[self.play.quake_mode as usize].to_vec());
                         }
                         4 => {
                             self.scene.quake_ghost =
@@ -250,7 +252,7 @@ impl Runtime {
             1005 => {
                 if !self.scene_skip() {
                     self.scene.zoom = Some(120);
-                    self.then = Some(crate::host::FollowUp::FlushWhite);
+                    self.play.then = Some(crate::host::FollowUp::FlushWhite);
                     self.handled += 1;
                     return Some(Ok(self.transition(1, None)));
                 }
@@ -265,11 +267,11 @@ impl Runtime {
                                 .and_then(|f| self.assets.data(&f).ok())
                                 .map(|b| crate::games::apeiria::vo::parse(&b))
                                 .unwrap_or_default();
-                            self.vo_steps = steps;
+                            self.play.vo_steps = steps;
                         }
                         1 => {
-                            self.vo_steps.clear();
-                            self.vo_cancel = true;
+                            self.play.vo_steps.clear();
+                            self.play.vo_cancel = true;
                         }
                         _ => return None,
                     }
@@ -365,23 +367,23 @@ impl Runtime {
                 if let Some(ch) = scene.characters.get_mut(&c.int(1)) {
                     ch.face = c.str(2);
                 }
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
             }
             // Apply the changes over the longest time given.
             (2, 0) => {
-                let t = std::mem::take(&mut self.character_time);
+                let t = std::mem::take(&mut self.play.character_time);
                 self.handled += 1;
                 return Some(Ok(self.transition(t, None)));
             }
             // (time, slot): remove one.
             (3, 2) => {
                 scene.characters.remove(&c.int(1));
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
             }
             // (time): remove all.
             (4, 1) => {
                 scene.characters.clear();
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
             }
             // 13.5 and 13.6 push (slot, name): the script pushes slot
             // then name so the native pops name first. 13.5 redraws the
@@ -410,7 +412,8 @@ impl Runtime {
                 } else {
                     vec![(-p, 0), (p, 0), (0, 0), (0, 0)]
                 };
-                self.jolts
+                self.play
+                    .jolts
                     .push((c.int(2), crate::host::Jolt { steps, step_ms: 16 }));
             }
             // (y, x, slot): move the character by the offsets.
@@ -434,7 +437,8 @@ impl Runtime {
                 } else {
                     vec![(dx / 2, -6), (dx, 0), (dx, 0), (0, 0)]
                 };
-                self.jolts
+                self.play
+                    .jolts
                     .push((c.int(2), crate::host::Jolt { steps, step_ms: ms }));
             }
             // 13.11 (time, dy, dx, slot): 4-keyframe position shake
@@ -444,7 +448,8 @@ impl Runtime {
                 let dy = c.int(1);
                 let dx = c.int(2);
                 let steps = vec![(dx, -dy), (0, 0), (-dx, -dy), (0, 0)];
-                self.jolts
+                self.play
+                    .jolts
                     .push((c.int(3), crate::host::Jolt { steps, step_ms: ms }));
             }
             // 13.12 (alpha, ?, size, name, slot): create character with alpha.
@@ -600,7 +605,14 @@ mod tests {
             ],
         });
         assert_eq!(s.rt.scene.characters.get(&3).unwrap().alpha, 128);
-        assert_eq!(s.rt.jolts.iter().filter(|(slot, _)| *slot == 2).count(), 2);
+        assert_eq!(
+            s.rt.play
+                .jolts
+                .iter()
+                .filter(|(slot, _)| *slot == 2)
+                .count(),
+            2
+        );
 
         // 13.9 (layer, slot): depth override stored in scene.figures.
         s.rt.shinsounoise_character(&Call {
@@ -645,7 +657,7 @@ mod tests {
                 args: vec![Value::Int(2)],
             },
         );
-        assert_eq!(s.rt.quake_mode, 2);
+        assert_eq!(s.rt.play.quake_mode, 2);
         assert!(s.rt.scene.quake_ghost.is_some());
         s.rt.shinsounoise_game(
             &mut s.vm,
@@ -727,7 +739,7 @@ mod tests {
 
         // Game.1005: 1.2x zoom + FollowUp::FlushWhite.
         s.rt.scene.zoom = None;
-        s.rt.then = None;
+        s.rt.play.then = None;
         s.rt.shinsounoise_game(
             &mut s.vm,
             &Call {
@@ -737,7 +749,10 @@ mod tests {
             },
         );
         assert_eq!(s.rt.scene.zoom, Some(120));
-        assert!(matches!(s.rt.then, Some(crate::host::FollowUp::FlushWhite)));
+        assert!(matches!(
+            s.rt.play.then,
+            Some(crate::host::FollowUp::FlushWhite)
+        ));
 
         // Game.1009 reflects scene_skip().
         s.rt.xml_set("/Config/SceneSkip", 0);
@@ -836,7 +851,7 @@ mod tests {
                 args: vec![Value::Int(128), Value::Int(0x000000)],
             },
         );
-        assert_eq!(s.rt.shinsou_fx.dim_alpha, 128);
+        assert_eq!(s.rt.play.shinsou_fx.dim_alpha, 128);
         s.rt.shinsounoise_game(
             &mut s.vm,
             &Call {
@@ -845,7 +860,7 @@ mod tests {
                 args: vec![],
             },
         );
-        assert_eq!(s.rt.shinsou_fx.dim_alpha, 0);
+        assert_eq!(s.rt.play.shinsou_fx.dim_alpha, 0);
 
         // Game.997 / 1000: panel setup & clear.
         s.rt.shinsounoise_game(
@@ -857,7 +872,7 @@ mod tests {
             },
         );
         assert_eq!(
-            s.rt.shinsou_fx.table_file.as_deref(),
+            s.rt.play.shinsou_fx.table_file.as_deref(),
             Some("movement_table01.akb")
         );
         s.rt.shinsounoise_game(
@@ -868,7 +883,7 @@ mod tests {
                 args: vec![],
             },
         );
-        assert!(s.rt.shinsou_fx.table_file.is_none());
+        assert!(s.rt.play.shinsou_fx.table_file.is_none());
 
         // Game.999: sets background.
         s.rt.shinsounoise_game(
@@ -903,7 +918,7 @@ mod tests {
                 args: vec![],
             },
         );
-        assert_eq!(s.rt.shinsou_fx.brt_next, 0);
+        assert_eq!(s.rt.play.shinsou_fx.brt_next, 0);
 
         // Game.990 / 994 / 996 set their Pause states.
         s.rt.shinsounoise_game(
@@ -915,7 +930,7 @@ mod tests {
             },
         );
         assert_eq!(
-            s.rt.pause,
+            s.rt.play.pause,
             Some(crate::games::shinsounoise::Pause::Eyecatch(2).into())
         );
         s.rt.shinsounoise_game(
@@ -927,7 +942,7 @@ mod tests {
             },
         );
         assert_eq!(
-            s.rt.pause,
+            s.rt.play.pause,
             Some(crate::games::shinsounoise::Pause::Ability(1).into())
         );
         s.rt.shinsounoise_game(
@@ -939,7 +954,7 @@ mod tests {
             },
         );
         assert_eq!(
-            s.rt.pause,
+            s.rt.play.pause,
             Some(crate::games::shinsounoise::Pause::KeyHit.into())
         );
 

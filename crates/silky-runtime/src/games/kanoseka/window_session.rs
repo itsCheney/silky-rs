@@ -41,7 +41,7 @@ impl Session {
         let st = &self.rt.system.settings;
         let shift = st.window_top.map_or(0, |top| (top - TOP).min(0));
         let closed = !st.bar_open;
-        let folded = closed && !(self.ui.skip && !self.skip_to_choice);
+        let folded = closed && !(self.ui.skip && !self.play.skip_to_choice);
         if !self.ui.window.on {
             // The window opens as it was left.
             self.ui.window.on = true;
@@ -88,8 +88,8 @@ impl Session {
         if !self.kanoseka()
             || self.rt.system.settings.fixed_window
             || self.ui.window_hidden
-            || self.screen.is_some()
-            || self.dialog.is_some()
+            || self.play.screen.is_some()
+            || self.play.dialog.is_some()
             || self.state != State::Text
         {
             return;
@@ -136,8 +136,8 @@ impl Session {
     pub(crate) fn kanoseka_arrow(&mut self, key: Arrow) -> Option<(i32, i32)> {
         if !self.kanoseka()
             || self.state != State::Text
-            || self.screen.is_some()
-            || self.dialog.is_some()
+            || self.play.screen.is_some()
+            || self.play.dialog.is_some()
             || self.ui.window_hidden
         {
             return None;

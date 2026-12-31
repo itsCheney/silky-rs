@@ -124,13 +124,13 @@ impl Runtime {
         if c.sub != 0 {
             return None;
         }
-        self.roll_cut = false;
+        self.play.roll_cut = false;
         self.scene.text = None;
         self.scene.speaker_name = None;
         let picture = c.str(0).unwrap_or_else(|| "ending.akb".into());
         roll(&mut self.scene.effects, &picture);
-        self.roll_locked = vm.var_g(55).int() & CAN_SKIP == 0;
-        self.then = Some(FollowUp::EndRoll);
+        self.play.roll_locked = vm.var_g(55).int() & CAN_SKIP == 0;
+        self.play.then = Some(FollowUp::EndRoll);
         self.wait_for(Pause::Transition(Transition {
             ms: ROLL_MS as u32,
             rule: None,

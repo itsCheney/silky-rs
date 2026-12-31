@@ -3622,7 +3622,7 @@ pub fn draw(
 
 impl Session {
     pub(crate) fn open_shinsou_reasoning(&mut self) {
-        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+        self.play.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
             ShinsouScreen::Reasoning,
         )));
         self.ui.hover = None;
@@ -3633,13 +3633,13 @@ impl Session {
     }
 
     pub(crate) fn press_shinsou_reasoning(&mut self, id: i32) -> crate::Result<()> {
-        let exit = match &mut self.rt.shinsou_reasoning {
+        let exit = match &mut self.rt.play.shinsou_reasoning {
             Some(st) => st.press(&mut self.vm, id),
             None => true,
         };
         self.frame = None;
         if exit {
-            self.screen = None;
+            self.play.screen = None;
             self.ui.hover = None;
             self.ui.pressed = None;
             self.base = None;
@@ -3655,11 +3655,11 @@ impl Session {
         key: crate::games::apeiria::keys::Arrow,
     ) -> Option<Option<(i32, i32)>> {
         if !matches!(
-            self.screen,
+            self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
                 ShinsouScreen::Reasoning
             )))
-        ) || self.dialog.is_some()
+        ) || self.play.dialog.is_some()
         {
             return None;
         }
@@ -3669,6 +3669,7 @@ impl Session {
         };
         let to = self
             .rt
+            .play
             .shinsou_reasoning
             .as_ref()?
             .arrow(&self.vm, hover, key);
@@ -3679,7 +3680,7 @@ impl Session {
     }
 
     pub(crate) fn wheel_shinsou_reasoning(&mut self, up: bool) {
-        if let Some(st) = &mut self.rt.shinsou_reasoning {
+        if let Some(st) = &mut self.rt.play.shinsou_reasoning {
             if st.wheel(&self.vm, up) {
                 self.frame = None;
             }
@@ -3688,7 +3689,7 @@ impl Session {
 
     pub(crate) fn shinsou_reasoning_frame(&mut self) -> crate::Result<Canvas> {
         let mut canvas = self.renderer.canvas();
-        if let Some(st) = &self.rt.shinsou_reasoning {
+        if let Some(st) = &self.rt.play.shinsou_reasoning {
             draw(
                 &mut canvas,
                 &mut self.rt.assets,
@@ -4186,7 +4187,7 @@ mod tests {
             for _ in 0..5_000 {
                 let stop = s.vm.run(&mut s.rt, 200_000).unwrap();
                 match stop {
-                    Stop::Yield => match s.rt.pause.take() {
+                    Stop::Yield => match s.rt.play.pause.take() {
                         Some(Pause::Title) => break,
                         Some(Pause::Movie) => {
                             let answer = !s.rt.movie_answers_skip();
@@ -4225,7 +4226,7 @@ mod tests {
                     last_script = cur.to_string();
                 }
                 match stop {
-                    Stop::Yield => match s.rt.pause.take() {
+                    Stop::Yield => match s.rt.play.pause.take() {
                         Some(Pause::Text { .. }) => {
                             text_lines += 1;
                         }
@@ -4233,7 +4234,7 @@ mod tests {
                             s.rt.scene.effects.settle();
                         }
                         Some(Pause::Choice) => {
-                            let n = s.rt.choices.len().max(1);
+                            let n = s.rt.play.choices.len().max(1);
                             let key = (s.vm.pc(), n);
                             let entry = choice_cycle.entry(key).or_insert(0);
                             let pick = *entry % n;
@@ -4243,7 +4244,7 @@ mod tests {
                         Some(Pause::Game(GamePause::ShinsouNoise(ShinsouPause::Reasoning))) => {
                             reasoning_pauses += 1;
                             if reasoning_pauses > 500 {
-                                let ch = s.rt.shinsou_reasoning.as_ref().map(|r| r.chapter);
+                                let ch = s.rt.play.shinsou_reasoning.as_ref().map(|r| r.chapter);
                                 panic!(
                                     "{script}: stuck in reasoning ch={ch:?} g17={} g21={} g13={} g16={} b10={} b25={} b35={} b45={} b55={} b65={} b75={}",
                                     s.vm.var_g(17).int(),
@@ -4259,7 +4260,7 @@ mod tests {
                                     s.vm.var_b(75),
                                 );
                             }
-                            if let Some(st) = &mut s.rt.shinsou_reasoning {
+                            if let Some(st) = &mut s.rt.play.shinsou_reasoning {
                                 headless_step(st, &mut s.vm);
                             }
                             s.rt.answer_extras(&mut s.vm, 0);
@@ -4310,8 +4311,13 @@ mod tests {
                 if !last_script.eq_ignore_ascii_case(script)
                     && !last_script.eq_ignore_ascii_case("liblary.lib")
                     && text_lines > 0
-                    && s.rt.pause.is_none()
-                    && !s.rt.shinsou_reasoning.as_ref().is_some_and(|r| r.visible)
+                    && s.rt.play.pause.is_none()
+                    && !s
+                        .rt
+                        .play
+                        .shinsou_reasoning
+                        .as_ref()
+                        .is_some_and(|r| r.visible)
                 {
                     finished = true;
                     break;

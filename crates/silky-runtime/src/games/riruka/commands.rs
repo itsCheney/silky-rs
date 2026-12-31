@@ -34,7 +34,7 @@ impl Runtime {
         if ms == 0 {
             return Flow::Continue;
         }
-        self.pause = Some(Pause::Transition(Transition {
+        self.play.pause = Some(Pause::Transition(Transition {
             ms,
             rule: None,
             spin: None,
@@ -48,7 +48,7 @@ impl Runtime {
         let scene = &mut self.scene;
         match (c.command, c.sub, c.args.len()) {
             (cmd::SPEAKER, _, 1) if c.str(0).is_some() => scene.speaker_name = c.str(0),
-            (cmd::AUTO_SAVE, -1, 0) => self.auto_save = true,
+            (cmd::AUTO_SAVE, -1, 0) => self.play.auto_save = true,
             (cmd::TITLE, _, _) => return self.wait_for(Pause::Title),
             (cmd::CG_MODE, _, _) => return self.wait_for(Pause::Extras(Extras::Gallery)),
             (cmd::SCENE_MODE, _, _) => return self.wait_for(Pause::Extras(Extras::Scenes)),
@@ -61,7 +61,7 @@ impl Runtime {
                         "character load without a name",
                     )));
                 };
-                self.character_time = self.character_time.max(c.int(2));
+                self.play.character_time = self.play.character_time.max(c.int(2));
                 let character = Character {
                     body,
                     face: None,
@@ -74,7 +74,7 @@ impl Runtime {
             }
             // (time, slot): the character fades out, at the next apply.
             (crate::games::cmd::CHARACTER, 19, 2) => {
-                self.character_time = self.character_time.max(c.int(0));
+                self.play.character_time = self.play.character_time.max(c.int(0));
                 scene.characters.remove(&c.int(1));
             }
             // (y, x, name): a close-up, a piece of a larger picture.
@@ -149,9 +149,9 @@ impl Runtime {
             (crate::games::cmd::CHARACTER, 18, _) => {}
             (crate::games::cmd::PORTRAIT, 18, _) => {}
             (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {
-                if self.jump_scene_skip {
-                    self.jump_scene_skip = false;
-                    self.jump_stopped = true;
+                if self.play.jump_scene_skip {
+                    self.play.jump_scene_skip = false;
+                    self.play.jump_stopped = true;
                 }
             }
             // A debugging command of the start up script writes a file.

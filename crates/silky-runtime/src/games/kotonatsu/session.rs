@@ -16,7 +16,7 @@ impl Session {
         let vm = &self.vm;
         self.ui.koto = Some(Title::new(
             self.ui.clock,
-            self.rt.k1_title_extras,
+            self.rt.play.k1_title_extras,
             |i| vm.var_b(i),
             &self.rt.assets,
         ));
@@ -27,8 +27,8 @@ impl Session {
     pub(crate) fn koto_title_up(&self) -> bool {
         self.ui.title.is_some()
             && self.ui.koto.is_some()
-            && self.screen.is_none()
-            && self.dialog.is_none()
+            && self.play.screen.is_none()
+            && self.play.dialog.is_none()
     }
 
     /// The leaves drift and the menu moves; once it stands still the

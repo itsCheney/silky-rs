@@ -119,7 +119,7 @@ impl Session {
     }
 
     fn kn_menu(&mut self) -> Option<&mut MenuScreen> {
-        match &mut self.screen {
+        match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => Some(m),
             _ => None,
         }
@@ -137,11 +137,12 @@ impl Session {
         // A right click set to a page that cannot open goes to the settings.
         let page = match page {
             Page::Save
-                if self.screen.is_none() && !(self.can_save_here() && self.saves.is_some()) =>
+                if self.play.screen.is_none()
+                    && !(self.can_save_here() && self.saves.is_some()) =>
             {
                 Page::Config
             }
-            Page::Load if self.screen.is_none() && !self.ui.has_saves => Page::Config,
+            Page::Load if self.play.screen.is_none() && !self.ui.has_saves => Page::Config,
             p => p,
         };
         match page {
@@ -151,8 +152,8 @@ impl Session {
         }
         // The thumbnail of a save made here.
         if page == Page::Save || page == Page::Load {
-            if self.thumb.is_none() && self.can_save_here() {
-                self.thumb = self.scene_thumb().ok();
+            if self.play.thumb.is_none() && self.can_save_here() {
+                self.play.thumb = self.scene_thumb().ok();
             }
         }
         if !settings_page(page) {
@@ -171,7 +172,7 @@ impl Session {
         } else {
             let from_title = self.state == State::Title;
             let screen = MenuScreen::new(page, TABLES.grid(), clock, from_title);
-            self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(screen))));
+            self.play.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(screen))));
             self.kn_enter(page);
             if let Some(m) = self.kn_menu() {
                 m.kn.title_help = from_title;
@@ -254,7 +255,8 @@ impl Session {
 
     pub(crate) fn kn_hit(&self, x: i32, y: i32) -> Option<Button> {
         let sys = self.ap_system.as_ref()?;
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.play.screen
+        else {
             return None;
         };
         if m.anim.is_some() {
@@ -351,7 +353,7 @@ impl Session {
                         self.family_refresh();
                     }
                     saveload::Click::LoadNow(slot) => {
-                        self.thumb = None;
+                        self.play.thumb = None;
                         self.load(&slot)?;
                     }
                     saveload::Click::Ask(action) => self.ask(action)?,
@@ -396,18 +398,18 @@ impl Session {
             backlog::ids::PAGE_UP => to = Some(step(backlog::ROWS as isize)),
             backlog::ids::PAGE_DOWN => to = Some(step(-(backlog::ROWS as isize))),
             backlog::ids::PLAY_MARKED => {
-                if self.playing_marked {
-                    self.playing_marked = false;
-                    self.voice_queue.clear();
+                if self.play.playing_marked {
+                    self.play.playing_marked = false;
+                    self.play.voice_queue.clear();
                     self.rt.stop_sound_voice();
                 } else {
-                    self.voice_queue = self
+                    self.play.voice_queue = self
                         .log
                         .iter()
                         .filter(|e| e.marked)
                         .filter_map(|e| e.voice.clone())
                         .collect();
-                    self.playing_marked = true;
+                    self.play.playing_marked = true;
                 }
             }
             _ => {}
@@ -425,8 +427,8 @@ impl Session {
         let Some(file) = self.log.get(i).and_then(|e| e.voice.clone()) else {
             return Ok(());
         };
-        self.voice_queue.clear();
-        self.playing_marked = false;
+        self.play.voice_queue.clear();
+        self.play.playing_marked = false;
         if let Some(m) = self.kn_menu() {
             m.kn.log.playing = Some(i);
         }
@@ -438,7 +440,7 @@ impl Session {
         let marked: Vec<usize> = (0..self.log.len())
             .filter(|&i| self.log[i].marked && self.log[i].voice.is_some())
             .collect();
-        let k = marked.len().checked_sub(self.voice_queue.len() + 1)?;
+        let k = marked.len().checked_sub(self.play.voice_queue.len() + 1)?;
         marked.get(k).copied()
     }
 
@@ -494,7 +496,8 @@ impl Session {
             skip: self.ui.skip,
             auto: self.ui.auto,
         };
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.play.screen
+        else {
             return;
         };
         if m.anim.is_some() {
@@ -524,7 +527,8 @@ impl Session {
         let Some(sys) = &self.ap_system else {
             return false;
         };
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.play.screen
+        else {
             return false;
         };
         let Some(id) = m.dragging else {
@@ -607,16 +611,17 @@ impl Session {
 
     pub(crate) fn kn_tick(&mut self, before: u64) -> Result<()> {
         let clock = self.ui.clock;
-        let marked = match self.playing_marked {
+        let marked = match self.play.playing_marked {
             true => self.kn_marked_playing(),
             false => None,
         };
         let len = self.log.len();
         let hovered = self.ui.hover;
-        let asking = self.dialog.is_some();
+        let asking = self.play.dialog.is_some();
         let st = &self.rt.system.settings;
         let (typewriter, speed) = (st.typewriter, st.text_speed);
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.play.screen
+        else {
             return Ok(());
         };
         if hovered.is_some() {
@@ -675,10 +680,11 @@ impl Session {
     pub(crate) fn kn_frame(&mut self) -> Result<Canvas> {
         let under = self.game_frame()?;
         let mut ui = self.ui.clone();
-        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.play.screen
+        else {
             return Ok(under);
         };
-        if self.dialog.is_some() {
+        if self.play.dialog.is_some() {
             ui.hover = m.kn.clicked;
         }
         if m.kn.clicked.is_some() && ui.hover == m.kn.clicked {
@@ -689,11 +695,11 @@ impl Session {
             }
         }
         let gate = self.family_gate(m.from_title);
-        let marked = match self.playing_marked {
+        let marked = match self.play.playing_marked {
             true => self.kn_marked_playing(),
             false => None,
         };
-        let playing_marked = self.playing_marked;
+        let playing_marked = self.play.playing_marked;
         let voice_playing = self.rt.voice_playing();
         let Some(sys) = &self.ap_system else {
             return Ok(under);
