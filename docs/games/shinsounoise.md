@@ -37,6 +37,7 @@ What a bullet does not call compared has not been compared with the original.
 - Full start-to-ending playthroughs of every route, and comparison with a trace of the original.
 - `Game.1003`, `Game.1010` (writes a zero-filled init file) and `Game.1011` (`CFuncSelect`, unused by the scripts) do nothing.
 - `Game.1001` (`CSketchIn01` to `06`) is tracked, but its panel art is not drawn; subs other than 0 and 5 are reported.
+- `Game.1006.10` does nothing here; what it does in the program has not been traced.
 - `Game.111.10` to `14` (board animations) are not carried out and are reported.
 - `Game.960.1` and `960.4` are not carried out: they are reported and give 0.
 - Settings screen: the sample window's ground is a flat colour (151, 238, 241, measured; its source picture was not found), and the help line uses the runtime's font (the original's is a pixel smaller).

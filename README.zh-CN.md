@@ -8,7 +8,7 @@
 
 用 Rust 重新实现的跨平台 Silky's 引擎（SILKY'S PLUS 与 elf 自 2014 年起使用的 "Silky Engine"）。
 
-**进度：** 仍在开发中。目前有十二款游戏可以运行，完成度不一，见 [docs/games.zh-CN.md](docs/games.zh-CN.md)。其他 Silky Engine 游戏尚未测试。
+**进度：** 仍在开发中。目前有十四款游戏可以运行，完成度不一，见 [docs/games.zh-CN.md](docs/games.zh-CN.md)。其他 Silky Engine 游戏尚未测试。
 
 ## 截图
 

@@ -381,6 +381,6 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `1007.0(file)`, `1007.1` | | Voice-synced `.vo` pictures (792-byte records); skipped when `/Config/SceneSkip` is 1 | Read |
 | `1008(kind, op)` | | Background/screen effect kinds 0 to 7 (op `0` start, `1` stop, `2` clear all); every op is skipped when `/Config/SceneSkip` is 1 | Read |
 | `1009` | 1 or 0 | Asks whether `/Config/SceneSkip` is active | Read |
+| `960`, `1003`, `1010`, `1011` | | Extras, engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass; `960.1` and `960.4` give a result, not done (reported, 0) | Read |
 
 Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5` and `Save.6` keep and give back records of the script's `H` variables. The scripts note each effect that stays up this way, and the library script starts them again after a load.
-| `960`, `1003`, `1010`, `1011` | | Extras, engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass; `960.1` and `960.4` give a result, not done (reported, 0) | Read |
