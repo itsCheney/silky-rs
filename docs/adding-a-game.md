@@ -12,7 +12,7 @@ Point the runner at the folder:
 silky-run snap <game folder> --out snaps --font <font> --lines 0,10,100
 ```
 
-A folder without a known program file runs as a game not known yet: the engine classes and the common `Game` commands work, and every call nobody handles is listed at the end with how often it came. The list is the to-do list. If the scripts or images do not decode, the formats come first (`silky-tool` inspects archives, scripts and images, see [cli.md](running.md#silky-tool)).
+A folder without a known program file runs as a game not known yet: the engine classes and the common `Game` commands work, and every call nobody handles is listed at the end with how often it came. The list is the to-do list. If the scripts or images do not decode, the formats come first (`silky-tool` inspects archives, scripts and images, see [running.md](running.md#silky-tool)).
 
 ## 2. Give it a name
 
