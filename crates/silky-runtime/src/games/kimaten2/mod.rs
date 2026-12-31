@@ -214,7 +214,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout,
     defaults: crate::games::plain_defaults,
-    voice_group: crate::system::Settings::voice_group_of_kimaten2,
+    voice_group: voice_group_of,
     nothing_to_do: |_, _| false,
 };
 
@@ -232,5 +232,23 @@ pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayo
         wide_advance: 28.0 / 24.0,
         edge: crate::render::TextEdge::Outline,
         cells: false,
+    }
+}
+
+/// Voice group in きまぐれテンプテーション2 (`k2a0001.ogg`): the third
+/// letter names the speaker. Groups follow the sound page: アンネリーゼ,
+/// コハル, 美代, 千代, みりあ, 花音, 晶, キルト, others. Letters matched to
+/// names by the speaker shown after each voice in a trace.
+pub(crate) fn voice_group_of(file: &str) -> usize {
+    match file.as_bytes().get(2).map(u8::to_ascii_lowercase) {
+        Some(b'a') => 0,
+        Some(b'b') => 1,
+        Some(b'c') => 2,
+        Some(b'd') => 3,
+        Some(b'f') => 4,
+        Some(b'g') => 5,
+        Some(b'h') => 6,
+        Some(b'e') => 7,
+        _ => 8,
     }
 }

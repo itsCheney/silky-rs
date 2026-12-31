@@ -309,6 +309,18 @@ pub(crate) fn defaults(s: &mut crate::system::Settings) {
     s.cut_voice = false;
 }
 
+/// Voice group in 同級生 Remake: the first letter names the speaker.
+/// The sound page's fourteen characters have the letters of their
+/// sample voices (`v9998.ogg` and on, listed in the executable in page
+/// order); every other letter is the last group.
+pub(crate) fn voice_group_of(file: &str) -> usize {
+    const LETTERS: &[u8] = b"vlpmqtgneuojcd";
+    file.as_bytes()
+        .first()
+        .and_then(|c| LETTERS.iter().position(|l| *l == c.to_ascii_lowercase()))
+        .unwrap_or(crate::system::VOICE_GROUP_SLOTS - 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -353,6 +365,6 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (1920, 1080),
     text_layout: crate::games::fuyukuru::text_layout,
     defaults,
-    voice_group: crate::system::Settings::voice_group_of_doukyuusei,
+    voice_group: voice_group_of,
     nothing_to_do: commands::nothing_to_do,
 };

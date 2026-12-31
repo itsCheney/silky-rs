@@ -66,7 +66,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
     defaults,
-    voice_group: crate::system::Settings::voice_group_of_shinsounoise,
+    voice_group: voice_group_of,
     nothing_to_do: commands::nothing_to_do,
 };
 
@@ -91,4 +91,19 @@ pub(crate) fn defaults(s: &mut crate::system::Settings) {
     s.effects = 0.9;
     s.voice = 1.0;
     s.cut_voice = false;
+}
+
+/// Voice group in シンソウノイズ (`sn_a0000.ogg`): the letter after
+/// `sn_` names the speaker in sound page order (雪本さくら a, 桃園萌花
+/// b, 風間夏希 c, 黒月沙彩 d, 大鳥百合子 e, 高永瞬太 f, 北上陽一 g,
+/// 清川ひかり h, その他男性 v, その他女性 w, 心の声 i); any other
+/// letter is a group of its own that is always on.
+pub(crate) fn voice_group_of(file: &str) -> usize {
+    match file.as_bytes().get(3).map(u8::to_ascii_lowercase) {
+        Some(c @ b'a'..=b'h') => (c - b'a') as usize,
+        Some(b'v') => 8,
+        Some(b'w') => 9,
+        Some(b'i') => 10,
+        _ => 11,
+    }
 }

@@ -247,51 +247,6 @@ impl Settings {
             _ => VOICE_GROUPS - 1,
         }
     }
-
-    /// Voice group in 同級生 Remake: the first letter names the speaker.
-    /// The sound page's fourteen characters have the letters of their
-    /// sample voices (`v9998.ogg` and on, listed in the executable in page
-    /// order); every other letter is the last group.
-    pub fn voice_group_of_doukyuusei(file: &str) -> usize {
-        const LETTERS: &[u8] = b"vlpmqtgneuojcd";
-        file.as_bytes()
-            .first()
-            .and_then(|c| LETTERS.iter().position(|l| *l == c.to_ascii_lowercase()))
-            .unwrap_or(VOICE_GROUP_SLOTS - 1)
-    }
-
-    /// Voice group in シンソウノイズ (`sn_a0000.ogg`): the letter after
-    /// `sn_` names the speaker in sound page order (雪本さくら a, 桃園萌花
-    /// b, 風間夏希 c, 黒月沙彩 d, 大鳥百合子 e, 高永瞬太 f, 北上陽一 g,
-    /// 清川ひかり h, その他男性 v, その他女性 w, 心の声 i); any other
-    /// letter is a group of its own that is always on.
-    pub fn voice_group_of_shinsounoise(file: &str) -> usize {
-        match file.as_bytes().get(3).map(u8::to_ascii_lowercase) {
-            Some(c @ b'a'..=b'h') => (c - b'a') as usize,
-            Some(b'v') => 8,
-            Some(b'w') => 9,
-            Some(b'i') => 10,
-            _ => 11,
-        }
-    }
-
-    /// Voice group in きまぐれテンプテーション2 (`k2a0001.ogg`): the third
-    /// letter names the speaker. Groups follow the sound page: アンネリーゼ,
-    /// コハル, 美代, 千代, みりあ, 花音, 晶, キルト, others. Letters matched to
-    /// names by the speaker shown after each voice in a trace.
-    pub fn voice_group_of_kimaten2(file: &str) -> usize {
-        match file.as_bytes().get(2).map(u8::to_ascii_lowercase) {
-            Some(b'a') => 0,
-            Some(b'b') => 1,
-            Some(b'c') => 2,
-            Some(b'd') => 3,
-            Some(b'f') => 4,
-            Some(b'g') => 5,
-            Some(b'h') => 6,
-            Some(b'e') => 7,
-            _ => 8,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -378,12 +333,12 @@ mod tests {
         assert_eq!(Settings::voice_group_of("va0001.ogg"), 0);
         assert_eq!(Settings::voice_group_of("VI0040.ogg"), 8);
         assert_eq!(Settings::voice_group_of("vk0145a.ogg"), 9);
-        assert_eq!(Settings::voice_group_of_kimaten2("K2E0001.OGG"), 7);
-        assert_eq!(Settings::voice_group_of_kimaten2("k2x0001.ogg"), 8);
-        assert_eq!(Settings::voice_group_of_doukyuusei("V0029.OGG"), 0);
-        assert_eq!(Settings::voice_group_of_doukyuusei("d9998.ogg"), 13);
-        assert_eq!(Settings::voice_group_of_doukyuusei("X0001.ogg"), 14);
-        assert_eq!(Settings::voice_group_of_doukyuusei("i9998.ogg"), 14);
+        assert_eq!(crate::games::kimaten2::voice_group_of("K2E0001.OGG"), 7);
+        assert_eq!(crate::games::kimaten2::voice_group_of("k2x0001.ogg"), 8);
+        assert_eq!(crate::games::doukyuusei::voice_group_of("V0029.OGG"), 0);
+        assert_eq!(crate::games::doukyuusei::voice_group_of("d9998.ogg"), 13);
+        assert_eq!(crate::games::doukyuusei::voice_group_of("X0001.ogg"), 14);
+        assert_eq!(crate::games::doukyuusei::voice_group_of("i9998.ogg"), 14);
     }
 
     #[test]
