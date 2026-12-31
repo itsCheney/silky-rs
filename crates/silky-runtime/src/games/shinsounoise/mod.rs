@@ -68,6 +68,8 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults,
     voice_group: voice_group_of,
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
+    save_records: true,
+    after_load,
     nothing_to_do: commands::nothing_to_do,
 };
 
@@ -107,4 +109,11 @@ pub(crate) fn voice_group_of(file: &str) -> usize {
         Some(b'i') => 10,
         _ => 11,
     }
+}
+
+/// A loaded state: the stage effects are started again by the scripts.
+fn after_load(rt: &mut crate::host::Runtime, vm: &mut silky_vm::Vm) {
+    // A state kept in memory (a jump back) still has its sprites.
+    rt.scene.effects = Default::default();
+    rt.shinsou_load(vm);
 }

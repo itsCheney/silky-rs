@@ -64,6 +64,11 @@ pub(crate) struct Spec {
     /// another in [`SystemData::global_bytes`](crate::system::SystemData).
     /// Changing a range moves the saved bytes: players could lose progress.
     pub global_bytes: &'static [Range<usize>],
+    /// The scripts keep records of their own saves (`SAVE` calls, see
+    /// [`crate::store`]).
+    pub save_records: bool,
+    /// What a loaded state still needs, the VM included.
+    pub after_load: fn(&mut Runtime, &mut Vm),
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
@@ -103,6 +108,8 @@ const UNKNOWN: Spec = Spec {
     defaults: plain_defaults,
     voice_group: Settings::voice_group_of,
     global_bytes: &[],
+    save_records: false,
+    after_load: |_, _| {},
     nothing_to_do: |_, _| false,
 };
 

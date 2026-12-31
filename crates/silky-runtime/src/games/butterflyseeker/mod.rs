@@ -57,5 +57,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults: |s| crate::games::apeiria::system::tables::BUTTERFLYSEEKER.defaults(s),
     voice_group: crate::system::Settings::voice_group_of,
     global_bytes: &[],
+    save_records: true,
+    after_load: |_, _| {},
     nothing_to_do: commands::nothing_to_do,
 };

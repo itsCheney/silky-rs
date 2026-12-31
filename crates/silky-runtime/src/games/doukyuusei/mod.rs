@@ -370,5 +370,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     // reel and music flags (4000 to 6999); the walking maps keep their own
     // state from 1700 and 7088 on.
     global_bytes: &[1720..1900, 4000..7000],
+    save_records: false,
+    after_load: |_, _| {},
     nothing_to_do: commands::nothing_to_do,
 };

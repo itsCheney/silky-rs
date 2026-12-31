@@ -216,6 +216,8 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults: crate::games::plain_defaults,
     voice_group: voice_group_of,
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
+    save_records: false,
+    after_load: |_, _| {},
     nothing_to_do: |_, _| false,
 };
 

@@ -877,11 +877,7 @@ impl Runtime {
         // The effects' sprites are not saved, so what was noted about them
         // goes too.
         self.shinsou_fx.reset();
-        if self.assets.game().title == Title::ShinsouNoise {
-            // A state kept in memory (a jump back) still has its sprites.
-            self.scene.effects = Default::default();
-            self.shinsou_load(vm);
-        }
+        (crate::games::spec(self.assets.game().title).after_load)(self, vm);
         self.shinsou_reasoning = state.reasoning;
         Ok(())
     }
@@ -1960,7 +1956,7 @@ impl Host for Runtime {
                         return Ok(Flow::Continue);
                     }
                 }
-                if class == SAVE && (title.is_butterfly() || title == Title::ShinsouNoise) {
+                if class == SAVE && crate::games::spec(title).save_records {
                     if let Some(r) = self.scene.store.records_call(vm, sub, &args) {
                         if let Some(v) = r {
                             vm.push(v);

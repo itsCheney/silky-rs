@@ -33,6 +33,8 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults: |s| system::tables::APEIRIA.defaults(s),
     voice_group: crate::system::Settings::voice_group_of,
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
+    save_records: false,
+    after_load: |_, _| {},
     nothing_to_do: commands::nothing_to_do,
 };
 
