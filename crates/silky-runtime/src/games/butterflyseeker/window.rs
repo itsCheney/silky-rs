@@ -300,6 +300,22 @@ pub fn wrap(para: &str, width: f32, advance: impl Fn(char) -> f32) -> Vec<String
     lines
 }
 
+/// バタフライシーカー: the text box of the executable (27 cells
+/// of 28 pixels, lines 40 apart), bold with a black edge; not
+/// compared under Wine yet.
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: TEXT_LEFT,
+        baseline: TEXT_BASELINE,
+        width: TEXT_WIDTH,
+        line: TEXT_LINE,
+        size: 24.0,
+        wide_advance: TEXT_CELL / 24.0,
+        edge: crate::render::TextEdge::Outline,
+        cells: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

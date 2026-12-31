@@ -472,6 +472,22 @@ impl Balloon {
     }
 }
 
+/// なないろリンカネーション: measured under Wine, 28 pixel cells
+/// from x = 258, the first line's glyphs on rows 618..637 and
+/// lines 32 apart; a line holds 31 cells (the executable's box).
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: TEXT_LEFT,
+        baseline: TEXT_BASELINE,
+        width: TEXT_WIDTH,
+        line: TEXT_LINE,
+        size: 24.0,
+        wide_advance: TEXT_CELL / 24.0,
+        edge: crate::render::TextEdge::Outline,
+        cells: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

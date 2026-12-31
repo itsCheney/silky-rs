@@ -163,3 +163,18 @@ impl Bar {
         Ok(())
     }
 }
+
+/// リルカは幾重に夜を彩る, under Wine: the same cells and shadow,
+/// from further left, lines 40 apart.
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: 219.0,
+        baseline: 583.0,
+        width: 61.0 * 14.0,
+        line: 40.0,
+        size: 24.0,
+        wide_advance: 28.0 / 24.0,
+        edge: crate::render::TextEdge::Drop,
+        cells: true,
+    }
+}

@@ -212,5 +212,23 @@ pub enum Screen {
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    text_layout,
     nothing_to_do: |_, _| false,
 };
+
+/// Measured on PC screenshots of the Chinese patch and under
+/// Wine: 24 pixel glyphs every 28 pixels from x = 180, lines 36
+/// pixels apart, bold with a black edge. The line length is not
+/// measured yet.
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: window::TEXT_LEFT,
+        baseline: window::TEXT_BASELINE,
+        width: 30.0 * 28.0,
+        line: 36.0,
+        size: 24.0,
+        wide_advance: 28.0 / 24.0,
+        edge: crate::render::TextEdge::Outline,
+        cells: false,
+    }
+}

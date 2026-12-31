@@ -318,6 +318,30 @@ pub fn char_wait(st: &crate::system::Settings, c: char) -> u64 {
     ((1.0 - st.text_speed.clamp(0.0, 1.0)) * 150.0) as u64 + if stop { 300 } else { 0 }
 }
 
+/// 先輩が私の妄想にドージンする: measured under Wine, 28 pixel
+/// cells from x = 180, lines 36 apart, a line of 33 cells
+/// (the shared layout's rows and shadow).
+pub(crate) fn text_layout(language: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: TEXT_LEFT,
+        baseline: if language == crate::assets::Language::Japanese {
+            585.0
+        } else {
+            577.0
+        },
+        width: TEXT_WIDTH,
+        line: if language == crate::assets::Language::Japanese {
+            36.0
+        } else {
+            28.0
+        },
+        size: 24.0,
+        wide_advance: 28.0 / 24.0,
+        edge: crate::render::TextEdge::Drop,
+        cells: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

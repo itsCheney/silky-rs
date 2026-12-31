@@ -493,6 +493,22 @@ fn draw_tooltip(
     });
 }
 
+/// シンソウノイズ: Font.0(30, 30) cells; the text box starts at
+/// (205, 537) and the first line's ink rows are 547 to 569 on
+/// the original's screen. A line holds 35 cells (1050 pixels).
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: 205.0,
+        baseline: 569.0,
+        width: 35.0 * 30.0,
+        line: 30.0,
+        size: 28.0,
+        wide_advance: 30.0 / 28.0,
+        edge: crate::render::TextEdge::Drop,
+        cells: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

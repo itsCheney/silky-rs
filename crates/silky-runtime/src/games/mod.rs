@@ -33,9 +33,10 @@ use silky_format::map::MapFile;
 use silky_vm::native::GAME;
 use silky_vm::{Flow, Value, Vm};
 
-use crate::assets::localized_name;
+use crate::assets::{localized_name, Language};
 use crate::canvas::Canvas;
 use crate::host::{host_error, Extras, Jolt, Pause, Runtime};
+use crate::render::TextLayout;
 use crate::scene::Character;
 use crate::screens::Screen;
 use crate::session::Session;
@@ -49,6 +50,8 @@ use crate::Result;
 pub(crate) struct Spec {
     /// The size the game lays its screen out in.
     pub screen: (u32, u32),
+    /// Where the message text goes, by language.
+    pub text_layout: fn(Language) -> TextLayout,
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
@@ -76,6 +79,7 @@ pub(crate) fn spec(title: Title) -> &'static Spec {
 /// A game not known yet.
 const UNKNOWN: Spec = Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    text_layout: fuyukuru::text_layout,
     nothing_to_do: |_, _| false,
 };
 
@@ -826,5 +830,45 @@ mod tests {
         // Names with no number are all the same character.
         assert_eq!(id("ch08_02_03.akb"), id("ch11_01_00.akb"));
         assert_ne!(id("ch01_01_00.akb"), id("ch02_01_00.akb"));
+    }
+}
+
+#[cfg(test)]
+mod spec_tests {
+    use super::*;
+
+    #[test]
+    fn spec_matches_old_text_layout() {
+        use Title::*;
+        for t in [
+            Fuyukuru,
+            Kimaten1,
+            Kimaten2,
+            Apeiria,
+            Casablanca,
+            Doukyuusei,
+            Nanairo,
+            Doujin,
+            ButterflySeeker,
+            ChaosNightmare,
+            Kotonatsu,
+            Kanoseka,
+            Riruka,
+            ShinsouNoise,
+            Unknown,
+        ] {
+            for l in [
+                Language::English,
+                Language::SimplifiedChinese,
+                Language::TraditionalChinese,
+                Language::Japanese,
+            ] {
+                assert_eq!(
+                    format!("{:?}", (spec(t).text_layout)(l)),
+                    format!("{:?}", TextLayout::for_title(t, l)),
+                    "{t:?} {l:?}"
+                );
+            }
+        }
     }
 }

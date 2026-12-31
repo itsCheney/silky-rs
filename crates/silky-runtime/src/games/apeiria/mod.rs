@@ -29,5 +29,24 @@ pub const REPLAY_VAR: usize = 69;
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
+    text_layout,
     nothing_to_do: commands::nothing_to_do,
 };
+
+/// Measured under Wine: glyphs about 24 pixels tall in 28-pixel
+/// cells (Font.0(28, 28)) from x = 152 (the full-width space
+/// that starts most lines ends at 180), lines 42 apart, 30 cells
+/// to a line and closing marks past that. Messages of four lines
+/// have smaller cells (see `sized`).
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: 152.0,
+        baseline: 598.0,
+        width: 30.0 * 28.0,
+        line: 42.0,
+        size: 24.0,
+        wide_advance: 28.0 / 24.0,
+        edge: crate::render::TextEdge::Outline,
+        cells: true,
+    }
+}

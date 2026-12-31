@@ -52,6 +52,22 @@ pub fn portrait_window(body: &str) -> (u32, u32, u32, u32) {
     (l, t, 1024, 1024)
 }
 
+/// 言の葉舞い散る夏の風鈴: 景の海のアペイリア's text box with cells
+/// of 28 pixels and lines 40 apart, as its scripts set; the first
+/// line's glyphs are on rows 576..598 under Wine.
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: 152.0,
+        baseline: 596.0,
+        width: 30.0 * 28.0,
+        line: 40.0,
+        size: 24.0,
+        wide_advance: 28.0 / 24.0,
+        edge: crate::render::TextEdge::Outline,
+        cells: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

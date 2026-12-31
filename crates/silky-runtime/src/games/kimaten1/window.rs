@@ -467,6 +467,22 @@ fn slide_offset(opening: bool, elapsed: u64, way: i32) -> Option<i32> {
     Some(if opening { way - down } else { down } as i32)
 }
 
+/// きまぐれテンプテーション: the text box starts at x = 280, 28
+/// pixel cells, lines 36 apart (the executable's box); the first
+/// line's kana rows sit at 582..602 under Wine.
+pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayout {
+    crate::render::TextLayout {
+        left: TEXT_LEFT,
+        baseline: TEXT_BASELINE,
+        width: TEXT_WIDTH,
+        line: TEXT_LINE,
+        size: 24.0,
+        wide_advance: TEXT_CELL / 24.0,
+        edge: crate::render::TextEdge::Outline,
+        cells: true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
