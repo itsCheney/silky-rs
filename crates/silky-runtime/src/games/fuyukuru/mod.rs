@@ -11,6 +11,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout,
     defaults: crate::games::plain_defaults,
+    voice_group: crate::system::Settings::voice_group_of,
     nothing_to_do: commands::nothing_to_do,
 };
 

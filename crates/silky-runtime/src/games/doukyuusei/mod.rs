@@ -353,5 +353,6 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (1920, 1080),
     text_layout: crate::games::fuyukuru::text_layout,
     defaults,
+    voice_group: crate::system::Settings::voice_group_of_doukyuusei,
     nothing_to_do: commands::nothing_to_do,
 };

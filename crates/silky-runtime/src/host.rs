@@ -1477,21 +1477,7 @@ impl Runtime {
         let gain = match bus {
             Bus::Voice => {
                 let st = &self.system.settings;
-                let group = match self.assets.game().title {
-                    silky_format::game::Title::Kimaten2 => {
-                        crate::system::Settings::voice_group_of_kimaten2(file)
-                    }
-                    silky_format::game::Title::Doukyuusei => {
-                        crate::system::Settings::voice_group_of_doukyuusei(file)
-                    }
-                    silky_format::game::Title::Riruka => {
-                        crate::games::riruka::settings::voice_group_of(file)
-                    }
-                    silky_format::game::Title::ShinsouNoise => {
-                        crate::system::Settings::voice_group_of_shinsounoise(file)
-                    }
-                    _ => crate::system::Settings::voice_group_of(file),
-                };
+                let group = old_voice_group(self.assets.game().title, file);
                 let group = match family {
                     Some(t) => t.voice_of(file),
                     None => Some(group),
@@ -2128,6 +2114,22 @@ fn scene_skip_on(values: &HashMap<String, i32>, jump: bool) -> bool {
 /// Whether the configuration values hold the scene skip setting on.
 fn scene_skip_set(values: &HashMap<String, i32>) -> bool {
     values.get("/Config/SceneSkip") == Some(&1)
+}
+
+pub(crate) fn old_voice_group(title: silky_format::game::Title, file: &str) -> usize {
+    match title {
+        silky_format::game::Title::Kimaten2 => {
+            crate::system::Settings::voice_group_of_kimaten2(file)
+        }
+        silky_format::game::Title::Doukyuusei => {
+            crate::system::Settings::voice_group_of_doukyuusei(file)
+        }
+        silky_format::game::Title::Riruka => crate::games::riruka::settings::voice_group_of(file),
+        silky_format::game::Title::ShinsouNoise => {
+            crate::system::Settings::voice_group_of_shinsounoise(file)
+        }
+        _ => crate::system::Settings::voice_group_of(file),
+    }
 }
 
 #[cfg(test)]

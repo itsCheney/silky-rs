@@ -55,6 +55,9 @@ pub(crate) struct Spec {
     pub text_layout: fn(Language) -> TextLayout,
     /// Changes the shared settings into those of a new install.
     pub defaults: fn(&mut Settings),
+    /// The voice slider of the sound page a voice file belongs to, by its
+    /// name. The family games' own tables come first where they have one.
+    pub voice_group: fn(&str) -> usize,
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
@@ -92,6 +95,7 @@ const UNKNOWN: Spec = Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: fuyukuru::text_layout,
     defaults: plain_defaults,
+    voice_group: Settings::voice_group_of,
     nothing_to_do: |_, _| false,
 };
 
@@ -842,5 +846,50 @@ mod tests {
         // Names with no number are all the same character.
         assert_eq!(id("ch08_02_03.akb"), id("ch11_01_00.akb"));
         assert_ne!(id("ch01_01_00.akb"), id("ch02_01_00.akb"));
+    }
+}
+
+#[cfg(test)]
+mod spec_tests {
+    use super::*;
+
+    #[test]
+    fn spec_matches_old_voice_group() {
+        use Title::*;
+        let chars: Vec<char> = "abcdefghijklmnopqrstuvwxyzBJKVW0_".chars().collect();
+        let mut names = vec![String::new()];
+        for _ in 0..4 {
+            names = names
+                .iter()
+                .flat_map(|n| chars.iter().map(move |c| format!("{n}{c}")))
+                .chain([String::new()])
+                .collect();
+        }
+        let fns = [
+            Fuyukuru,
+            Kimaten1,
+            Kimaten2,
+            Apeiria,
+            Casablanca,
+            Doukyuusei,
+            Nanairo,
+            Doujin,
+            ButterflySeeker,
+            ChaosNightmare,
+            Kotonatsu,
+            Kanoseka,
+            Riruka,
+            ShinsouNoise,
+            Unknown,
+        ];
+        for t in fns {
+            for n in &names {
+                assert_eq!(
+                    (spec(t).voice_group)(n),
+                    crate::host::old_voice_group(t, n),
+                    "{t:?} {n}"
+                );
+            }
+        }
     }
 }
