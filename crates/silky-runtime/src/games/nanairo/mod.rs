@@ -49,6 +49,30 @@ pub const SHEET_STORE: i32 = 3;
 /// Sprite of the backgrounds and pictures, under the standing characters.
 pub const BACKGROUND_SPRITE: i32 = 2;
 
+/// The settings of a new install.
+pub(crate) fn defaults(s: &mut crate::system::Settings) {
+    // なないろリンカネーション's own configuration: the colour and
+    // transparency of a new install, each of 268.
+    use crate::games::nanairo::window::{ALPHA, COLOUR, SCALE};
+    s.window_color = COLOUR.map(|c| c as f32 / SCALE as f32);
+    s.window_opacity = (SCALE - ALPHA) as f32 / SCALE as f32;
+    // The music volume of a new install is 200 on a bar of 267.
+    s.music = 200.0 / 267.0;
+    // The effect volume starts at the bar's end (267 of 267).
+    s.effects = 1.0;
+    // Skip and auto stay on through a selection unless switched
+    // off (`/Config/SkipContinue/Enable` and
+    // `/Config/AutoContinue/Enable` read 1 when not set).
+    s.keep_skip_after_choices = true;
+    s.keep_auto_after_choices = true;
+    // The message window is fixed (`/Config/MesWnd/IsMove` is 0 in
+    // a new install's configuration) and the balloons of the
+    // window buttons are on (`/Config/MesHelp/Enable` reads 1 when
+    // not set).
+    s.fixed_window = true;
+    s.tooltips = true;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,5 +88,6 @@ mod tests {
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
+    defaults,
     nothing_to_do: commands::nothing_to_do,
 };

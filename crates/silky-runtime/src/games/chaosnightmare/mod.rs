@@ -10,3 +10,9 @@
 pub mod cgdata;
 pub mod pan;
 pub mod puzzles;
+
+/// バタフライシーカー's, but for the settings of a new install.
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    defaults: crate::games::plain_defaults,
+    ..crate::games::butterflyseeker::SPEC
+};

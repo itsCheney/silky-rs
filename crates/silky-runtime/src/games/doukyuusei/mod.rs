@@ -293,6 +293,22 @@ impl Runtime {
     }
 }
 
+/// The settings of a new install.
+pub(crate) fn defaults(s: &mut crate::system::Settings) {
+    // The message band's own opacity (161 of 255) and the other
+    // defaults of its settings screen, as a new install shows them
+    // under Wine.
+    s.window_opacity = 161.0 / 255.0;
+    s.text_speed = 0.8;
+    s.punctuation_pause = true;
+    s.keep_auto_after_choices = true;
+    s.keep_skip_after_choices = true;
+    s.fixed_window = true;
+    s.music = 0.55;
+    s.effects = 0.7;
+    s.cut_voice = false;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,5 +352,6 @@ pub enum Screen {
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (1920, 1080),
     text_layout: crate::games::fuyukuru::text_layout,
+    defaults,
     nothing_to_do: commands::nothing_to_do,
 };

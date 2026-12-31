@@ -420,3 +420,24 @@ impl Draw<'_> {
         });
     }
 }
+
+/// The settings of a new install.
+pub(crate) fn defaults(s: &mut crate::system::Settings) {
+    // The defaults the program reads its configuration with:
+    // colour 19, 32, 46 and transparency 21 of 100.
+    s.window_color = [0.19, 0.32, 0.46];
+    s.window_opacity = 0.79;
+    s.text_speed = 0.8;
+    s.punctuation_pause = true;
+    s.auto_save_at_choices = true;
+    s.tooltips = true;
+    s.keep_auto_after_choices = true;
+    s.keep_skip_after_choices = true;
+    s.fixed_window = true;
+    s.cut_voice = false;
+    s.skip_read_only = false;
+    s.music = 0.7;
+    s.effects = 1.0;
+    s.heffects = 0.9;
+    voice_defaults(s);
+}

@@ -396,3 +396,16 @@ const TRACK_BYTES: [usize; 32] = [
     3050, 3052, 3053, 3054, 3055, 3056, 3057, 3058, 3059, 3060, 3061, 3062, 3063, 3066, 3068, 3072,
     3073, 3074, 3075, 3076, 3077, 3079, 3080, 3081, 3082, 3083, 3084, 3085, 3087, 3091, 3092, 3093,
 ];
+
+/// The settings of a new install: 景の海のアペイリア's own configuration
+/// starts the window dark blue (red 0, green 25, blue 46 of 100) and 30 %
+/// transparent.
+fn defaults(s: &mut crate::system::Settings) {
+    s.window_color = [0.0, 0.25, 0.46];
+    s.window_opacity = 0.7;
+}
+
+pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    defaults,
+    ..super::SPEC
+};

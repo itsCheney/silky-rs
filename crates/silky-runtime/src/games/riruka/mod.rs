@@ -28,5 +28,6 @@ pub(crate) fn draw_help(
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
+    defaults: settings::defaults,
     nothing_to_do: commands::nothing_to_do,
 };

@@ -20,5 +20,16 @@ pub(crate) fn movie_file(game: &silky_format::game::Game, name: &str) -> Option<
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
+    defaults,
     nothing_to_do: commands::nothing_to_do,
 };
+
+/// The settings of a new install.
+pub(crate) fn defaults(s: &mut crate::system::Settings) {
+    // The program's own defaults for the message window: text speed
+    // 50 of 100 and the pause after stop marks on (auto speed is
+    // 50 of 100 too, as everywhere).
+    s.window_opacity = 0.6;
+    s.text_speed = 0.5;
+    s.punctuation_pause = true;
+}

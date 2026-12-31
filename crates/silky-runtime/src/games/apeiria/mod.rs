@@ -3,7 +3,7 @@
 //! See `docs/games/apeiria.md`.
 
 pub mod anim;
-mod casablanca;
+pub(crate) mod casablanca;
 pub mod characters;
 pub(crate) mod commands;
 pub mod effects;
@@ -30,6 +30,7 @@ pub const REPLAY_VAR: usize = 69;
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout,
+    defaults: |s| system::tables::APEIRIA.defaults(s),
     nothing_to_do: commands::nothing_to_do,
 };
 

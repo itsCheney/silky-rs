@@ -65,5 +65,29 @@ pub enum Screen {
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
+    defaults,
     nothing_to_do: commands::nothing_to_do,
 };
+
+/// The settings of a new install.
+pub(crate) fn defaults(s: &mut crate::system::Settings) {
+    // The program's own configuration: window colour 0, 0, 50 and
+    // transparency 50 of 100; text speed 50 of 100; skip and auto
+    // off but kept through choices, auto save at choices on; help
+    // balloons and a fixed window on; effects at 90 of 100 and a
+    // click does not cut the voice.
+    s.window_color = [0.0, 0.0, 0.5];
+    s.window_opacity = 0.5;
+    s.text_speed = 0.5;
+    s.skip_speed = 1.0;
+    s.auto_speed = 0.5;
+    s.keep_auto_after_choices = true;
+    s.keep_skip_after_choices = true;
+    s.auto_save_at_choices = true;
+    s.tooltips = true;
+    s.fixed_window = true;
+    s.music = 0.7;
+    s.effects = 0.9;
+    s.voice = 1.0;
+    s.cut_voice = false;
+}

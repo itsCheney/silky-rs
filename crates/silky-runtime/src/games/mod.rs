@@ -40,6 +40,7 @@ use crate::render::TextLayout;
 use crate::scene::Character;
 use crate::screens::Screen;
 use crate::session::Session;
+use crate::system::Settings;
 use crate::ui::Button;
 use crate::Result;
 
@@ -52,6 +53,8 @@ pub(crate) struct Spec {
     pub screen: (u32, u32),
     /// Where the message text goes, by language.
     pub text_layout: fn(Language) -> TextLayout,
+    /// Changes the shared settings into those of a new install.
+    pub defaults: fn(&mut Settings),
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
@@ -63,11 +66,13 @@ pub(crate) fn spec(title: Title) -> &'static Spec {
         Title::Fuyukuru => &fuyukuru::SPEC,
         Title::Kimaten1 => &kimaten1::SPEC,
         Title::Kimaten2 => &kimaten2::SPEC,
-        Title::Apeiria | Title::Casablanca => &apeiria::SPEC,
+        Title::Apeiria => &apeiria::SPEC,
+        Title::Casablanca => &apeiria::casablanca::SPEC,
         Title::Doukyuusei => &doukyuusei::SPEC,
         Title::Nanairo => &nanairo::SPEC,
         Title::Doujin => &doujin::SPEC,
-        Title::ButterflySeeker | Title::ChaosNightmare => &butterflyseeker::SPEC,
+        Title::ButterflySeeker => &butterflyseeker::SPEC,
+        Title::ChaosNightmare => &chaosnightmare::SPEC,
         Title::Kotonatsu => &kotonatsu::SPEC,
         Title::Kanoseka => &kanoseka::SPEC,
         Title::Riruka => &riruka::SPEC,
@@ -76,10 +81,17 @@ pub(crate) fn spec(title: Title) -> &'static Spec {
     }
 }
 
+/// The programs of most games start the message window 40 % transparent
+/// (`/Config/MesWnd/Alpha` reads 40 when not set).
+pub(crate) fn plain_defaults(s: &mut Settings) {
+    s.window_opacity = 0.6;
+}
+
 /// A game not known yet.
 const UNKNOWN: Spec = Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: fuyukuru::text_layout,
+    defaults: plain_defaults,
     nothing_to_do: |_, _| false,
 };
 
@@ -830,5 +842,36 @@ mod tests {
         // Names with no number are all the same character.
         assert_eq!(id("ch08_02_03.akb"), id("ch11_01_00.akb"));
         assert_ne!(id("ch01_01_00.akb"), id("ch02_01_00.akb"));
+    }
+}
+
+#[cfg(test)]
+mod spec_tests {
+    use super::*;
+
+    #[test]
+    fn spec_matches_old_defaults() {
+        use Title::*;
+        for t in [
+            Fuyukuru,
+            Kimaten1,
+            Kimaten2,
+            Apeiria,
+            Casablanca,
+            Doukyuusei,
+            Nanairo,
+            Doujin,
+            ButterflySeeker,
+            ChaosNightmare,
+            Kotonatsu,
+            Kanoseka,
+            Riruka,
+            ShinsouNoise,
+            Unknown,
+        ] {
+            let mut s = Settings::default();
+            (spec(t).defaults)(&mut s);
+            assert_eq!(s, Settings::for_title(t), "{t:?}");
+        }
     }
 }
