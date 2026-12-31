@@ -1,6 +1,9 @@
 //! シンソウノイズ ～受信探偵の事件簿～: the session's parts that only this
 //! game uses.
 
+use crate::canvas::Canvas;
+use crate::games::shinsounoise::Screen as ShinsouScreen;
+use crate::games::GameScreen;
 use silky_format::game::Title as Game;
 
 use super::title::Title;
@@ -187,10 +190,8 @@ impl Session {
         use crate::games::shinsounoise::config::Config;
         let from_title = self.state == State::Title;
         let hikari_unlocked = self.vm.var_b(1000) != 0;
-        self.screen = Some(Screen::ShinsouConfig(Config::new(
-            self.ui.clock,
-            from_title,
-            hikari_unlocked,
+        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+            ShinsouScreen::Config(Config::new(self.ui.clock, from_title, hikari_unlocked)),
         )));
         self.ui.hover = None;
         self.frame = None;
@@ -204,7 +205,8 @@ impl Session {
         let old = self.rt.system.settings.clone();
         let action = {
             let Self { screen, ui, rt, .. } = self;
-            let Some(Screen::ShinsouConfig(s)) = screen else {
+            let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) = screen
+            else {
                 return Ok(());
             };
             s.press(id, x, &mut rt.system.settings, ui, &defaults, flags)
@@ -213,7 +215,7 @@ impl Session {
             self.settings_changed(old);
         }
         let preview = match &self.screen {
-            Some(Screen::ShinsouConfig(s)) => {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) => {
                 crate::games::shinsounoise::config::is_sound_bar(s.page, id)
             }
             _ => false,
@@ -251,7 +253,8 @@ impl Session {
     /// Plays the sound-page bar preview audio for control `id`.
     pub(crate) fn play_shinsou_preview(&mut self, id: i32) {
         use crate::games::shinsounoise::config::{preview_for, Preview};
-        let Some(Screen::ShinsouConfig(s)) = &self.screen else {
+        let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) = &self.screen
+        else {
             return;
         };
         let Some(p) = preview_for(s.page, id, s.hikari_unlocked) else {
@@ -277,7 +280,8 @@ impl Session {
         let old = self.rt.system.settings.clone();
         {
             let Self { screen, ui, rt, .. } = self;
-            let Some(Screen::ShinsouConfig(s)) = screen else {
+            let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) = screen
+            else {
                 return;
             };
             s.drag(id, x, &mut rt.system.settings, ui);
@@ -286,7 +290,7 @@ impl Session {
             self.settings_changed(old);
         }
         let preview = match &self.screen {
-            Some(Screen::ShinsouConfig(s)) => {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) => {
                 crate::games::shinsounoise::config::is_sound_bar(s.page, id)
             }
             _ => false,
@@ -313,9 +317,328 @@ impl Session {
     }
 }
 
+impl Session {
+    fn shinsou_reasoning_up(&self) -> bool {
+        matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Reasoning
+            )))
+        )
+    }
+
+    pub(crate) fn shinsou_wants_text(&self) -> bool {
+        self.shinsou_reasoning_up()
+            && self
+                .rt
+                .shinsou_reasoning
+                .as_ref()
+                .is_some_and(|r| r.wants_text(&self.vm))
+    }
+
+    pub(crate) fn shinsou_type_text(&mut self, text: &str) -> bool {
+        if !self.shinsou_reasoning_up() {
+            return false;
+        }
+        if let Some(st) = &mut self.rt.shinsou_reasoning {
+            st.preedit.clear();
+            st.type_text(&mut self.vm, text);
+            self.frame = None;
+        }
+        true
+    }
+
+    pub(crate) fn shinsou_preedit(&mut self, text: &str) -> bool {
+        if !self.shinsou_reasoning_up() {
+            return false;
+        }
+        if let Some(st) = &mut self.rt.shinsou_reasoning {
+            if st.set_preedit(text) {
+                self.frame = None;
+            }
+        }
+        true
+    }
+
+    pub(crate) fn shinsou_paste(&mut self, text: &str) -> bool {
+        if !self.shinsou_reasoning_up() {
+            return false;
+        }
+        if let Some(st) = &mut self.rt.shinsou_reasoning {
+            st.type_text(&mut self.vm, text);
+            self.frame = None;
+        }
+        true
+    }
+
+    /// Returns whether a held slider took the move.
+    pub(crate) fn shinsou_screen_drag(&mut self, x: i32) -> bool {
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) = &self.screen
+        {
+            if let Some(id) = s.dragging {
+                self.drag_shinsou_config(id, x);
+                return true;
+            }
+        }
+        self.drag_shinsou_omake(x);
+        false
+    }
+
+    /// The eyecatch and the key-hit wait close on any press.
+    pub(crate) fn shinsou_screen_take_down(&mut self) -> Option<Result<()>> {
+        match &self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(_)))) => {
+                Some(self.close_shinsou_eyecatch())
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::KeyHit(_)))) => {
+                Some(self.close_shinsou_key_hit())
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn shinsou_screen_enter(&mut self) -> Option<Result<()>> {
+        if matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Reasoning
+            )))
+        ) {
+            if let Some(Button::Screen(id)) = self.ui.hover {
+                return Some(self.press_shinsou_reasoning(id));
+            }
+            return Some(Ok(()));
+        }
+        self.shinsou_screen_take_down()
+    }
+
+    pub(crate) fn shinsou_screen_press_down(&mut self, x: i32) {
+        let drag = match (&mut self.screen, self.ui.pressed) {
+            (
+                Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))),
+                Some(Button::Screen(id)),
+            ) if crate::games::shinsounoise::config::is_slider(s.page, id) => {
+                s.dragging = Some(id);
+                Some(id)
+            }
+            _ => None,
+        };
+        if let Some(id) = drag {
+            self.drag_shinsou_config(id, x);
+        }
+    }
+
+    /// Returns whether the release ended a drag.
+    pub(crate) fn shinsou_screen_release(&mut self) -> bool {
+        let released = match &mut self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) => {
+                s.dragging.take()
+            }
+            _ => None,
+        };
+        if let Some(id) = released {
+            self.play_shinsou_preview(id);
+        }
+        released.is_some()
+    }
+
+    pub(crate) fn shinsou_screen_back(&mut self) -> Result<()> {
+        match &self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(_)))) => {
+                self.cancel_shinsou_omake()?;
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(_)))) => {
+                self.cancel_shinsou_phone()?;
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(_)))) => {
+                self.close_shinsou_logo()?;
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(_)))) => {
+                self.close_shinsou_eyecatch()?;
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(_)))) => {
+                self.close_shinsou_ability()?;
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::KeyHit(_)))) => {
+                self.close_shinsou_key_hit()?;
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {}
+            _ => self.close_screen(),
+        }
+        Ok(())
+    }
+
+    /// Returns whether the wheel did anything that shows.
+    pub(crate) fn shinsou_screen_wheel(&mut self, up: bool) -> bool {
+        match &self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(_)))) => {
+                self.wheel_shinsou_omake(up)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {
+                self.wheel_shinsou_reasoning(up)
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub(crate) fn shinsou_screen_closing(&mut self) {
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(_)))) = self.screen
+        {
+            self.flush_system();
+        }
+    }
+
+    pub(crate) fn shinsou_screen_press(&mut self, id: i32, x: i32, y: i32) -> Result<()> {
+        match &self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(_)))) => {
+                self.press_shinsou_config(id, x)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(_)))) => {
+                self.press_shinsou_omake(id, x, y)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(_)))) => {
+                self.press_shinsou_phone(id)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(_)))) => {
+                self.press_shinsou_ability(id)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {
+                self.press_shinsou_reasoning(id)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub(crate) fn shinsou_screen_hit(&self, x: i32, y: i32) -> Option<Button> {
+        match &self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) => {
+                let flags = self.shinsou_flags();
+                s.hit(&self.rt.assets, x, y, flags).map(Button::Screen)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) => {
+                s.hit(&self.vm, x, y).map(Button::Screen)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) => {
+                s.hit(x, y).map(Button::Screen)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => self
+                .rt
+                .shinsou_reasoning
+                .as_ref()
+                .and_then(|s| s.hit(&self.vm, x, y))
+                .map(Button::Screen),
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(s)))) => {
+                s.hit(x, y).map(Button::Screen)
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn shinsou_screen_tick(&mut self) -> Result<()> {
+        let changed = match (&mut self.screen, &self.ui, &self.rt.system.settings) {
+            (Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))), ui, st) => {
+                s.tick(ui.clock, st, ui)
+            }
+            _ => false,
+        };
+        if changed {
+            self.frame = None;
+        }
+        if matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Omake(_)
+            )))
+        ) {
+            self.tick_shinsou_omake();
+        }
+        if matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Phone(_)
+            )))
+        ) {
+            self.tick_shinsou_phone();
+        }
+        if matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(
+                _
+            ))))
+        ) {
+            self.tick_shinsou_logo()?;
+        }
+        if matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Eyecatch(_)
+            )))
+        ) {
+            self.tick_shinsou_eyecatch()?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn shinsou_screen_frame(&mut self) -> Result<Canvas> {
+        match &self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(_)))) => {
+                return self.shinsou_phone_frame()
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(l)))) => {
+                return self.shinsou_logo_frame(l.opened)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(e)))) => {
+                return self.shinsou_eyecatch_frame(*e)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(a)))) => {
+                return self.shinsou_ability_frame(*a)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::KeyHit(k)))) => {
+                return self.shinsou_key_hit_frame(*k)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {
+                return self.shinsou_reasoning_frame()
+            }
+            _ => {}
+        }
+        let flags = self.shinsou_flags();
+        let mut c = self.renderer.canvas();
+        let text = self.renderer.text();
+        let assets = &mut self.rt.assets;
+        match &self.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) => {
+                crate::games::shinsounoise::config::draw(
+                    &mut c,
+                    assets,
+                    s,
+                    &self.ui,
+                    &self.rt.system.settings,
+                    text,
+                    flags,
+                )?;
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) => {
+                crate::games::shinsounoise::omake::draw(
+                    &mut c,
+                    assets,
+                    s,
+                    &self.vm,
+                    &self.ui,
+                    &self.rt.system.settings,
+                )?;
+            }
+            _ => {}
+        }
+        Ok(c)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::games::shinsounoise::Screen as ShinsouScreen;
+    use crate::games::GameScreen;
     use crate::save::Saves;
     use crate::ui::{bar, title};
     use crate::{Config, Language};
@@ -348,7 +671,12 @@ mod tests {
         assert_eq!(s.state, State::Title);
         // The title menu's settings button.
         s.press(Button::Title(title::SETTINGS)).unwrap();
-        assert!(matches!(&s.screen, Some(Screen::ShinsouConfig(_))));
+        assert!(matches!(
+            &s.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Config(_)
+            )))
+        ));
         assert!(s.frame().is_ok());
         // The speaker icon switches to the sound page.
         let (x, y) = (137, 693);
@@ -356,7 +684,9 @@ mod tests {
         assert!(matches!(s.hit(x, y), Some(Button::Screen(ids::SOUND_TAB))));
         s.pointer_down(x, y).unwrap();
         s.pointer_up(x, y).unwrap();
-        assert!(matches!(&s.screen, Some(Screen::ShinsouConfig(c)) if c.page == Page::Sound));
+        assert!(
+            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(c)))) if c.page == Page::Sound)
+        );
         // Master on/off.
         let (x, y) = (354, 181);
         s.pointer_down(x, y).unwrap();
@@ -385,7 +715,7 @@ mod tests {
         assert_eq!(s.state, State::Text);
         s.press(Button::Bar(bar::CONFIG)).unwrap();
         assert!(
-            matches!(&s.screen, Some(Screen::ShinsouConfig(c)) if c.page == Page::Config && !c.from_title)
+            matches!(&s.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(c)))) if c.page == Page::Config && !c.from_title)
         );
         assert!(s.frame().is_ok());
         // The text speed slider follows the pointer to the right end.

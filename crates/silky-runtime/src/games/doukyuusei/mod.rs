@@ -323,3 +323,12 @@ mod tests {
         assert_eq!(table_stem_of("misa_z.map"), None);
     }
 }
+
+/// 同級生 Remake's own screens.
+pub enum Screen {
+    /// The save and load screen.
+    Save(system::SaveScreen),
+    Config(config::ConfigScreen),
+    /// The flag list and calendar.
+    Flag(flaglist::FlagScreen),
+}

@@ -34,9 +34,13 @@ use silky_vm::native::GAME;
 use silky_vm::{Flow, Value, Vm};
 
 use crate::assets::localized_name;
+use crate::canvas::Canvas;
 use crate::host::{host_error, Extras, Jolt, Pause, Runtime};
 use crate::scene::Character;
+use crate::screens::Screen;
 use crate::session::Session;
+use crate::ui::Button;
+use crate::Result;
 
 /// A pause that belongs to one game, inside [`Pause::Game`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +83,179 @@ impl Session {
             GamePause::Kimaten2(p) => self.open_kimaten2_pause(p),
             GamePause::Doukyuusei => self.open_doukyuusei_panel(),
             GamePause::ShinsouNoise(p) => self.open_shinsou_pause(p),
+        }
+    }
+}
+
+/// A screen that belongs to one game, inside [`Screen::Game`]. Each game
+/// keeps its own screens and what they do with input; `Session` calls the
+/// methods below, which hand on to the game.
+pub enum GameScreen {
+    Kimaten2(kimaten2::Screen),
+    Doukyuusei(doukyuusei::Screen),
+    Family(apeiria::system::Screen),
+    ShinsouNoise(shinsounoise::Screen),
+}
+
+#[derive(Clone, Copy)]
+enum ScreenOf {
+    Kimaten2,
+    Doukyuusei,
+    Family,
+    ShinsouNoise,
+}
+
+impl Session {
+    /// Whose screen is up.
+    fn game_screen(&self) -> Option<ScreenOf> {
+        match &self.screen {
+            Some(Screen::Game(g)) => Some(match g {
+                GameScreen::Kimaten2(_) => ScreenOf::Kimaten2,
+                GameScreen::Doukyuusei(_) => ScreenOf::Doukyuusei,
+                GameScreen::Family(_) => ScreenOf::Family,
+                GameScreen::ShinsouNoise(_) => ScreenOf::ShinsouNoise,
+            }),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn game_screen_wants_text(&self) -> bool {
+        self.shinsou_wants_text()
+    }
+
+    /// The text input of a game's screen; returns whether it took it.
+    pub(crate) fn game_screen_type_text(&mut self, text: &str) -> bool {
+        self.shinsou_type_text(text)
+    }
+
+    pub(crate) fn game_screen_preedit(&mut self, text: &str) -> bool {
+        self.shinsou_preedit(text)
+    }
+
+    pub(crate) fn game_screen_paste(&mut self, text: &str) -> bool {
+        self.shinsou_paste(text)
+    }
+
+    /// A move with a slider or track held; returns whether it was taken.
+    pub(crate) fn game_screen_drag(&mut self, x: i32, y: i32) -> bool {
+        match self.game_screen() {
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_drag(x, y),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_drag(x),
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => false,
+        }
+    }
+
+    /// A press that the screen takes whole, before anything else.
+    pub(crate) fn game_screen_take_down(&mut self) -> Option<Result<()>> {
+        self.shinsou_screen_take_down()
+    }
+
+    pub(crate) fn game_screen_press_down(&mut self, x: i32, y: i32) {
+        match self.game_screen() {
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_press_down(x, y),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press_down(x),
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
+        }
+    }
+
+    /// A release that ends a drag; returns whether there was one.
+    pub(crate) fn game_screen_release(&mut self) -> bool {
+        match self.game_screen() {
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_release(),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_release(),
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => false,
+        }
+    }
+
+    pub(crate) fn game_screen_enter(&mut self) -> Option<Result<()>> {
+        self.shinsou_screen_enter()
+    }
+
+    /// A screen that takes Escape before the panels do.
+    pub(crate) fn game_screen_cancel_first(&mut self) -> bool {
+        self.douk_screen_cancel_first()
+    }
+
+    /// Escape or the secondary click on a game's screen.
+    pub(crate) fn game_screen_back(&mut self) -> Result<()> {
+        match self.game_screen() {
+            Some(ScreenOf::Kimaten2) => self.kimaten2_screen_back()?,
+            Some(ScreenOf::Family) if self.family_menu_up() => self.family_close(),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_back()?,
+            Some(ScreenOf::Doukyuusei | ScreenOf::Family) | None => self.close_screen(),
+        }
+        Ok(())
+    }
+
+    /// Returns whether the wheel did anything that shows.
+    pub(crate) fn game_screen_wheel(&mut self, up: bool) -> Result<bool> {
+        Ok(match self.game_screen() {
+            Some(ScreenOf::Kimaten2) => self.kimaten2_screen_wheel(up),
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_wheel(up),
+            Some(ScreenOf::Family) => {
+                self.family_wheel(up)?;
+                false
+            }
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_wheel(up),
+            None => false,
+        })
+    }
+
+    /// What closing a game's screen keeps.
+    pub(crate) fn game_screen_closing(&mut self) {
+        match self.game_screen() {
+            Some(ScreenOf::Kimaten2) => self.kimaten2_screen_closing(),
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_closing(),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_closing(),
+            Some(ScreenOf::Family) | None => {}
+        }
+    }
+
+    pub(crate) fn game_screen_refresh(&mut self) {
+        self.douk_screen_refresh();
+    }
+
+    pub(crate) fn game_screen_press(&mut self, id: i32, x: i32, y: i32) -> Result<()> {
+        match self.game_screen() {
+            Some(ScreenOf::Kimaten2) => self.press_archive(id, x, y),
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_press(id, x),
+            Some(ScreenOf::Family) => self.family_press(id),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press(id, x, y),
+            None => Ok(()),
+        }
+    }
+
+    pub(crate) fn game_screen_hit(&self, x: i32, y: i32) -> Option<Button> {
+        match self.game_screen()? {
+            ScreenOf::Kimaten2 => self.kimaten2_screen_hit(x, y),
+            ScreenOf::Doukyuusei => self.douk_screen_hit(x, y),
+            ScreenOf::Family => self.family_hit(x, y),
+            ScreenOf::ShinsouNoise => self.shinsou_screen_hit(x, y),
+        }
+    }
+
+    pub(crate) fn game_screen_tick_held(&mut self) {
+        self.douk_screen_tick_held();
+    }
+
+    /// Time passes on a game's screen; `before` is the clock before it.
+    pub(crate) fn game_screen_tick(&mut self, before: u64) -> Result<()> {
+        match self.game_screen() {
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_tick(before),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_tick()?,
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
+        }
+        Ok(())
+    }
+
+    /// The picture of a game's screen.
+    pub(crate) fn game_screen_frame(&mut self) -> Result<Canvas> {
+        match self.game_screen() {
+            Some(ScreenOf::Kimaten2) => self.kimaten2_screen_frame(),
+            Some(ScreenOf::Doukyuusei) => self.douk_screen_frame(),
+            Some(ScreenOf::Family) => self.family_frame(),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_frame(),
+            None => Ok(self.renderer.canvas()),
         }
     }
 }

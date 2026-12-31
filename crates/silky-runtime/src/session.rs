@@ -17,9 +17,7 @@ use crate::games::apeiria::REPLAY_VAR;
 use crate::games::doukyuusei::room;
 use crate::games::doukyuusei::town::CANCEL_VAR;
 use crate::games::doukyuusei::Panel as DoukPanel;
-use crate::games::kimaten2::archive::{
-    self, Archive, ArchiveAction, ArchiveScreen, Book, CostumeScreen,
-};
+use crate::games::kimaten2::archive::{Archive, Book};
 use crate::menus::{self, extras_ids, ids as set_ids, ExtrasScreen, Menus, Page, SettingsScreen};
 use crate::movie::Movie;
 use crate::render::{Canvas, Renderer};
@@ -79,12 +77,12 @@ pub struct Session {
     pub(crate) base: Option<Canvas>,
     /// Whether the screen was covered when the last transition began or
     /// the last frame was drawn (see `Busy::ui_fade`).
-    was_covered: bool,
+    pub(crate) was_covered: bool,
     /// 同級生 Remake: the plate as it was drawn before the flag list's
     /// jump (the original keeps that picture until the script draws the
     /// plate again), and whether it has faded out since.
-    plate_hold: Option<crate::games::doukyuusei::plate::Plate>,
-    plate_gone: bool,
+    pub(crate) plate_hold: Option<crate::games::doukyuusei::plate::Plate>,
+    pub(crate) plate_gone: bool,
     /// The part of `base` below the E-mote pictures, and whether those
     /// moved since `base` was drawn: an E-mote frame redraws only what
     /// lies above them.
@@ -97,7 +95,7 @@ pub struct Session {
     pub(crate) shown_ms: u64,
     pub(crate) saves: Option<Saves>,
     /// Transition or wait in progress.
-    busy: Option<Busy>,
+    pub(crate) busy: Option<Busy>,
     /// Rule masks by number.
     rules: HashMap<u32, Option<Arc<Vec<u8>>>>,
     screens: Screens,
@@ -111,7 +109,7 @@ pub struct Session {
     pub(crate) voice_queue: VecDeque<String>,
     pub(crate) menus: Menus,
     /// きまぐれテンプテーション2's notebook, collection and costume screens.
-    archive: Archive,
+    pub(crate) archive: Archive,
     /// Movie playing.
     pub(crate) movie: Option<MoviePlay>,
     /// 景の海のアペイリア: a clothes-change movie cut short goes on playing
@@ -134,7 +132,7 @@ pub struct Session {
     /// Clock time of the last system data write.
     system_stored: u64,
     /// Character jolts playing: slot, offsets, start time.
-    jolts: Vec<(i32, crate::host::Jolt, u64)>,
+    pub(crate) jolts: Vec<(i32, crate::host::Jolt, u64)>,
     /// `.vo` pictures still to come: clock time and picture.
     pub(crate) vo_steps: Vec<(u64, crate::games::fuyukuru::vo::Step)>,
     /// Thumbnail of the game as it was when a screen opened.
@@ -665,64 +663,6 @@ impl Session {
             ..Ui::default()
         };
         self.k1_take_kept();
-        self.run()
-    }
-
-    /// 同級生 Remake: the flag list's jump to an event. The story state is
-    /// set for the event, what is up (the list, the walk, the menu, the
-    /// message) goes, and the event's script starts from its beginning with
-    /// the variables kept, as when the title menu is left for a script.
-    fn jump_to_event(&mut self) -> Result<()> {
-        use crate::games::doukyuusei::flaglist;
-        let Some(Screen::DoukFlag(s)) = &self.screen else {
-            return Ok(());
-        };
-        let Some(rec) = s.target().cloned() else {
-            return Ok(());
-        };
-        let Ok(script) = self.rt.assets.script(rec.script) else {
-            self.rt
-                .note_unhandled(format!("event script {}", rec.script));
-            return Ok(());
-        };
-        self.plate_hold = self.rt.plate(&self.vm);
-        self.plate_gone = false;
-        flaglist::start_event(&rec, &mut self.vm);
-        self.store_global_bytes();
-        self.rt.leave_for_event();
-        self.vm.restart_at(rec.script, script);
-        self.busy = None;
-        self.screen = None;
-        self.thumb = None;
-        self.dialog = None;
-        self.voice_queue.clear();
-        self.movie = None;
-        self.jolts.clear();
-        self.vo_steps.clear();
-        self.skip_to_choice = false;
-        self.town_ms = 0;
-        self.town_input = Default::default();
-        self.town_pointer_down = false;
-        self.ui = Ui {
-            has_saves: self.ui.has_saves,
-            ..Ui::default()
-        };
-        self.state = State::Busy;
-        // The picture that was up stays (the walking map) for the script's
-        // own fade to start from.
-        self.ui.plate = self.plate_hold;
-        self.was_covered = self.rt.scene.cover.is_some();
-        let under = self
-            .renderer
-            .render_under(&self.rt.scene, &mut self.rt.assets)?;
-        self.base = Some(self.renderer.render_over(
-            under,
-            &self.rt.scene,
-            &mut self.rt.assets,
-            false,
-            false,
-        )?);
-        self.frame = None;
         self.run()
     }
 
@@ -1317,12 +1257,7 @@ impl Session {
     pub fn wants_text(&self) -> bool {
         matches!(&self.ui.panel, Some(DoukPanel::Name(n)) if n.typing())
             || self.dialog.as_ref().is_some_and(|d| d.commenting)
-            || (matches!(self.screen, Some(Screen::ShinsouReasoning))
-                && self
-                    .rt
-                    .shinsou_reasoning
-                    .as_ref()
-                    .is_some_and(|r| r.wants_text(&self.vm)))
+            || self.game_screen_wants_text()
     }
 
     /// Whether the screen takes input method text: the same screens, in
@@ -1351,12 +1286,7 @@ impl Session {
             self.frame = None;
             return;
         }
-        if matches!(self.screen, Some(Screen::ShinsouReasoning)) {
-            if let Some(st) = &mut self.rt.shinsou_reasoning {
-                st.preedit.clear();
-                st.type_text(&mut self.vm, text);
-                self.frame = None;
-            }
+        if self.game_screen_type_text(text) {
             return;
         }
         if self.screen.is_some() || self.dialog.is_some() || self.menu_sliding() {
@@ -1380,12 +1310,7 @@ impl Session {
             }
             return;
         }
-        if matches!(self.screen, Some(Screen::ShinsouReasoning)) {
-            if let Some(st) = &mut self.rt.shinsou_reasoning {
-                if st.set_preedit(text) {
-                    self.frame = None;
-                }
-            }
+        if self.game_screen_preedit(text) {
             return;
         }
         if self.screen.is_some() || self.dialog.is_some() {
@@ -1415,11 +1340,7 @@ impl Session {
             self.frame = None;
             return;
         }
-        if matches!(self.screen, Some(Screen::ShinsouReasoning)) {
-            if let Some(st) = &mut self.rt.shinsou_reasoning {
-                st.type_text(&mut self.vm, text);
-                self.frame = None;
-            }
+        if self.game_screen_paste(text) {
             return;
         }
         if self.screen.is_some() || self.dialog.is_some() || self.menu_sliding() {
@@ -1461,30 +1382,12 @@ impl Session {
             self.drag_settings(id, x, y);
             return;
         }
-        if let Some(Screen::DoukConfig(s)) = &self.screen {
-            if let Some(id) = s.dragging {
-                self.drag_douk_config(id, x);
-                return;
-            }
+        if self.game_screen_drag(x, y) {
+            return;
         }
-        if let Some(Screen::ShinsouConfig(s)) = &self.screen {
-            if let Some(id) = s.dragging {
-                self.drag_shinsou_config(id, x);
-                return;
-            }
-        }
-        self.drag_shinsou_omake(x);
         if let Some(DoukPanel::Music(m)) = &self.ui.panel {
             if m.dragging {
                 self.drag_music_volume(x);
-                return;
-            }
-        }
-        if let Some(Screen::DoukFlag(s)) = &mut self.screen {
-            if s.dragging {
-                if s.drag(y) {
-                    self.frame = None;
-                }
                 return;
             }
         }
@@ -1540,13 +1443,9 @@ impl Session {
     /// Primary button pressed at (x, y). On the map jump a press on a
     /// place chooses it at once; its release does nothing.
     pub fn pointer_down(&mut self, x: i32, y: i32) -> Result<()> {
-        if matches!(self.screen, Some(Screen::ShinsouEyecatch(_))) {
+        if let Some(done) = self.game_screen_take_down() {
             self.press_done = true;
-            return self.close_shinsou_eyecatch();
-        }
-        if matches!(self.screen, Some(Screen::ShinsouKeyHit(_))) {
-            self.press_done = true;
-            return self.close_shinsou_key_hit();
+            return done;
         }
         if self.nanairo_pointer_down(x, y)? {
             return Ok(());
@@ -1754,34 +1653,7 @@ impl Session {
                 self.drag_settings(id, x, y);
             }
         }
-        if let (Some(Screen::DoukFlag(s)), Some(Button::Screen(id))) =
-            (&mut self.screen, self.ui.pressed)
-        {
-            use crate::games::doukyuusei::flaglist::{ids, Page};
-            if id == ids::TRACK && s.page == Page::Calendar && !s.notice {
-                s.press_track(y);
-            }
-        }
-        if let (Some(Screen::DoukConfig(s)), Some(Button::Screen(id))) =
-            (&mut self.screen, self.ui.pressed)
-        {
-            if crate::games::doukyuusei::config::is_slider(s.page, id) {
-                s.dragging = Some(id);
-                self.drag_douk_config(id, x);
-            }
-        }
-        let shinsou_drag = match (&mut self.screen, self.ui.pressed) {
-            (Some(Screen::ShinsouConfig(s)), Some(Button::Screen(id)))
-                if crate::games::shinsounoise::config::is_slider(s.page, id) =>
-            {
-                s.dragging = Some(id);
-                Some(id)
-            }
-            _ => None,
-        };
-        if let Some(id) = shinsou_drag {
-            self.drag_shinsou_config(id, x);
-        }
+        self.game_screen_press_down(x, y);
     }
 
     /// The volume slider of 同級生 Remake's music mode follows the pointer.
@@ -1890,26 +1762,7 @@ impl Session {
                 return Ok(());
             }
         }
-        if let Some(Screen::DoukFlag(s)) = &mut self.screen {
-            if std::mem::take(&mut s.dragging) {
-                return Ok(());
-            }
-        }
-        if let Some(Screen::DoukConfig(s)) = &mut self.screen {
-            if let Some(id) = s.dragging.take() {
-                if s.page == crate::games::doukyuusei::config::Page::Sound {
-                    let voices = s.voices;
-                    self.douk_sound_sample(voices, id);
-                }
-                return Ok(());
-            }
-        }
-        let released_shinsou = match &mut self.screen {
-            Some(Screen::ShinsouConfig(s)) => s.dragging.take(),
-            _ => None,
-        };
-        if let Some(id) = released_shinsou {
-            self.play_shinsou_preview(id);
+        if self.game_screen_release() {
             return Ok(());
         }
         if self.state == State::Movie {
@@ -2276,19 +2129,8 @@ impl Session {
             self.frame = None;
             return Ok(());
         }
-        if matches!(self.screen, Some(Screen::ShinsouEyecatch(_))) {
-            self.close_shinsou_eyecatch()?;
-            return Ok(());
-        }
-        if matches!(self.screen, Some(Screen::ShinsouKeyHit(_))) {
-            self.close_shinsou_key_hit()?;
-            return Ok(());
-        }
-        if matches!(self.screen, Some(Screen::ShinsouReasoning)) {
-            if let Some(Button::Screen(id)) = self.ui.hover {
-                self.press_shinsou_reasoning(id)?;
-            }
-            return Ok(());
+        if let Some(done) = self.game_screen_enter() {
+            return done;
         }
         // The replay question of きまぐれテンプテーション: Enter presses
         // the button under the pointer, and nothing else.
@@ -2695,13 +2537,7 @@ impl Session {
         if self.koto_title_cancel() || self.kano_title_cancel() || self.shinsou_title_cancel() {
             return Ok(true);
         }
-        if let Some(Screen::DoukFlag(s)) = &mut self.screen {
-            use crate::games::doukyuusei::flaglist::Click as FlagClick;
-            if s.cancel() == FlagClick::Leave {
-                self.close_screen();
-            }
-            self.ui.hover = None;
-            self.frame = None;
+        if self.game_screen_cancel_first() {
             return Ok(true);
         }
         // The notice closes on Escape and the secondary click with the
@@ -2853,30 +2689,7 @@ impl Session {
                 }
                 self.leave_extras(-1)?
             }
-            // From アンネの部屋 a secondary click is もどる.
-            Some(Screen::Costume(c)) if c.script => {
-                self.press_archive(archive::costume_ids::BACK, 0, 0)?
-            }
-            Some(Screen::FamilyMenu(_)) => self.family_close(),
-            Some(Screen::ShinsouOmake(_)) => {
-                self.cancel_shinsou_omake()?;
-            }
-            Some(Screen::ShinsouPhone(_)) => {
-                self.cancel_shinsou_phone()?;
-            }
-            Some(Screen::ShinsouLogo(_)) => {
-                self.close_shinsou_logo()?;
-            }
-            Some(Screen::ShinsouEyecatch(_)) => {
-                self.close_shinsou_eyecatch()?;
-            }
-            Some(Screen::ShinsouAbility(_)) => {
-                self.close_shinsou_ability()?;
-            }
-            Some(Screen::ShinsouKeyHit(_)) => {
-                self.close_shinsou_key_hit()?;
-            }
-            Some(Screen::ShinsouReasoning) => {}
+            Some(Screen::Game(_)) => self.game_screen_back()?,
             Some(_) => self.close_screen(),
             None => return Ok(false),
         }
@@ -3083,38 +2896,16 @@ impl Session {
         }
         let d = if up { -1 } else { 1 };
         match &mut self.screen {
-            Some(Screen::FamilyMenu(_) | Screen::FamilyLog(_)) => return self.family_wheel(up),
             Some(Screen::SaveLoad(s)) => s.scroll_by(d),
             Some(Screen::Settings(s)) => {
                 let max = self.menus.max_scroll(&mut self.rt.assets, s.page);
                 s.scroll = (s.scroll + d as i32 * menus::SCROLL_STEP).clamp(0, max);
             }
-            Some(Screen::Archive(s)) => {
-                let max = self.archive.max_scroll(&mut self.rt.assets, s);
-                Archive::wheel(s, up, max);
+            Some(Screen::Game(_)) => {
+                if !self.game_screen_wheel(up)? {
+                    return Ok(());
+                }
             }
-            Some(
-                Screen::Costume(_)
-                | Screen::DoukSave(_)
-                | Screen::DoukConfig(_)
-                | Screen::ShinsouConfig(_),
-            ) => return Ok(()),
-            Some(Screen::DoukFlag(s)) => {
-                s.wheel(up);
-            }
-            Some(Screen::ShinsouOmake(_)) => {
-                self.wheel_shinsou_omake(up);
-            }
-            Some(Screen::ShinsouReasoning) => {
-                self.wheel_shinsou_reasoning(up);
-            }
-            Some(
-                Screen::ShinsouPhone(_)
-                | Screen::ShinsouLogo(_)
-                | Screen::ShinsouEyecatch(_)
-                | Screen::ShinsouAbility(_)
-                | Screen::ShinsouKeyHit(_),
-            ) => return Ok(()),
             Some(Screen::Extras(e)) if self.menus.is_apeiria() => {
                 crate::games::apeiria::session::wheel_extras(e, &self.vm.bytes, up);
             }
@@ -3242,15 +3033,7 @@ impl Session {
             None
         };
         if self.douk_system.is_some() {
-            use crate::games::doukyuusei::system::SaveScreen;
-            let mut s = SaveScreen::new(mode == Mode::Load, can_save, self.saves.as_ref());
-            s.log = !self.log.is_empty();
-            self.screen = Some(Screen::DoukSave(s));
-            self.fade_screen_in();
-            self.ui.auto = false;
-            self.ui.skip = false;
-            self.ui.hover = None;
-            self.frame = None;
+            self.open_douk_save(mode, can_save);
             return;
         }
         let mut s = SaveLoad {
@@ -3302,111 +3085,9 @@ impl Session {
         self.frame = None;
     }
 
-    /// きまぐれテンプテーション2's costume screen (from the button bar).
-    fn open_costume(&mut self) {
-        if self.state != State::Text {
-            return;
-        }
-        let vm = &self.vm;
-        self.screen = Some(Screen::Costume(CostumeScreen::new(|i| vm.var_b(i))));
-        self.ui.hover = None;
-        self.frame = None;
-    }
-
-    fn open_archive(&mut self, book: Book) {
-        let global = self.state == State::Title;
-        let vm = &self.vm;
-        self.screen = Some(Screen::Archive(ArchiveScreen::new(
-            book,
-            |i| vm.var_b(i),
-            global,
-        )));
-        self.ui.hover = None;
-        self.frame = None;
-    }
-
-    fn press_archive(&mut self, id: i32, x: i32, y: i32) -> Result<()> {
-        let action = match &mut self.screen {
-            Some(Screen::Archive(s)) => {
-                let max = self.archive.max_scroll(&mut self.rt.assets, s);
-                if id == archive::ids::TEXT_SCROLL {
-                    if let Some(f) = self.archive.track_fraction(s, x, y) {
-                        s.scroll = (f * max as f32).round() as i32;
-                    }
-                    ArchiveAction::None
-                } else {
-                    self.archive.press(s, id, max)
-                }
-            }
-            Some(Screen::Costume(c)) => Archive::press_costume(c, id),
-            _ => ArchiveAction::None,
-        };
-        match action {
-            ArchiveAction::Close => {
-                let script = match &self.screen {
-                    Some(Screen::Costume(c)) if c.script => Some(c.script_result()),
-                    _ => None,
-                };
-                self.close_screen();
-                if let Some(result) = script {
-                    self.rt.answer_action(&mut self.vm, result);
-                    self.state = State::Busy;
-                    self.run()?;
-                }
-            }
-            ArchiveAction::Seen(i) => self.vm.set_var_b(i, 1),
-            ArchiveAction::Recording => {
-                let Some(Screen::Archive(s)) = &mut self.screen else {
-                    return Ok(());
-                };
-                if s.recording.take().is_some() {
-                    self.rt.stop_sound_voice();
-                } else {
-                    s.recording = Some(0);
-                    self.play_recording(0);
-                }
-                self.frame = None;
-            }
-            ArchiveAction::None => {}
-        }
-        Ok(())
-    }
-
-    /// Plays a part of the voice recording. The executable names
-    /// `kt_*.ogg`, which the game data seen so far does not have: a missing
-    /// part is reported and skipped.
-    fn play_recording(&mut self, part: usize) {
-        let file = archive::RECORDING[part];
-        if let Err(e) = self.rt.replay_voice(file) {
-            self.rt.note_unhandled(format!("recording voice: {e}"));
-        }
-    }
-
-    fn advance_recording(&mut self) {
-        let Some(Screen::Archive(s)) = &mut self.screen else {
-            return;
-        };
-        let Some(part) = s.recording else {
-            return;
-        };
-        if !s.recording_shown() {
-            s.recording = None;
-            self.rt.stop_sound_voice();
-            self.frame = None;
-        } else if !self.rt.voice_playing() {
-            if part + 1 < archive::RECORDING.len() {
-                s.recording = Some(part + 1);
-                self.play_recording(part + 1);
-            } else {
-                s.recording = None;
-                self.frame = None;
-            }
-        }
-    }
-
     /// Copies changed global byte variables into the system data (the
     /// layout's ranges one after another).
-    fn store_global_bytes(&mut self) {
+    pub(crate) fn store_global_bytes(&mut self) {
         let ranges = self.layout.global_bytes();
         if ranges.is_empty() {
             return;
@@ -3512,11 +3193,7 @@ impl Session {
     /// Whether the open screen is one the original fades in and out
     /// (settings, save, load and the schedule list).
     fn screen_fades(&self) -> bool {
-        self.douk_system.is_some()
-            && matches!(
-                self.screen,
-                Some(Screen::DoukConfig(_) | Screen::DoukSave(_) | Screen::DoukFlag(_))
-            )
+        self.douk_system.is_some() && self.douk_screen_up()
     }
 
     /// A screen has just opened: it fades in over the scene.
@@ -3613,21 +3290,12 @@ impl Session {
 
     pub(crate) fn close_screen(&mut self) {
         match &self.screen {
-            Some(Screen::Settings(_) | Screen::DoukConfig(_) | Screen::ShinsouConfig(_)) => {
-                self.flush_system()
-            }
-            Some(Screen::Archive(s)) if s.recording.is_some() => self.rt.stop_sound_voice(),
-            // The costume screen writes its choice back when it closes.
-            Some(Screen::Costume(c)) => {
-                for (i, v) in c.result() {
-                    self.vm.set_var_b(i, v);
-                }
-                self.base = None;
-            }
+            Some(Screen::Settings(_)) => self.flush_system(),
+            Some(Screen::Game(_)) => self.game_screen_closing(),
             _ => {}
         }
         // The family's pages slide out and fade first.
-        if matches!(self.screen, Some(Screen::FamilyMenu(_))) {
+        if self.family_menu_up() {
             self.family_close();
             return;
         }
@@ -3662,9 +3330,7 @@ impl Session {
         if let (Some(Screen::SaveLoad(s)), Some(saves)) = (&mut self.screen, &self.saves) {
             s.refresh(saves);
         }
-        if let (Some(Screen::DoukSave(s)), Some(saves)) = (&mut self.screen, &self.saves) {
-            s.refresh(saves);
-        }
+        self.game_screen_refresh();
         if let Some(s) = &self.saves {
             (self.ui.has_saves, self.ui.has_quick) = save_flags(s);
         }
@@ -3882,18 +3548,9 @@ impl Session {
     fn press_screen(&mut self, id: i32, x: i32, y: i32) -> Result<()> {
         self.frame = None;
         match &self.screen {
-            Some(Screen::FamilyMenu(_) | Screen::FamilyLog(_)) => return self.family_press(id),
             Some(Screen::Settings(_)) => return self.press_settings(id, x, y),
             Some(Screen::Extras(_)) => return self.press_extras(id, x, y),
-            Some(Screen::Archive(_) | Screen::Costume(_)) => return self.press_archive(id, x, y),
-            Some(Screen::DoukSave(_)) => return self.press_douk_save(id),
-            Some(Screen::DoukConfig(_)) => return self.press_douk_config(id, x),
-            Some(Screen::ShinsouConfig(_)) => return self.press_shinsou_config(id, x),
-            Some(Screen::ShinsouOmake(_)) => return self.press_shinsou_omake(id, x, y),
-            Some(Screen::ShinsouPhone(_)) => return self.press_shinsou_phone(id),
-            Some(Screen::ShinsouAbility(_)) => return self.press_shinsou_ability(id),
-            Some(Screen::ShinsouReasoning) => return self.press_shinsou_reasoning(id),
-            Some(Screen::DoukFlag(_)) => return self.press_douk_flag(id),
+            Some(Screen::Game(_)) => return self.game_screen_press(id, x, y),
             _ => {}
         }
         let mut ask = None;
@@ -4017,28 +3674,7 @@ impl Session {
                     _ => {}
                 }
             }
-            Some(
-                Screen::Settings(_)
-                | Screen::Extras(_)
-                | Screen::FamilyMenu(_)
-                | Screen::FamilyLog(_),
-            )
-            | None => {}
-            Some(
-                Screen::Archive(_)
-                | Screen::Costume(_)
-                | Screen::DoukSave(_)
-                | Screen::DoukConfig(_)
-                | Screen::DoukFlag(_)
-                | Screen::ShinsouConfig(_)
-                | Screen::ShinsouOmake(_)
-                | Screen::ShinsouLogo(_)
-                | Screen::ShinsouEyecatch(_)
-                | Screen::ShinsouAbility(_)
-                | Screen::ShinsouKeyHit(_)
-                | Screen::ShinsouReasoning
-                | Screen::ShinsouPhone(_),
-            ) => {}
+            Some(Screen::Settings(_) | Screen::Extras(_) | Screen::Game(_)) | None => {}
         }
         if close {
             self.close_screen();
@@ -4668,7 +4304,6 @@ impl Session {
             return self.screens.hit_dialog(d, x, y);
         }
         match &self.screen {
-            Some(Screen::FamilyMenu(_) | Screen::FamilyLog(_)) => return self.family_hit(x, y),
             Some(Screen::SaveLoad(s)) => return self.screens.hit_save_load(s, x, y),
             Some(Screen::Backlog(b)) => return self.screens.hit_backlog(b, &self.log, x, y),
             Some(Screen::Settings(s)) => return self.menus.hit_settings(s, x, y).map(|h| h.0),
@@ -4677,44 +4312,7 @@ impl Session {
                     .menus
                     .hit_extras(e, &self.rt.system, &self.vm.bytes, x, y)
             }
-            Some(Screen::Archive(s)) => return self.archive.hit(s, x, y),
-            Some(Screen::Costume(c)) => return self.archive.hit_costume(c, x, y),
-            Some(Screen::DoukSave(s)) => {
-                return self
-                    .douk_system
-                    .as_ref()?
-                    .hit_save(s, x, y)
-                    .map(Button::Screen)
-            }
-            Some(Screen::DoukConfig(s)) => {
-                use crate::games::doukyuusei::system::System;
-                let id = self.douk_system.as_ref()?.hit_config(s, x, y)?;
-                let (can_save, has_log) = self.douk_can();
-                let st = &self.rt.system.settings;
-                return System::config_enabled(s, st, id, can_save, has_log)
-                    .then_some(Button::Screen(id));
-            }
-            Some(Screen::DoukFlag(s)) => {
-                return s.hit(self.douk_system.as_ref()?, x, y).map(Button::Screen)
-            }
-            Some(Screen::ShinsouConfig(s)) => {
-                let flags = self.shinsou_flags();
-                return s.hit(&self.rt.assets, x, y, flags).map(Button::Screen);
-            }
-            Some(Screen::ShinsouOmake(s)) => return s.hit(&self.vm, x, y).map(Button::Screen),
-            Some(Screen::ShinsouPhone(s)) => return s.hit(x, y).map(Button::Screen),
-            Some(Screen::ShinsouReasoning) => {
-                return self
-                    .rt
-                    .shinsou_reasoning
-                    .as_ref()
-                    .and_then(|s| s.hit(&self.vm, x, y))
-                    .map(Button::Screen);
-            }
-            Some(Screen::ShinsouAbility(s)) => return s.hit(x, y).map(Button::Screen),
-            Some(
-                Screen::ShinsouLogo(_) | Screen::ShinsouEyecatch(_) | Screen::ShinsouKeyHit(_),
-            ) => return None,
+            Some(Screen::Game(_)) => return self.game_screen_hit(x, y),
             None => {}
         }
         if matches!(self.state, State::Busy | State::Movie | State::Extras) {
@@ -4785,11 +4383,7 @@ impl Session {
         }
         // The held track of the flag list steps on while the pointer
         // stays off the thumb.
-        if let Some(Screen::DoukFlag(s)) = &mut self.screen {
-            if s.dragging && s.drag(self.ui.pointer.1) {
-                self.frame = None;
-            }
-        }
+        self.game_screen_tick_held();
         if let Some(DoukPanel::Name(n)) = &mut self.ui.panel {
             if n.tick(ms) {
                 self.frame = None;
@@ -5045,14 +4639,6 @@ impl Session {
                 self.frame = None;
             }
         }
-        if let Some(Screen::DoukConfig(s)) = &self.screen {
-            let per = self.rt.system.settings.char_ms().max(1);
-            if s.page == crate::games::doukyuusei::config::Page::System1
-                && (before - s.opened) / per != (self.ui.clock - s.opened) / per
-            {
-                self.frame = None;
-            }
-        }
         if let Some(Screen::Settings(s)) = &self.screen {
             // The window sample types out.
             let per = self.rt.system.settings.char_ms().max(1);
@@ -5065,25 +4651,7 @@ impl Session {
         self.koto_title_tick(before);
         self.kano_title_tick();
         self.shinsou_title_tick();
-        let shinsou_changed = match (&mut self.screen, &self.ui, &self.rt.system.settings) {
-            (Some(Screen::ShinsouConfig(s)), ui, st) => s.tick(ui.clock, st, ui),
-            _ => false,
-        };
-        if shinsou_changed {
-            self.frame = None;
-        }
-        if matches!(self.screen, Some(Screen::ShinsouOmake(_))) {
-            self.tick_shinsou_omake();
-        }
-        if matches!(self.screen, Some(Screen::ShinsouPhone(_))) {
-            self.tick_shinsou_phone();
-        }
-        if matches!(self.screen, Some(Screen::ShinsouLogo(_))) {
-            self.tick_shinsou_logo()?;
-        }
-        if matches!(self.screen, Some(Screen::ShinsouEyecatch(_))) {
-            self.tick_shinsou_eyecatch()?;
-        }
+        self.game_screen_tick(before)?;
         let heard = self.kano_track_heard();
         if let Some(Screen::Extras(e)) = &mut self.screen {
             if let Some((scene, _)) = e.ap.preview {
@@ -5366,20 +4934,12 @@ impl Session {
     fn draw_frame(&mut self) -> Result<()> {
         if self.frame.is_none() {
             let mut frame = match &self.screen {
-                Some(Screen::FamilyMenu(_) | Screen::FamilyLog(_)) => self.family_frame()?,
-                Some(Screen::ShinsouPhone(_)) => self.shinsou_phone_frame()?,
-                Some(Screen::ShinsouLogo(l)) => self.shinsou_logo_frame(l.opened)?,
-                Some(Screen::ShinsouEyecatch(e)) => self.shinsou_eyecatch_frame(*e)?,
-                Some(Screen::ShinsouAbility(a)) => self.shinsou_ability_frame(*a)?,
-                Some(Screen::ShinsouKeyHit(k)) => self.shinsou_key_hit_frame(*k)?,
-                Some(Screen::ShinsouReasoning) => self.shinsou_reasoning_frame()?,
+                Some(Screen::Game(_)) => self.game_screen_frame()?,
                 Some(screen) => {
                     // The settings screen's window sample shows the game
                     // screen through it.
                     let under = match screen {
-                        Screen::Settings(_) | Screen::DoukConfig(_)
-                            if !self.layout.is_kimaten2() =>
-                        {
+                        Screen::Settings(_) if !self.layout.is_kimaten2() => {
                             let c = self
                                 .renderer
                                 .render_scene(&self.rt.scene, &mut self.rt.assets, false)?
@@ -5392,22 +4952,12 @@ impl Session {
                         }
                         _ => None,
                     };
-                    let douk_can = self.douk_can();
-                    let shinsou_flags = self.shinsou_flags();
-                    let dialog = self.dialog.as_ref().map(|d| d.opener);
                     let mut c = self.renderer.canvas();
                     let text = self.renderer.text();
                     let assets = &mut self.rt.assets;
                     match screen {
                         // Drawn above.
-                        Screen::FamilyMenu(_)
-                        | Screen::FamilyLog(_)
-                        | Screen::ShinsouPhone(_)
-                        | Screen::ShinsouLogo(_)
-                        | Screen::ShinsouEyecatch(_)
-                        | Screen::ShinsouAbility(_)
-                        | Screen::ShinsouKeyHit(_)
-                        | Screen::ShinsouReasoning => {}
+                        Screen::Game(_) => {}
                         Screen::SaveLoad(s) => self.screens.draw_save_load(
                             &mut c,
                             assets,
@@ -5460,62 +5010,6 @@ impl Session {
                                 text,
                                 under.as_ref(),
                             )?
-                        }
-                        Screen::Archive(s) => self.archive.draw(&mut c, assets, &self.ui, s)?,
-                        Screen::Costume(k) => {
-                            self.archive.draw_costume(&mut c, assets, &self.ui, k)?
-                        }
-                        Screen::DoukConfig(s) => {
-                            if let Some(sys) = &self.douk_system {
-                                let ui = &self.ui;
-                                let (hover, state) = under_dialog(ui, dialog);
-                                let (can_save, has_log) = douk_can;
-                                sys.draw_config(
-                                    &mut c,
-                                    assets,
-                                    s,
-                                    &self.rt.system.settings,
-                                    state,
-                                    hover,
-                                    (ui.skip, ui.auto, can_save, has_log),
-                                    (under.as_ref(), ui.clock),
-                                )?;
-                            }
-                        }
-                        Screen::ShinsouConfig(s) => {
-                            crate::games::shinsounoise::config::draw(
-                                &mut c,
-                                assets,
-                                s,
-                                &self.ui,
-                                &self.rt.system.settings,
-                                text,
-                                shinsou_flags,
-                            )?;
-                        }
-                        Screen::ShinsouOmake(s) => {
-                            crate::games::shinsounoise::omake::draw(
-                                &mut c,
-                                assets,
-                                s,
-                                &self.vm,
-                                &self.ui,
-                                &self.rt.system.settings,
-                            )?;
-                        }
-                        Screen::DoukSave(s) => {
-                            if let Some(sys) = &self.douk_system {
-                                let ui = &self.ui;
-                                let (hover, state) = under_dialog(ui, dialog);
-                                sys.draw_save(&mut c, assets, s, state, hover)?;
-                            }
-                        }
-                        Screen::DoukFlag(s) => {
-                            if let Some(sys) = &self.douk_system {
-                                let ui = &self.ui;
-                                let (hover, state) = under_dialog(ui, dialog);
-                                s.draw(sys, &mut c, assets, self.rt.config.language, state, hover)?;
-                            }
                         }
                         Screen::Extras(e) => self.menus.draw_extras(
                             &mut c,
@@ -5823,7 +5317,7 @@ fn vm_error(e: silky_vm::Error) -> Error {
 /// the row of each. While a dialog is up (`dialog` holds its opener) the
 /// opener shows pressed with its hint and the rest sit normal, no matter
 /// where the pointer is.
-fn under_dialog(
+pub(crate) fn under_dialog(
     ui: &Ui,
     dialog: Option<Option<Button>>,
 ) -> (Option<i32>, impl Fn(i32) -> u32 + '_) {

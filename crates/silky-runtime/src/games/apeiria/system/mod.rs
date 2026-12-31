@@ -286,3 +286,10 @@ pub(crate) fn letters(
 pub(crate) fn button_row(ui: &Ui, id: i32, enabled: bool, chosen: bool) -> u32 {
     ui.state(Button::Screen(id), enabled, chosen) as u32
 }
+
+/// The screens of 景の海のアペイリア's family: the settings, sound, save and
+/// load pages, and the backlog, full screen or window.
+pub enum Screen {
+    Menu(MenuScreen),
+    Log(LogScreen),
+}

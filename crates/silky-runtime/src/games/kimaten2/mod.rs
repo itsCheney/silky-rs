@@ -201,3 +201,11 @@ pub mod map {
         }
     }
 }
+
+/// きまぐれテンプテーション2's own screens.
+pub enum Screen {
+    /// The notebook and collection.
+    Archive(archive::ArchiveScreen),
+    /// The costume screen.
+    Costume(archive::CostumeScreen),
+}

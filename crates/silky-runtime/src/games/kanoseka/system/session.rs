@@ -2,6 +2,8 @@
 //! the passes of the transitions and drawing. The family's code hands over
 //! here.
 
+use crate::games::apeiria::system::Screen as FamilyScreen;
+use crate::games::GameScreen;
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -118,7 +120,7 @@ impl Session {
 
     fn kn_menu(&mut self) -> Option<&mut MenuScreen> {
         match &mut self.screen {
-            Some(Screen::FamilyMenu(m)) => Some(m),
+            Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => Some(m),
             _ => None,
         }
     }
@@ -169,7 +171,7 @@ impl Session {
         } else {
             let from_title = self.state == State::Title;
             let screen = MenuScreen::new(page, TABLES.grid(), clock, from_title);
-            self.screen = Some(Screen::FamilyMenu(screen));
+            self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(screen))));
             self.kn_enter(page);
             if let Some(m) = self.kn_menu() {
                 m.kn.title_help = from_title;
@@ -252,7 +254,7 @@ impl Session {
 
     pub(crate) fn kn_hit(&self, x: i32, y: i32) -> Option<Button> {
         let sys = self.ap_system.as_ref()?;
-        let Some(Screen::FamilyMenu(m)) = &self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.screen else {
             return None;
         };
         if m.anim.is_some() {
@@ -492,7 +494,7 @@ impl Session {
             skip: self.ui.skip,
             auto: self.ui.auto,
         };
-        let Some(Screen::FamilyMenu(m)) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
             return;
         };
         if m.anim.is_some() {
@@ -522,7 +524,7 @@ impl Session {
         let Some(sys) = &self.ap_system else {
             return false;
         };
-        let Some(Screen::FamilyMenu(m)) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
             return false;
         };
         let Some(id) = m.dragging else {
@@ -614,7 +616,7 @@ impl Session {
         let asking = self.dialog.is_some();
         let st = &self.rt.system.settings;
         let (typewriter, speed) = (st.typewriter, st.text_speed);
-        let Some(Screen::FamilyMenu(m)) = &mut self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &mut self.screen else {
             return Ok(());
         };
         if hovered.is_some() {
@@ -673,7 +675,7 @@ impl Session {
     pub(crate) fn kn_frame(&mut self) -> Result<Canvas> {
         let under = self.game_frame()?;
         let mut ui = self.ui.clone();
-        let Some(Screen::FamilyMenu(m)) = &self.screen else {
+        let Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) = &self.screen else {
             return Ok(under);
         };
         if self.dialog.is_some() {

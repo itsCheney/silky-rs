@@ -674,6 +674,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screens::Screen;
     use silky_vm::Flow;
 
     fn ui() -> Ui {
@@ -1227,6 +1228,6 @@ mod tests {
             }
             s.tick(16).unwrap();
         }
-        assert!(matches!(s.screen, Some(crate::screens::Screen::Backlog(_))));
+        assert!(matches!(s.screen, Some(Screen::Backlog(_))));
     }
 }

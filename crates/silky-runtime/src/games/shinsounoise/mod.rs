@@ -41,3 +41,23 @@ pub enum Pause {
     /// The reasoning board (`Game.111.4`).
     Reasoning,
 }
+
+/// シンソウノイズ's own screens.
+pub enum Screen {
+    /// The settings screen (config and sound pages).
+    Config(config::Config),
+    /// The extras screens (CG, scenes, music, ending list).
+    Omake(omake::Omake),
+    /// The phone call-log picker (`Game.113`).
+    Phone(phone::PhoneSelect),
+    /// The logo card (`Game.114`).
+    Logo(logo::LogoCard),
+    /// The chapter eyecatch (`Game.990`).
+    Eyecatch(eyecatch::Eyecatch),
+    /// The ability list (`Game.994`).
+    Ability(ability::AbilityList),
+    /// The key-hit wait (`Game.996`).
+    KeyHit(eyecatch::KeyHit),
+    /// The reasoning board (`Game.111`).
+    Reasoning,
+}

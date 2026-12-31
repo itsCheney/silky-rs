@@ -12,6 +12,7 @@ use silky_format::akb::Image;
 use silky_format::area::{self, Area};
 
 use crate::assets::{Assets, HelpLines, Language};
+use crate::games::GameScreen;
 use crate::render::Canvas;
 use crate::save::{self, Kind};
 use crate::text::TextRenderer;
@@ -655,36 +656,8 @@ pub enum Screen {
     Backlog(Backlog),
     Settings(crate::menus::SettingsScreen),
     Extras(crate::menus::ExtrasScreen),
-    /// きまぐれテンプテーション2's notebook and collection.
-    Archive(crate::games::kimaten2::archive::ArchiveScreen),
-    /// きまぐれテンプテーション2's costume screen.
-    Costume(crate::games::kimaten2::archive::CostumeScreen),
-    /// 同級生 Remake's save and load screen.
-    DoukSave(crate::games::doukyuusei::system::SaveScreen),
-    DoukConfig(crate::games::doukyuusei::config::ConfigScreen),
-    /// 同級生 Remake's flag list and calendar.
-    DoukFlag(crate::games::doukyuusei::flaglist::FlagScreen),
-    /// The settings, sound, save and load pages of 景の海のアペイリア's
-    /// family.
-    FamilyMenu(crate::games::apeiria::system::MenuScreen),
-    /// The family's backlog, full screen or window.
-    FamilyLog(crate::games::apeiria::system::LogScreen),
-    /// シンソウノイズ's own settings screen (config and sound pages).
-    ShinsouConfig(crate::games::shinsounoise::config::Config),
-    /// シンソウノイズ's extras screens (CG, scenes, music, ending list).
-    ShinsouOmake(crate::games::shinsounoise::omake::Omake),
-    /// シンソウノイズ's phone call-log picker (`Game.113`).
-    ShinsouPhone(crate::games::shinsounoise::phone::PhoneSelect),
-    /// シンソウノイズ's logo card (`Game.114`).
-    ShinsouLogo(crate::games::shinsounoise::logo::LogoCard),
-    /// シンソウノイズ's chapter eyecatch (`Game.990`).
-    ShinsouEyecatch(crate::games::shinsounoise::eyecatch::Eyecatch),
-    /// シンソウノイズ's ability list (`Game.994`).
-    ShinsouAbility(crate::games::shinsounoise::ability::AbilityList),
-    /// シンソウノイズ's key-hit wait (`Game.996`).
-    ShinsouKeyHit(crate::games::shinsounoise::eyecatch::KeyHit),
-    /// シンソウノイズ's reasoning board (`Game.111`).
-    ShinsouReasoning,
+    /// A screen of one game; see [`GameScreen`].
+    Game(GameScreen),
 }
 
 /// Layouts of the screens, loaded once per game.

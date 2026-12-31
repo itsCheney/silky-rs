@@ -10,6 +10,8 @@
 //! click or confirmation key before continuing the script.
 
 use crate::canvas::Canvas;
+use crate::games::shinsounoise::Screen as ShinsouScreen;
+use crate::games::GameScreen;
 use crate::screens::Screen;
 use crate::Session;
 
@@ -38,7 +40,9 @@ pub struct KeyHit {
 impl Session {
     pub(crate) fn open_shinsou_eyecatch(&mut self, chapter: i32) {
         let opened = self.ui.clock;
-        self.screen = Some(Screen::ShinsouEyecatch(Eyecatch { chapter, opened }));
+        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+            ShinsouScreen::Eyecatch(Eyecatch { chapter, opened }),
+        )));
         self.ui.hover = None;
         self.ui.pressed = None;
         self.state = crate::State::Choice;
@@ -47,7 +51,12 @@ impl Session {
     }
 
     pub(crate) fn close_shinsou_eyecatch(&mut self) -> crate::Result<()> {
-        if !matches!(self.screen, Some(Screen::ShinsouEyecatch(_))) {
+        if !matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Eyecatch(_)
+            )))
+        ) {
             return Ok(());
         }
         self.screen = None;
@@ -61,12 +70,19 @@ impl Session {
 
     pub(crate) fn tick_shinsou_eyecatch(&mut self) -> crate::Result<()> {
         let done = match &self.screen {
-            Some(Screen::ShinsouEyecatch(e)) => self.ui.clock.saturating_sub(e.opened) >= TOTAL_MS,
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(e)))) => {
+                self.ui.clock.saturating_sub(e.opened) >= TOTAL_MS
+            }
             _ => false,
         };
         if done {
             self.close_shinsou_eyecatch()?;
-        } else if matches!(self.screen, Some(Screen::ShinsouEyecatch(_))) {
+        } else if matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Eyecatch(_)
+            )))
+        ) {
             self.frame = None;
         }
         Ok(())
@@ -98,7 +114,9 @@ impl Session {
 
     pub(crate) fn open_shinsou_key_hit(&mut self) {
         let opened = self.ui.clock;
-        self.screen = Some(Screen::ShinsouKeyHit(KeyHit { opened }));
+        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+            ShinsouScreen::KeyHit(KeyHit { opened }),
+        )));
         self.ui.hover = None;
         self.ui.pressed = None;
         self.state = crate::State::Choice;
@@ -107,7 +125,12 @@ impl Session {
     }
 
     pub(crate) fn close_shinsou_key_hit(&mut self) -> crate::Result<()> {
-        if !matches!(self.screen, Some(Screen::ShinsouKeyHit(_))) {
+        if !matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::KeyHit(_)
+            )))
+        ) {
             return Ok(());
         }
         self.screen = None;

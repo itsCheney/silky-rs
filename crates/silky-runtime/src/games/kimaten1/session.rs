@@ -2,6 +2,7 @@
 
 use crate::games::apeiria::REPLAY_VAR;
 use crate::games::kimaten1::replay::{self, ReplayConfirm};
+use crate::screens::Screen;
 use crate::session::{Session, State};
 
 use crate::ui::{bar, Button};
@@ -519,7 +520,7 @@ impl Session {
             return;
         }
         let sound = page.unwrap_or_else(|| self.rt.k1_top_page_sound());
-        if let Some(crate::screens::Screen::Settings(s)) = &mut self.screen {
+        if let Some(Screen::Settings(s)) = &mut self.screen {
             s.page = if sound {
                 crate::menus::Page::Sound
             } else {

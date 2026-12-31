@@ -2,6 +2,8 @@
 //! button. The rest is in the family's
 //! ([`crate::games::apeiria::system`]).
 
+use crate::games::apeiria::system::Screen as FamilyScreen;
+use crate::games::GameScreen;
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -38,14 +40,14 @@ impl Session {
             ui.pressed = ui.hover;
         }
         match self.screen.take() {
-            Some(Screen::FamilyMenu(m)) => {
+            Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 let canvas = self.strip_page(&m, &ui);
-                self.screen = Some(Screen::FamilyMenu(m));
+                self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m))));
                 canvas
             }
-            Some(Screen::FamilyLog(l)) => {
+            Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) => {
                 let canvas = self.strip_log(&l, &ui);
-                self.screen = Some(Screen::FamilyLog(l));
+                self.screen = Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l))));
                 canvas
             }
             other => {

@@ -8,6 +8,8 @@
 //! `g[15]` (`0` = シロ, `1` = 保留), `g[16]` (answer result in chapters 5/6),
 //! and per-chapter byte flags (plus `b[99]` for list scroll offset).
 
+use crate::games::shinsounoise::Screen as ShinsouScreen;
+use crate::games::GameScreen;
 use silky_vm::Vm;
 
 use crate::assets::Assets;
@@ -3620,7 +3622,9 @@ pub fn draw(
 
 impl Session {
     pub(crate) fn open_shinsou_reasoning(&mut self) {
-        self.screen = Some(Screen::ShinsouReasoning);
+        self.screen = Some(Screen::Game(GameScreen::ShinsouNoise(
+            ShinsouScreen::Reasoning,
+        )));
         self.ui.hover = None;
         self.ui.pressed = None;
         self.state = crate::State::Choice;
@@ -3650,7 +3654,13 @@ impl Session {
         &mut self,
         key: crate::games::apeiria::keys::Arrow,
     ) -> Option<Option<(i32, i32)>> {
-        if !matches!(self.screen, Some(Screen::ShinsouReasoning)) || self.dialog.is_some() {
+        if !matches!(
+            self.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(
+                ShinsouScreen::Reasoning
+            )))
+        ) || self.dialog.is_some()
+        {
             return None;
         }
         let hover = match self.ui.hover {
