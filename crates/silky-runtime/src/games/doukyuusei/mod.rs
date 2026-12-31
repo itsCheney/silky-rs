@@ -366,5 +366,9 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     text_layout: crate::games::fuyukuru::text_layout,
     defaults,
     voice_group: voice_group_of,
+    // The album and ending flags (1720 to 1899) and the album, memory
+    // reel and music flags (4000 to 6999); the walking maps keep their own
+    // state from 1700 and 7088 on.
+    global_bytes: &[1720..1900, 4000..7000],
     nothing_to_do: commands::nothing_to_do,
 };

@@ -3088,7 +3088,7 @@ impl Session {
     /// Copies changed global byte variables into the system data (the
     /// layout's ranges one after another).
     pub(crate) fn store_global_bytes(&mut self) {
-        let ranges = self.layout.global_bytes();
+        let ranges = self.global_byte_ranges();
         if ranges.is_empty() {
             return;
         }
@@ -3109,10 +3109,14 @@ impl Session {
         }
     }
 
+    fn global_byte_ranges(&self) -> &'static [std::ops::Range<usize>] {
+        crate::games::spec(self.rt.assets.game().title).global_bytes
+    }
+
     /// Puts the kept global byte variables into the VM (after a boot or a
     /// load, which bring their own copies).
     fn apply_global_bytes(&mut self) {
-        let ranges = self.layout.global_bytes();
+        let ranges = self.global_byte_ranges();
         let kept = self.rt.system.global_bytes.clone();
         let mut at = 0;
         for r in ranges {
@@ -4488,7 +4492,7 @@ impl Session {
             self.refresh_archive_flags();
             self.advance_recording();
         }
-        if self.layout.keeps_global_bytes() {
+        if !self.global_byte_ranges().is_empty() {
             self.store_global_bytes();
         }
         if self.layout.is_kimaten2() || self.layout.is_doujin() || self.layout.is_riruka() {

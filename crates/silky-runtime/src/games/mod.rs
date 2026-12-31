@@ -28,6 +28,8 @@ pub mod nanairo;
 pub mod riruka;
 pub mod shinsounoise;
 
+use std::ops::Range;
+
 use silky_format::game::{Kind, Title};
 use silky_format::map::MapFile;
 use silky_vm::native::GAME;
@@ -58,6 +60,10 @@ pub(crate) struct Spec {
     /// The voice slider of the sound page a voice file belongs to, by its
     /// name. The family games' own tables come first where they have one.
     pub voice_group: fn(&str) -> usize,
+    /// The byte variables kept across games, saved one range after
+    /// another in [`SystemData::global_bytes`](crate::system::SystemData).
+    /// Changing a range moves the saved bytes: players could lose progress.
+    pub global_bytes: &'static [Range<usize>],
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
@@ -96,6 +102,7 @@ const UNKNOWN: Spec = Spec {
     text_layout: fuyukuru::text_layout,
     defaults: plain_defaults,
     voice_group: Settings::voice_group_of,
+    global_bytes: &[],
     nothing_to_do: |_, _| false,
 };
 
