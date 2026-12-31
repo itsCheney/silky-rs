@@ -46,7 +46,7 @@ A `Game` call goes to the running game's module first, then to the common set. W
 
 ## Engine builds
 
-Each game links its own copy of the engine, and the engine classes changed between copies. The runtime knows the copy by the program's link time stamp and size and follows its profile where the copies differ; [builds/](builds/README.md) lists the builds checked and a page for each profile.
+Each game links its own copy of the engine, and the engine classes changed between copies. The runtime knows the copy by the program's link time stamp and size and follows its profile where the copies differ; [builds/](builds/README.md) lists the builds checked and a section for each profile.
 
 ## The eomaia script format
 

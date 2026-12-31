@@ -2,7 +2,7 @@
 
 English | [简体中文](chaosnightmare.zh-CN.md)
 
-The fan disc of [バタフライシーカー](butterflyseeker.md), Japanese build 2018 (Silky's Plus). The program is `ChaosNightmare.exe`, version 1.0.0.0, linked 2018-08-19 22:52:54 UTC with Visual Studio 2013 (linker 12.0), 3,503,104 bytes, SHA-256 `89f911d627195c7d9a395adfb786cac439c4861c7fa03cdb7f7cdc08a15a600a`. Engine profile: [engine-2017](../builds/engine-2017.md). Its `Game` commands: [game-commands.md](../game-commands.md#バタフライシーカー).
+The fan disc of [バタフライシーカー](butterflyseeker.md), Japanese build 2018 (Silky's Plus). The program is `ChaosNightmare.exe`, version 1.0.0.0, linked 2018-08-19 22:52:54 UTC with Visual Studio 2013 (linker 12.0), 3,503,104 bytes, SHA-256 `89f911d627195c7d9a395adfb786cac439c4861c7fa03cdb7f7cdc08a15a600a`. Engine profile: [engine-2017](../builds/README.md#engine-2017). Its `Game` commands: [game-commands.md](../game-commands.md#バタフライシーカー).
 
 The whole story runs, from the title through `S42.MES` (some 7,700 lines), with no engine call left undone. It shares the engine and commands of the first game, so this page lists only what differs.
 

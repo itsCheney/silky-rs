@@ -2,7 +2,7 @@
 
 English | [简体中文](riruka.zh-CN.md)
 
-Silky's Plus, 2026, Japanese download edition. The runtime knows the game by `riruka.exe` in its folder. That file is the store's licence launcher (3,085,312 bytes, SHA-256 `23a8831930f03b38817b363229664af5deb4385cc072ce353c04a0e1dce86de3`), with the engine program inside: version 1.0.1.0, linked 2026-03-05 with Visual Studio 2022. Engine profile: [engine-2026](../builds/engine-2026.md). Its own `Game` commands: [game-commands.md](../game-commands.md#リルカは幾重に夜を彩る).
+Silky's Plus, 2026, Japanese download edition. The runtime knows the game by `riruka.exe` in its folder. That file is the store's licence launcher (3,085,312 bytes, SHA-256 `23a8831930f03b38817b363229664af5deb4385cc072ce353c04a0e1dce86de3`), with the engine program inside: version 1.0.1.0, linked 2026-03-05 with Visual Studio 2022. Engine profile: [engine-2026](../builds/README.md#engine-2026). Its own `Game` commands: [game-commands.md](../game-commands.md#リルカは幾重に夜を彩る).
 
 The whole 5-chapter story (`chapter_01_01.mes` to `chapter_05_14.mes`, 37,312 lines) plays headless to the ending with no unhandled engine call.
 

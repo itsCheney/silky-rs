@@ -2,7 +2,7 @@
 
 English | [简体中文](butterflyseeker.zh-CN.md)
 
-Japanese build 2018 (Butterfly Seeker, Silky's Plus A5和牛). The runtime knows the game by `ButterflySeeker.exe` in its folder. Engine profile: [engine-2017](../builds/engine-2017.md). Its own `Game` commands: [game-commands.md](../game-commands.md#バタフライシーカー). The story runs through chapter 6, with the hidden route, the deduction screens, the system screens, the staff roll and the extras.
+Japanese build 2018 (Butterfly Seeker, Silky's Plus A5和牛). The runtime knows the game by `ButterflySeeker.exe` in its folder. Engine profile: [engine-2017](../builds/README.md#engine-2017). Its own `Game` commands: [game-commands.md](../game-commands.md#バタフライシーカー). The story runs through chapter 6, with the hidden route, the deduction screens, the system screens, the staff roll and the extras.
 
 ## Builds
 
@@ -27,7 +27,7 @@ What a bullet does not call compared has not been compared on screen with the or
 - Extras (30 to 33): CG mode (83 entries, 675 pictures), scene mode (8 scenes), music mode (26 tracks), ending list (9). Read from the program.
 - Staff roll (990): read from the program.
 - Settings, sound, save, load and both backlogs, in this game's own look: compared under Wine. The pages match but for letter edges; the save thumbnails are smoother here, and going from the full backlog to a settings page is not animated.
-- Run under Wine with the agent ([trace.md](../trace.md)) from the start to the first notebook (Ctrl held, movies off), the original and `snap` agree on 6,000 calls, apart from the logo's wait loop and the differences under "Not done yet". The engine calls follow [engine-2017](../builds/engine-2017.md) with the four differences listed there; the trace probe is on that page.
+- Run under Wine with the agent ([trace.md](../trace.md)) from the start to the first notebook (Ctrl held, movies off), the original and `snap` agree on 6,000 calls, apart from the logo's wait loop and the differences under "Not done yet". The engine calls follow [engine-2017](../builds/README.md#engine-2017) with the four differences listed there; the trace probe is on that page.
 
 ## Notes
 

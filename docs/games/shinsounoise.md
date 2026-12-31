@@ -2,7 +2,7 @@
 
 English | [简体中文](shinsounoise.zh-CN.md)
 
-Azurite, 2016, Japanese. The runtime knows the game by `shinsounoise.exe` (or the no-DVD patch `shinsounoise_boot.exe`) in its folder: 1,869,824 bytes, version 1.0.0.0, linked 2016-12-27 03:42:07 UTC with Visual Studio 2013, SHA-256 `0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276` (`shinsounoise_boot.exe`: `1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d`). Engine profile: [engine-2017](../builds/engine-2017.md). Its own `Game` commands: [game-commands.md](../game-commands.md#シンソウノイズ-受信探偵の事件簿).
+Azurite, 2016, Japanese. The runtime knows the game by `shinsounoise.exe` (or the no-DVD patch `shinsounoise_boot.exe`) in its folder: 1,869,824 bytes, version 1.0.0.0, linked 2016-12-27 03:42:07 UTC with Visual Studio 2013, SHA-256 `0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276` (`shinsounoise_boot.exe`: `1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d`). Engine profile: [engine-2017](../builds/README.md#engine-2017). Its own `Game` commands: [game-commands.md](../game-commands.md#シンソウノイズ-受信探偵の事件簿).
 
 The first 21 scripts, all reasoning chapters and the tested ending scripts ran with no engine call left undone, counted before the calls under "Not done yet" were reported; full routes from start to ending have not been played through.
 

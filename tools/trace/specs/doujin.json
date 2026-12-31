@@ -1,0 +1,17 @@
+{
+  "name": "doujin 1.0.1.0 (2024-08)",
+  "encoding": "utf-8",
+  "stack": {"vector": "[ebp-0x124]", "size": 76, "kind": 0, "int": 4, "str": 12, "kinds": {"0": "int", "1": "str"}},
+  "breakpoints": [
+    {"at": "0x42bc94", "stack": true, "call": {"read": "esi", "names": {
+      "1": "Select", "2": "MesWnd", "3": "Shake", "10": "Font", "11": "Value", "12": "Mouse",
+      "13": "Anime", "14": "Flag", "15": "Music", "16": "Effect", "17": "HEffect", "18": "Voice",
+      "19": "Sprite", "20": "Screen", "21": "Script", "22": "BackLog", "23": "Movie", "24": "OneMes",
+      "25": "Xml", "26": "Ui", "27": "Save", "28": "Wait", "29": "Game"}},
+     "only": {"read": "[[ebp]+4]", "is": ["0x49ecaa"]},
+     "carry": {"hold": "text", "calls": ["BackLog.3"]}},
+    {"at": "0x42cf20", "call": "text", "hold": "text", "join": "\n", "args": [{"read": "esp+8", "type": "string"}]},
+    {"at": "0x448e8f", "call": "message", "args": ["ecx"], "drop": "text"},
+    {"at": "0x448f6b", "call": "smessage", "args": ["ecx"], "drop": "text"}
+  ]
+}

@@ -2,7 +2,7 @@
 
 [English](kimaten1.md) | 简体中文
 
-日文版，带官方更新 1.04。程序是 `kimaten.exe`，2,039,808 字节，版本 1.0.4.0，2019-12-16 链接，SHA-256 为 `36148a0286bd9d31ceaec4323f4be987319bd759e68b5961c59c992b07b54700`。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。它自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#きまぐれテンプテーション)。
+日文版，带官方更新 1.04。程序是 `kimaten.exe`，2,039,808 字节，版本 1.0.4.0，2019-12-16 链接，SHA-256 为 `36148a0286bd9d31ceaec4323f4be987319bd759e68b5961c59c992b07b54700`。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。它自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#きまぐれテンプテーション)。
 
 播放器和 `silky-run snap` 可以运行它；无界面模式下用 `K1_ROUTE` 能到达所有结局。E-mote 模型与续作同类（[kimaten2.zh-CN.md](kimaten2.zh-CN.md)），参数相同的调用共用代码。各个画面是它自己的。
 

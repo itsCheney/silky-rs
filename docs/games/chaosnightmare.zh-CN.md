@@ -2,7 +2,7 @@
 
 [English](chaosnightmare.md) | 简体中文
 
-[バタフライシーカー](butterflyseeker.zh-CN.md)的 Fan Disc，2018 年日文版（Silky's Plus）。程序是 `ChaosNightmare.exe`，版本 1.0.0.0，2018-08-19 22:52:54（UTC）用 Visual Studio 2013（链接器 12.0）链接，3,503,104 字节，SHA-256 为 `89f911d627195c7d9a395adfb786cac439c4861c7fa03cdb7f7cdc08a15a600a`。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#バタフライシーカー)。
+[バタフライシーカー](butterflyseeker.zh-CN.md)的 Fan Disc，2018 年日文版（Silky's Plus）。程序是 `ChaosNightmare.exe`，版本 1.0.0.0，2018-08-19 22:52:54（UTC）用 Visual Studio 2013（链接器 12.0）链接，3,503,104 字节，SHA-256 为 `89f911d627195c7d9a395adfb786cac439c4861c7fa03cdb7f7cdc08a15a600a`。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#バタフライシーカー)。
 
 从标题画面到 `S42.MES` 的全部剧情（约 7,700 行）都能运行，没有未执行的引擎调用。引擎和命令与本篇相同，所以这一页只写不同之处。
 

@@ -2,7 +2,7 @@
 
 [English](riruka.md) | 简体中文
 
-Silky's Plus，2026 年，日文下载版。运行时通过游戏目录里的 `riruka.exe` 识别本作。这个文件是商店的授权启动器（3,085,312 字节，SHA-256 `23a8831930f03b38817b363229664af5deb4385cc072ce353c04a0e1dce86de3`），引擎程序就在其中：版本 1.0.1.0，2026-03-05 用 Visual Studio 2022 链接。引擎配置：[engine-2026](../builds/engine-2026.zh-CN.md)。本作自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#リルカは幾重に夜を彩る)。
+Silky's Plus，2026 年，日文下载版。运行时通过游戏目录里的 `riruka.exe` 识别本作。这个文件是商店的授权启动器（3,085,312 字节，SHA-256 `23a8831930f03b38817b363229664af5deb4385cc072ce353c04a0e1dce86de3`），引擎程序就在其中：版本 1.0.1.0，2026-03-05 用 Visual Studio 2022 链接。引擎配置：[engine-2026](../builds/README.zh-CN.md#engine-2026)。本作自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#リルカは幾重に夜を彩る)。
 
 全部 5 章剧情（`chapter_01_01.mes` 到 `chapter_05_14.mes`，37,312 行）可以在无界面模式下跑到结局，没有未处理的引擎调用。
 

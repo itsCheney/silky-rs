@@ -2,7 +2,7 @@
 
 [English](shinsounoise.md) | 简体中文
 
-Azurite，2016 年，日文版。运行时通过游戏目录里的 `shinsounoise.exe`（或免 DVD 补丁 `shinsounoise_boot.exe`）识别本作：1,869,824 字节，版本 1.0.0.0，2016-12-27 03:42:07 UTC 用 Visual Studio 2013 链接，SHA-256 `0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276`（`shinsounoise_boot.exe`：`1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d`）。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。本作自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#シンソウノイズ-受信探偵の事件簿)。
+Azurite，2016 年，日文版。运行时通过游戏目录里的 `shinsounoise.exe`（或免 DVD 补丁 `shinsounoise_boot.exe`）识别本作：1,869,824 字节，版本 1.0.0.0，2016-12-27 03:42:07 UTC 用 Visual Studio 2013 链接，SHA-256 `0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276`（`shinsounoise_boot.exe`：`1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d`）。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。本作自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#シンソウノイズ-受信探偵の事件簿)。
 
 前 21 个脚本、全部推理章和测试过的结局脚本运行时没有未执行的引擎调用（当时下面“尚未完成”中的调用还没有报告）；各路线还没有从头到结局完整玩过。
 

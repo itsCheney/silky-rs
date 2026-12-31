@@ -2,7 +2,7 @@
 
 English | [简体中文](kimaten1.zh-CN.md)
 
-Japanese build with the official update 1.04. The program is `kimaten.exe`, 2,039,808 bytes, version 1.0.4.0, linked 2019-12-16, SHA-256 `36148a0286bd9d31ceaec4323f4be987319bd759e68b5961c59c992b07b54700`. Engine profile: [engine-2017](../builds/engine-2017.md). Its own `Game` commands: [game-commands.md](../game-commands.md#きまぐれテンプテーション).
+Japanese build with the official update 1.04. The program is `kimaten.exe`, 2,039,808 bytes, version 1.0.4.0, linked 2019-12-16, SHA-256 `36148a0286bd9d31ceaec4323f4be987319bd759e68b5961c59c992b07b54700`. Engine profile: [engine-2017](../builds/README.md#engine-2017). Its own `Game` commands: [game-commands.md](../game-commands.md#きまぐれテンプテーション).
 
 The player and `silky-run snap` run it; headless, `K1_ROUTE` reaches every ending. The E-mote models are the kind of the sequel ([kimaten2.md](kimaten2.md)), and calls with the same arguments share its code. The screens are its own.
 

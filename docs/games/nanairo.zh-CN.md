@@ -2,7 +2,7 @@
 
 [English](nanairo.md) | 简体中文
 
-2014 年日文版，程序为 `nanairo.exe`（运行时据此识别游戏），版本 1.0.0.2，2014-09-09 链接。文件大小和 SHA-256 没有记录。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。它自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#なないろリンカネーション)。
+2014 年日文版，程序为 `nanairo.exe`（运行时据此识别游戏），版本 1.0.0.2，2014-09-09 链接。文件大小和 SHA-256 没有记录。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。它自己的 `Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#なないろリンカネーション)。
 
 可以从标题一直玩到结局。没能与运行中的原版对照的部分列在“尚未完成”里。
 

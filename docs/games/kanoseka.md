@@ -2,7 +2,7 @@
 
 English | [简体中文](kanoseka.zh-CN.md)
 
-Japanese build, 2019 (シルキーズプラス), known by `kanoseka.exe`. It runs on the [景の海のアペイリア](apeiria.md) module, as [言の葉舞い散る夏の風鈴](kotonatsu.md) does (about 83 % of functions match the latter); this page lists what differs from that. Engine profile: [engine-2017](../builds/engine-2017.md). `Game` commands: [game-commands.md](../game-commands.md#缶詰少女ノ終末世界). The whole story and all four endings play.
+Japanese build, 2019 (シルキーズプラス), known by `kanoseka.exe`. It runs on the [景の海のアペイリア](apeiria.md) module, as [言の葉舞い散る夏の風鈴](kotonatsu.md) does (about 83 % of functions match the latter); this page lists what differs from that. Engine profile: [engine-2017](../builds/README.md#engine-2017). `Game` commands: [game-commands.md](../game-commands.md#缶詰少女ノ終末世界). The whole story and all four endings play.
 
 | Copy | Version | Linked (UTC) | Size | SHA-256 |
 | --- | --- | --- | --- | --- |

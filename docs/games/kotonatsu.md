@@ -2,7 +2,7 @@
 
 English | [简体中文](kotonatsu.zh-CN.md)
 
-Japanese build, 2018 (シルキーズプラス), known by `kotonatsu.exe`. Its program is nearly the same code as [景の海のアペイリア](apeiria.md)'s, so it runs on the Apeiria module; this page lists what differs. Engine profile: [engine-2017](../builds/engine-2017.md). `Game` commands: [game-commands.md](../game-commands.md#言の葉舞い散る夏の風鈴). The whole game plays.
+Japanese build, 2018 (シルキーズプラス), known by `kotonatsu.exe`. Its program is nearly the same code as [景の海のアペイリア](apeiria.md)'s, so it runs on the Apeiria module; this page lists what differs. Engine profile: [engine-2017](../builds/README.md#engine-2017). `Game` commands: [game-commands.md](../game-commands.md#言の葉舞い散る夏の風鈴). The whole game plays.
 
 | Copy | Version | Linked (UTC) | Size | SHA-256 |
 | --- | --- | --- | --- | --- |

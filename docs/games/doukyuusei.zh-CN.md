@@ -2,7 +2,7 @@
 
 [English](doukyuusei.md) | 简体中文
 
-Steam 版（Shiravune，2022），含英文、简体中文和繁体中文，没有日文文本。版本：`doukyuusei.exe` 1.0.4.0，SHA-256 `9c9841fbca3a422a36f7ddef696f6164b4206ff622ecdb5cc1b4f45c8b231451`，2022-03-15 链接。运行时靠这个文件名识别游戏。画面 1920 x 1080。引擎配置：[engine-2022](../builds/engine-2022.zh-CN.md)。本作的 `Game` 命令用自己的编号（[game-commands.zh-CN.md](../game-commands.zh-CN.md#同級生-remake)）。
+Steam 版（Shiravune，2022），含英文、简体中文和繁体中文，没有日文文本。版本：`doukyuusei.exe` 1.0.4.0，SHA-256 `9c9841fbca3a422a36f7ddef696f6164b4206ff622ecdb5cc1b4f45c8b231451`，2022-03-15 链接。运行时靠这个文件名识别游戏。画面 1920 x 1080。引擎配置：[engine-2022](../builds/README.zh-CN.md#engine-2022)。本作的 `Game` 命令用自己的编号（[game-commands.zh-CN.md](../game-commands.zh-CN.md#同級生-remake)）。
 
 这是一款在小镇里行动的冒险游戏：主角在暑假里从一个地方走到另一个地方，剧情由他查看的东西和遇到的人触发。无界面模式下，`silky-run snap` 能播放片头、主角的房间，以及跨越多天的两百多次拜访。
 

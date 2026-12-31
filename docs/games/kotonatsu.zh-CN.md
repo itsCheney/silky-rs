@@ -2,7 +2,7 @@
 
 [English](kotonatsu.md) | 简体中文
 
-2018 年的日文版（シルキーズプラス），靠 `kotonatsu.exe` 识别。它的程序和[景の海のアペイリア](apeiria.zh-CN.md)几乎出自同一份代码，因此运行在 Apeiria 模块上，本页只列不同之处。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#言の葉舞い散る夏の風鈴)。整部游戏可以玩完。
+2018 年的日文版（シルキーズプラス），靠 `kotonatsu.exe` 识别。它的程序和[景の海のアペイリア](apeiria.zh-CN.md)几乎出自同一份代码，因此运行在 Apeiria 模块上，本页只列不同之处。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#言の葉舞い散る夏の風鈴)。整部游戏可以玩完。
 
 | 版本来源 | 版本号 | 链接时间（UTC） | 大小 | SHA-256 |
 | --- | --- | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 English | [简体中文](doujin.zh-CN.md)
 
-Japanese release. Program `doujin.exe` 1.0.1.0, linked 2024-08-30 07:40:15 UTC with Visual Studio 2019 (linker 14.29); size and SHA-256 are not recorded. The runtime knows the game by that file name (`Title::Doujin`). The program sits inside a disc-check wrapper; addresses here are those of the inner program as linked. Engine profile: [engine-2024-08](../builds/engine-2024-08.md). Game commands: [game-commands.md](../game-commands.md#先輩が私の妄想にドージンする).
+Japanese release. Program `doujin.exe` 1.0.1.0, linked 2024-08-30 07:40:15 UTC with Visual Studio 2019 (linker 14.29); size and SHA-256 are not recorded. The runtime knows the game by that file name (`Title::Doujin`). The program sits inside a disc-check wrapper; addresses here are those of the inner program as linked. Engine profile: [engine-2024-08](../builds/README.md#engine-2024-08). Game commands: [game-commands.md](../game-commands.md#先輩が私の妄想にドージンする).
 
 All scripts decode. Headless, `silky-run snap --path 0` plays from the start to an ending, about 6160 message lines through ten chapter scripts.
 
@@ -19,7 +19,7 @@ All scripts decode. Headless, `silky-run snap --path 0` plays from the start to 
 
 ## Notes
 
-- Trace comparison ([trace.md](../trace.md), probe spec in [engine-2024-08](../builds/engine-2024-08.md)): first option at every selection from start to ending, about 50,600 engine calls agree; a second order of choices agrees too. There is one ending; selections only reorder the three first-chapter scenes and the two later ones.
+- Trace comparison ([trace.md](../trace.md), probe spec in [engine-2024-08](../builds/README.md#engine-2024-08)): first option at every selection from start to ending, about 50,600 engine calls agree; a second order of choices agrees too. There is one ending; selections only reorder the three first-chapter scenes and the two later ones.
 - Expected trace differences: a random pick between two start-up sounds and the original's fade-wait polls (`Effect.7`, `Ui.1` 256 to 259). Two messages in 01_3_1 pass text straight to `MesWnd.3`, which the probe cannot read.
 - `Sprite.5`, used once after the help picture loads, lays it over the screen copy the next `Game.12.3` fades away, so help shows at once and that crossfade is cut.
 - Typing waits (1 - text speed) × 150 ms a character (75 ms by default), plus 300 ms after 。 、 ・ and the wide space when the pause setting is on.

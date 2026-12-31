@@ -1,0 +1,15 @@
+{
+  "name": "kotonatsu 1.0.1.0 (2018)",
+  "sha256": "16ceb65bcb5e04f63d9d9f83a79234a25c4aab7c6f15b6394db7f2670c7a4cfc",
+  "stack": {"vector": "esi", "size": 32, "kind": 0, "int": 4, "str": 8, "kinds": {"0": "int", "1": "str"}},
+  "breakpoints": [
+    {"at": "0x485973", "stack": true, "only": {"read": "[[ebp]+4]", "is": ["0x49f2da"]},
+     "call": {"read": "eax", "names": {
+      "1": "Select", "2": "MesWnd", "3": "Shake", "10": "Font", "11": "Value", "12": "Mouse",
+      "13": "Anime", "14": "Flag", "15": "Music", "16": "Effect", "17": "HEffect", "18": "Voice",
+      "19": "Sprite", "20": "Screen", "21": "Script", "22": "BackLog", "23": "Movie", "24": "OneMes",
+      "25": "Xml", "26": "Ui", "27": "Save", "28": "Wait", "29": "Game"}}},
+    {"at": "0x49aafb", "result": true, "vector": "edi", "only": {"read": "[ebp+4]", "is": ["0x49f2da"]}},
+    {"at": "0x487ad0", "call": "message"}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "kanoseka 1.0.0.0 (2019)",
+  "sha256": "326974a0ae9d52dc1ff624d0ffeb36f6dccd7ee34932b1c306fb9007bd5b41ff",
+  "stack": {"vector": "esi", "size": 32, "kind": 0, "int": 4, "str": 8, "kinds": {"0": "int", "1": "str"}},
+  "breakpoints": [
+    {"at": "0x482e13", "stack": true, "only": {"read": "[[ebp]+4]", "is": ["0x49c90a"]},
+     "call": {"read": "eax", "names": {
+      "1": "Select", "2": "MesWnd", "3": "Shake", "10": "Font", "11": "Value", "12": "Mouse",
+      "13": "Anime", "14": "Flag", "15": "Music", "16": "Effect", "17": "HEffect", "18": "Voice",
+      "19": "Sprite", "20": "Screen", "21": "Script", "22": "BackLog", "23": "Movie", "24": "OneMes",
+      "25": "Xml", "26": "Ui", "27": "Save", "28": "Wait", "29": "Game"}}},
+    {"at": "0x4980fb", "result": true, "vector": "edi", "only": {"read": "[ebp+4]", "is": ["0x49c90a"]}},
+    {"at": "0x484f50", "call": "message"}
+  ]
+}

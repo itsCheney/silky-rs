@@ -12,11 +12,11 @@
 silky-run snap <游戏目录> --out snaps --font <字体> --lines 0,10,100
 ```
 
-没有已知程序文件的目录会作为尚未支持的游戏运行：引擎类和通用的 `Game` 命令可以工作，谁都不处理的调用会在最后连同出现次数一起列出。这个列表就是待办清单。如果脚本或图片无法解码，就先处理文件格式（`silky-tool` 可以查看封包、脚本和图片，见 [cli.zh-CN.md](cli.zh-CN.md)）。
+没有已知程序文件的目录会作为尚未支持的游戏运行：引擎类和通用的 `Game` 命令可以工作，谁都不处理的调用会在最后连同出现次数一起列出。这个列表就是待办清单。如果脚本或图片无法解码，就先处理文件格式（`silky-tool` 可以查看封包、脚本和图片，见 [cli.zh-CN.md](running.zh-CN.md#silky-tool)）。
 
 ## 2. 给它一个名字
 
-在 `crates/silky-format/src/game.rs` 的 `Title` 中加入一项，并在 `Title::detect` 中根据它的程序文件识别。在 `crates/silky-format/src/engine.rs` 的 `BUILDS` 中加入这个程序（版本、链接时间、大小、SHA-256），并指定它的引擎符合的配置（见 [builds/](builds/README.zh-CN.md)）。如果它的引擎类和所有配置都不同，就新建一个配置，并在那里写一页或一节。
+在 `crates/silky-format/src/game.rs` 的 `Title` 中加入一项，并在 `Title::detect` 中根据它的程序文件识别。在 `crates/silky-format/src/engine.rs` 的 `BUILDS` 中加入这个程序（版本、链接时间、大小、SHA-256），并指定它的引擎符合的配置（见 [builds/](builds/README.zh-CN.md)）。如果它的引擎类和所有配置都不同，就新建一个配置，并在那里写一节。
 
 然后加入模块 `crates/silky-runtime/src/games/<游戏>/` 和其中的 `commands.rs`，并在 `Runtime::game`（`games/mod.rs`）中把这款游戏的调用交给它。如果它的程序和某款已支持的游戏几乎出自同一份代码，就让它运行在那款游戏的模块上，新模块只放不同之处：《言の葉舞い散る夏の風鈴》和《缶詰少女ノ終末世界》就是这样运行在《景の海のアペイリア》的模块上的。
 

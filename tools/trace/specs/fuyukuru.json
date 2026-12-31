@@ -1,0 +1,15 @@
+{
+  "name": "fuyukuru 1.0.1.0 (2026)",
+  "sha256": "eeaf1f25cfcc8105c0d0720a46266815c2bb3ee28696cc1374f863f8cdfdb707",
+  "stack": {"vector": "[ebp-0x58]", "size": 76, "kind": 0, "int": 4, "str": 12, "kinds": {"0": "int", "1": "str"}},
+  "breakpoints": [
+    {"at": "0x42f941", "stack": true, "call": {"read": "esi", "names": {
+      "1": "Select", "2": "MesWnd", "3": "Shake", "10": "Font", "11": "Value", "12": "Mouse",
+      "13": "Anime", "14": "Flag", "15": "Music", "16": "Effect", "17": "HEffect", "18": "Voice",
+      "19": "Sprite", "20": "Screen", "21": "Script", "22": "BackLog", "23": "Movie", "24": "OneMes",
+      "25": "Xml", "26": "Ui", "27": "Save", "28": "Wait", "29": "Game"}},
+     "only": {"read": "[[ebp]+4]", "is": ["0x4a93c0"]}},
+    {"at": "0x44b77e", "result": true, "vector": "edi",
+     "only": {"read": "[ebp+4]", "is": ["0x4a93c0"]}}
+  ]
+}

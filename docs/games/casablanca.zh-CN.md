@@ -2,7 +2,7 @@
 
 [English](casablanca.md) | 简体中文
 
-景の海のアペイリア的 Fan Disc，日文版（SILKY'S PLUS WASABI，2017）。运行时靠 `casablanca.exe` 识别它：版本 1.0.0.0，2017-12-10 链接，SHA-256 为 `4865b23597087c03a4dd7017ced9e5c48e8d4479c923705cd41bd91b4246d716`。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#景の海のアペイリア)。
+景の海のアペイリア的 Fan Disc，日文版（SILKY'S PLUS WASABI，2017）。运行时靠 `casablanca.exe` 识别它：版本 1.0.0.0，2017-12-10 链接，SHA-256 为 `4865b23597087c03a4dd7017ced9e5c48e8d4479c923705cd41bd91b4246d716`。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#景の海のアペイリア)。
 
 它运行在 Apeiria 模块上：4643 个函数中有 4049 个能在 `apeiria.exe` 里对上，3959 个完全相同。[Apeiria 页面](apeiria.zh-CN.md)的内容同样适用，本页只列不同之处。无头运行时，`silky-run snap --path 0,1` 能走完两条路线和最后一章，播到结局并回到标题，所有引擎调用和 `Game` 调用都会执行。
 

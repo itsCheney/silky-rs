@@ -2,7 +2,7 @@
 
 English | [简体中文](doukyuusei.zh-CN.md)
 
-Steam release (Shiravune, 2022) in English, Simplified Chinese and Traditional Chinese; there is no Japanese text. Build: `doukyuusei.exe` 1.0.4.0, SHA-256 `9c9841fbca3a422a36f7ddef696f6164b4206ff622ecdb5cc1b4f45c8b231451`, linked 2022-03-15. The runtime knows the game by that file name. Screen 1920 x 1080. Engine profile: [engine-2022](../builds/engine-2022.md). The game numbers its `Game` commands its own way ([game-commands.md](../game-commands.md#同級生-remake)).
+Steam release (Shiravune, 2022) in English, Simplified Chinese and Traditional Chinese; there is no Japanese text. Build: `doukyuusei.exe` 1.0.4.0, SHA-256 `9c9841fbca3a422a36f7ddef696f6164b4206ff622ecdb5cc1b4f45c8b231451`, linked 2022-03-15. The runtime knows the game by that file name. Screen 1920 x 1080. Engine profile: [engine-2022](../builds/README.md#engine-2022). The game numbers its `Game` commands its own way ([game-commands.md](../game-commands.md#同級生-remake)).
 
 It is an adventure in a town: the hero spends a summer break going from place to place, and scenes start from what he looks at and whom he meets. Headless, `silky-run snap` plays the opening, the hero's room and more than two hundred visits over several days.
 

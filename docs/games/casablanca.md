@@ -2,7 +2,7 @@
 
 English | [简体中文](casablanca.zh-CN.md)
 
-The fan disc of 景の海のアペイリア, Japanese build (SILKY'S PLUS WASABI, 2017). The runtime knows it by `casablanca.exe`: version 1.0.0.0, linked 2017-12-10, SHA-256 `4865b23597087c03a4dd7017ced9e5c48e8d4479c923705cd41bd91b4246d716`. Engine profile: [engine-2017](../builds/engine-2017.md). `Game` commands: [game-commands.md](../game-commands.md#景の海のアペイリア).
+The fan disc of 景の海のアペイリア, Japanese build (SILKY'S PLUS WASABI, 2017). The runtime knows it by `casablanca.exe`: version 1.0.0.0, linked 2017-12-10, SHA-256 `4865b23597087c03a4dd7017ced9e5c48e8d4479c923705cd41bd91b4246d716`. Engine profile: [engine-2017](../builds/README.md#engine-2017). `Game` commands: [game-commands.md](../game-commands.md#景の海のアペイリア).
 
 It runs on the Apeiria module: 4049 of its 4643 functions match `apeiria.exe`, 3959 identically. The [Apeiria page](apeiria.md) applies; this page lists what differs. Headless, `silky-run snap --path 0,1` plays both routes and the last chapter to the ending and back to the title, with every engine and `Game` call carried out.
 

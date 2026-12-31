@@ -2,7 +2,7 @@
 
 [English](kanoseka.md) | 简体中文
 
-2019 年的日文版（シルキーズプラス），靠 `kanoseka.exe` 识别。它和[言の葉舞い散る夏の風鈴](kotonatsu.zh-CN.md)一样运行在[景の海のアペイリア](apeiria.zh-CN.md)模块上（约 83 % 的函数与前者相同），本页只列与前者的不同。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#缶詰少女ノ終末世界)。全部剧情和四个结局可以玩完。
+2019 年的日文版（シルキーズプラス），靠 `kanoseka.exe` 识别。它和[言の葉舞い散る夏の風鈴](kotonatsu.zh-CN.md)一样运行在[景の海のアペイリア](apeiria.zh-CN.md)模块上（约 83 % 的函数与前者相同），本页只列与前者的不同。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#缶詰少女ノ終末世界)。全部剧情和四个结局可以玩完。
 
 | 版本来源 | 版本号 | 链接时间（UTC） | 大小 | SHA-256 |
 | --- | --- | --- | --- | --- |

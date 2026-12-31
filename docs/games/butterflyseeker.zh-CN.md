@@ -2,7 +2,7 @@
 
 [English](butterflyseeker.md) | 简体中文
 
-2018 年日文版（Butterfly Seeker，Silky's Plus A5和牛）。运行时根据游戏目录中的 `ButterflySeeker.exe` 识别这款游戏。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。本作自己的 `Game` 命令：[game-commands.zh-CN.md](../game-commands.zh-CN.md#バタフライシーカー)。剧情可以玩到第六章，隐藏路线、推理画面、系统画面、制作人员名单和鉴赏都能用。
+2018 年日文版（Butterfly Seeker，Silky's Plus A5和牛）。运行时根据游戏目录中的 `ButterflySeeker.exe` 识别这款游戏。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。本作自己的 `Game` 命令：[game-commands.zh-CN.md](../game-commands.zh-CN.md#バタフライシーカー)。剧情可以玩到第六章，隐藏路线、推理画面、系统画面、制作人员名单和鉴赏都能用。
 
 ## 版本
 
@@ -27,7 +27,7 @@
 - 鉴赏（30 到 33）：CG（83 个条目、675 张图）、场景（8 个）、音乐（26 首）、结局列表（9 个）。按程序实现。
 - 制作人员名单（990）：按程序实现。
 - 设置、音量、存档、读档和两种历史记录画面，用本作自己的外观：已在 Wine 下对照。除文字边缘外各页一致；这里的存档缩略图更平滑，从全屏历史记录切到设置页时没有动画。
-- 在 Wine 下用代理（[trace.zh-CN.md](../trace.zh-CN.md)）从启动运行到第一次打开手帐（按住 Ctrl、关闭影片），原版和 `snap` 有 6,000 个调用一致，例外是标志画面的等待循环和“尚未完成”里列出的差异。引擎调用与 [engine-2017](../builds/engine-2017.zh-CN.md) 一致，只有该页列出的四处不同；trace 探针也在那一页。
+- 在 Wine 下用代理（[trace.zh-CN.md](../trace.zh-CN.md)）从启动运行到第一次打开手帐（按住 Ctrl、关闭影片），原版和 `snap` 有 6,000 个调用一致，例外是标志画面的等待循环和“尚未完成”里列出的差异。引擎调用与 [engine-2017](../builds/README.zh-CN.md#engine-2017) 一致，只有该页列出的四处不同；trace 探针也在那一页。
 
 ## 备注
 

@@ -2,7 +2,7 @@
 
 [English](apeiria.md) | 简体中文
 
-日文版（SILKY'S PLUS WASABI，2017），带官方更新补丁。运行时靠 `apeiria.exe` 识别它：版本 1.0.3.0，2017-11-09 链接，SHA-256 为 `dba4857ac6adb02b453a73694737124725bd4c91a9a7ecd60816fa7266e6317e`。引擎配置：[engine-2017](../builds/engine-2017.zh-CN.md)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#景の海のアペイリア) 和下文。
+日文版（SILKY'S PLUS WASABI，2017），带官方更新补丁。运行时靠 `apeiria.exe` 识别它：版本 1.0.3.0，2017-11-09 链接，SHA-256 为 `dba4857ac6adb02b453a73694737124725bd4c91a9a7ecd60816fa7266e6317e`。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。`Game` 命令见 [game-commands.zh-CN.md](../game-commands.zh-CN.md#景の海のアペイリア) 和下文。
 
 171 个脚本都能解码，剧情文本在脚本里（没有 MAP 表）。无头运行时，`silky-run snap` 能把整个剧情跑到结尾，所有引擎调用和 `Game` 调用都会执行。
 

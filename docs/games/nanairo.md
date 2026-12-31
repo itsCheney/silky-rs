@@ -2,7 +2,7 @@
 
 English | [简体中文](nanairo.zh-CN.md)
 
-Japanese build 2014, program `nanairo.exe` (the runtime knows the game by it), version 1.0.0.2, linked 2014-09-09. Its size and SHA-256 are not recorded. Engine profile: [engine-2017](../builds/engine-2017.md). Its own `Game` commands: [game-commands.md](../game-commands.md#なないろリンカネーション).
+Japanese build 2014, program `nanairo.exe` (the runtime knows the game by it), version 1.0.0.2, linked 2014-09-09. Its size and SHA-256 are not recorded. Engine profile: [engine-2017](../builds/README.md#engine-2017). Its own `Game` commands: [game-commands.md](../game-commands.md#なないろリンカネーション).
 
 It plays from the title to the ending. What could not be compared with the original running is listed under "Not done yet".
 

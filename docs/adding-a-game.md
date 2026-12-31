@@ -12,11 +12,11 @@ Point the runner at the folder:
 silky-run snap <game folder> --out snaps --font <font> --lines 0,10,100
 ```
 
-A folder without a known program file runs as a game not known yet: the engine classes and the common `Game` commands work, and every call nobody handles is listed at the end with how often it came. The list is the to-do list. If the scripts or images do not decode, the formats come first (`silky-tool` inspects archives, scripts and images, see [cli.md](cli.md)).
+A folder without a known program file runs as a game not known yet: the engine classes and the common `Game` commands work, and every call nobody handles is listed at the end with how often it came. The list is the to-do list. If the scripts or images do not decode, the formats come first (`silky-tool` inspects archives, scripts and images, see [cli.md](running.md#silky-tool)).
 
 ## 2. Give it a name
 
-Add a variant to `Title` in `crates/silky-format/src/game.rs` and detect it by its program file in `Title::detect`. Add the program to `BUILDS` in `crates/silky-format/src/engine.rs` (version, link time, size, SHA-256) with the profile its engine matches (see [builds/](builds/README.md)). Where its engine classes differ from every profile, add a profile, with a page or a section there.
+Add a variant to `Title` in `crates/silky-format/src/game.rs` and detect it by its program file in `Title::detect`. Add the program to `BUILDS` in `crates/silky-format/src/engine.rs` (version, link time, size, SHA-256) with the profile its engine matches (see [builds/](builds/README.md)). Where its engine classes differ from every profile, add a profile, with a section there.
 
 Then add a module `crates/silky-runtime/src/games/<game>/` with a `commands.rs`, and send the game's calls to it in `Runtime::game` (`games/mod.rs`). If its program is built from nearly the same code as a known game's, run it on that game's module and keep only what differs in the new one: 言の葉舞い散る夏の風鈴 and 缶詰少女ノ終末世界 run on 景の海のアペイリア's this way.
 

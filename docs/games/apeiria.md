@@ -2,7 +2,7 @@
 
 English | [简体中文](apeiria.zh-CN.md)
 
-Japanese build (SILKY'S PLUS WASABI, 2017) with the official update. The runtime knows it by `apeiria.exe`: version 1.0.3.0, linked 2017-11-09, SHA-256 `dba4857ac6adb02b453a73694737124725bd4c91a9a7ecd60816fa7266e6317e`. Engine profile: [engine-2017](../builds/engine-2017.md). `Game` commands: [game-commands.md](../game-commands.md#景の海のアペイリア), and below.
+Japanese build (SILKY'S PLUS WASABI, 2017) with the official update. The runtime knows it by `apeiria.exe`: version 1.0.3.0, linked 2017-11-09, SHA-256 `dba4857ac6adb02b453a73694737124725bd4c91a9a7ecd60816fa7266e6317e`. Engine profile: [engine-2017](../builds/README.md#engine-2017). `Game` commands: [game-commands.md](../game-commands.md#景の海のアペイリア), and below.
 
 All 171 scripts decode; the story text is in the scripts (no MAP tables). Headless, `silky-run snap` runs the whole story to its end with every engine and `Game` call carried out.
 

@@ -63,7 +63,7 @@ Run `cargo test --workspace` before committing.
 
 - [Games](docs/games.md), [running](docs/running.md), [Android and iOS](docs/mobile.md)
 - [Engine](docs/engine.md), [engine builds](docs/builds/README.md), [game commands](docs/game-commands.md)
-- [Adding a game](docs/adding-a-game.md), [command line tools](docs/cli.md), [traces](docs/trace.md)
+- [Adding a game](docs/adding-a-game.md), [traces](docs/trace.md)
 
 ## Rules
 

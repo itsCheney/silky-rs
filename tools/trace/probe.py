@@ -14,8 +14,9 @@ folder is written.
     python probe.py --exe doukyuusei.exe --cwd <game folder> \\
         --spec spec.json --out original.json --seconds 120 --arm-after 20
 
-The spec (JSON) is kept outside the repository; the addresses it uses come
-from the build's address table in docs/. See docs/trace.md for its fields.
+The specs (JSON) of the builds read are in tools/trace/specs/; their addresses
+are also in the tables of docs/builds/README.md. See docs/trace.md for the
+fields.
 
 Python 3.8 or newer, 32-bit (the programs are 32-bit; a 64-bit debugger
 would need the WoW64 context calls). No packages.

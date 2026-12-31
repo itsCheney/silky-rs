@@ -63,7 +63,7 @@ cargo run --release -p silky-player -- <游戏目录>
 
 - [游戏](docs/games.zh-CN.md)、[运行](docs/running.zh-CN.md)、[Android 和 iOS](docs/mobile.zh-CN.md)
 - [引擎](docs/engine.zh-CN.md)、[引擎版本](docs/builds/README.zh-CN.md)、[Game 命令](docs/game-commands.zh-CN.md)
-- [加入新游戏](docs/adding-a-game.zh-CN.md)、[命令行工具](docs/cli.zh-CN.md)、[调用记录](docs/trace.zh-CN.md)
+- [加入新游戏](docs/adding-a-game.zh-CN.md)、[调用记录](docs/trace.zh-CN.md)
 
 ## 规则
 
