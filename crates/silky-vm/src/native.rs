@@ -104,9 +104,10 @@ pub fn returns_value(title: Title, engine: &Engine, class: i32, sub: i32) -> boo
             // リルカは幾重に夜を彩る: the handlers that push onto the script
             // stack (23 is not called by its scripts).
             Title::Riruka => matches!(sub, 23 | 28 | 50..=52),
-            // シンソウノズ: provisional, from how its scripts use the
-            // results.
-            Title::ShinsouNoise => matches!(sub, 30..=33 | 110 | 113 | 1009),
+            // シンソウノイズ: the handlers that push onto the script stack.
+            // 960 (subs 1 and 4) and 1006 (sub 0) push for those subs
+            // only; its module answers them.
+            Title::ShinsouNoise => matches!(sub, 30..=33 | 110 | 113 | 991 | 1009),
             Title::Kimaten2 => matches!(
                 sub,
                 20 | 24

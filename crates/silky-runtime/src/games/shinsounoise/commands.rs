@@ -8,6 +8,7 @@ use crate::audio::Bus;
 use crate::games::Call;
 use crate::host::{Pause, Runtime};
 use crate::scene::Character;
+use silky_vm::native::GAME;
 
 /// シンソウノイズ's own commands.
 mod cmd {
@@ -148,7 +149,9 @@ impl Runtime {
                         return self.wait_for(Pause::ShinsouReasoning);
                     }
                 }
-                // 5 to 14 do nothing here, so they are reported.
+                // The program has nothing for 5 to 9. 10 to 14 animate
+                // the board, which is not done, so they are reported.
+                5..=9 => {}
                 _ => return None,
             },
             cmd::PHONE_SELECT => {
@@ -317,6 +320,14 @@ impl Runtime {
             // 960: a script helper for the extras; 1009 asks whether the
             // window is skipping; 1003, 1010 and 1011 are engine-internal /
             // init zero-file / unused helpers let pass.
+            // 960.1 and 960.4 give a result, which is not done: the
+            // script gets 0. 960.1 also gives 0 while a skip runs.
+            960 if matches!(c.sub, 1 | 4) => {
+                if !(c.sub == 1 && self.scene_skip()) {
+                    self.skip(format!("Game.960.{}", c.sub), vm, GAME, 960);
+                }
+                vm.push(0);
+            }
             960 | 1003 | 1009..=1011 => {
                 if c.command == 1009 {
                     vm.push(i32::from(self.scene_skip()));

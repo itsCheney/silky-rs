@@ -435,14 +435,15 @@ impl Runtime {
         self.done()
     }
 
-    /// `Game.1008`: background and screen effect slots `0..=7`.
+    /// `Game.1008(op, kind)`: background and screen effect slots `0..=7`.
+    /// While a skip runs the program ignores every op, stops included; so
+    /// do `989` and `1001`.
     pub(crate) fn shinsou_fx_cmd(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
         if self.scene_skip() {
             return self.done();
         }
-        let op = c.int(0);
-        let kind = c.int(1);
-        match op {
+        let kind = c.int(0);
+        match c.sub {
             0 => {
                 let owner = FX_BASE + kind.max(0) as u32;
                 self.scene.effects.clear(owner);
@@ -633,5 +634,42 @@ impl Runtime {
             _ => {}
         }
         self.done()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use silky_vm::Value;
+
+    /// `Game.1008(1, 3)` stops kind 3: the first value is the op.
+    #[test]
+    fn screen_effect_calls_take_the_op_first() {
+        let dir = std::env::temp_dir().join(format!("silky-fx-args-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("script.arc"),
+            silky_format::arc::build(&[("A.MES", b"")]),
+        )
+        .unwrap();
+        let game = silky_format::game::Game::open(&dir).unwrap();
+        let mut rt = Runtime::new(crate::Assets::new(game), crate::Config::default());
+        let call = |op| Call {
+            command: 1008,
+            sub: op,
+            args: vec![Value::Int(3)],
+        };
+        let up = |rt: &Runtime| {
+            rt.scene
+                .effects
+                .sprites
+                .iter()
+                .any(|s| s.owner == FX_BASE + 3)
+        };
+        assert!(rt.shinsou_fx_cmd(&call(0)).is_some());
+        assert!(up(&rt));
+        assert!(rt.shinsou_fx_cmd(&call(1)).is_some());
+        assert!(!up(&rt));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

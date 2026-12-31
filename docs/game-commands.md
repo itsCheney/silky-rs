@@ -358,7 +358,7 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `15.0(mode, param)`, `15.1` | | Adjusts music bus volume around ending staff rolls (`1` boosted music, `2` match effects); `15.1` restores settings | Read |
 | `30` to `33` | -1 leaves extras; 0 to 11 a scene cell; 0 to 7 an ending cell | CG, scene, music and ending list screens (`Pause::ShinsouOmake`); the screen switches between the four tabs itself and also sets `g[19]` to the shown mode | Read |
 | `110` | 1 new game, 257 to 260 CG, scene, music, ending list | Title menu | Read |
-| `111` | | Reasoning board (`CReasoning01` to `CReasoning10`), subs 0 to 14, of which 0 to 4 are carried out; all ten chapters implemented (`reasoning.rs`, `reasoning_data.rs`), including Chapters 6–7 question-collection / IME & word-slot input and keyboard arrow-key focus navigation | Read |
+| `111` | | Reasoning board (`CReasoning01` to `CReasoning10`), subs 0 to 14, of which 0 to 4 are carried out, 5 to 9 do nothing in the program and 10 to 14 (board animations) are not done; all ten chapters implemented (`reasoning.rs`, `reasoning_data.rs`), including Chapters 6–7 question-collection / IME & word-slot input and keyboard arrow-key focus navigation | Read |
 | `113` | 0 cancel, else `page * 256 + 1 + row` | `CPhoneSelect` phone call-log picker (`phone_m_p.akb`, `phone_sel.area`): page 0 received (rows 0 to 6) / page 1 made (rows 0 to 9); over scene and under message window | Read |
 | `114` | | `CLogo` title logo card after the OP movie: draws `titlelogo.akb` part (64, 32, 725, 188) at (259, 245), stops music, closes on its own | Read |
 | `989` | | Full-screen colour tint/dim overlay (`0`/`1` clear, `2` fade over 32 frames); skipped when `/Config/SceneSkip` is 1 | Read |
@@ -379,6 +379,6 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `1005` | | 1.2× zoom and white flash, fading back over 16 frames; skipped when `/Config/SceneSkip` is 1 | Read |
 | `1006` | slot id for `1006.0` | Looping breath sprite animations (`.brt`, `0` start, `1` stop, `10` keep, `11` clear all) | Read |
 | `1007.0(file)`, `1007.1` | | Voice-synced `.vo` pictures (792-byte records); skipped when `/Config/SceneSkip` is 1 | Read |
-| `1008` | | Background/screen effect slots 0 to 7 (`0` start, `1` stop, `2` clear all); skipped when `/Config/SceneSkip` is 1 | Read |
+| `1008(op, kind)` | | Background/screen effect kinds 0 to 7 (op `0` start, `1` stop, `2` clear all); every op is skipped when `/Config/SceneSkip` is 1 | Read |
 | `1009` | 1 or 0 | Asks whether `/Config/SceneSkip` is active | Read |
-| `960`, `1003`, `1010`, `1011` | | Extras, engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass | Read |
+| `960`, `1003`, `1010`, `1011` | | Extras, engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass; `960.1` and `960.4` give a result, not done (reported, 0) | Read |
