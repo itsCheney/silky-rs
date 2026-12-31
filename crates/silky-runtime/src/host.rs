@@ -175,6 +175,27 @@ pub enum Pause {
     /// frontend asks the player, ends the game on yes and runs the scripts
     /// again on no.
     Quit,
+    /// シンソウノイズ's extras screens (`Game.30` to `33`, the first
+    /// mode: 0 CG, 1 scenes, 2 music, 3 ending list). Tab clicks switch
+    /// screens inside the pause; it answers `-1` when leaving the extras
+    /// menu, the scene index (0 to 11) in the scene mode or the ending
+    /// index (0 to 7) in the ending list.
+    ShinsouOmake(u8),
+    /// シンソウノイズ's phone call-log picker (`Game.113`, `CPhoneSelect`).
+    /// Answers `page * 256 + 1 + row` for a picked contact row, or `0` when
+    /// closed without picking one.
+    ShinsouPhone,
+    /// シンソウノイズ's title logo card (`Game.114`, `CLogo`); closes on its
+    /// own and answers nothing to the script.
+    ShinsouLogo,
+    /// シンソウノイズ's chapter eyecatch (`Game.990`).
+    ShinsouEyecatch(i32),
+    /// シンソウノイズ's ability list (`Game.994`).
+    ShinsouAbility(i32),
+    /// シンソウノイズ's key-hit wait (`Game.996`).
+    ShinsouKeyHit,
+    /// シンソウノイズ's reasoning board (`Game.111.4`).
+    ShinsouReasoning,
 }
 
 /// A button of きまぐれテンプテーション2's action menu (`Game.42`).
@@ -416,6 +437,10 @@ pub struct Runtime {
     /// Set by the game's auto save point (ふゆから、くるる。, command 14);
     /// the frontend saves at the next message.
     pub auto_save: bool,
+    /// Active シンソウノイズ reasoning board (`Game.111`).
+    pub shinsou_reasoning: Option<crate::games::shinsounoise::reasoning::ReasoningState>,
+    /// Persistent state for シンソウノイズ stage effects.
+    pub(crate) shinsou_fx: crate::games::shinsounoise::effects::State,
     /// What 景の海のアペイリア's `Game.12` has put up, for its CG mode.
     pub(crate) cg_track: crate::games::apeiria::omake::CgTrack,
     /// Values the scripts wrote to the original's XML configuration
@@ -531,6 +556,8 @@ impl Runtime {
             queued_music: BTreeMap::new(),
             queued_effect: BTreeMap::new(),
             auto_save: false,
+            shinsou_reasoning: None,
+            shinsou_fx: Default::default(),
             cg_track: crate::games::apeiria::omake::CgTrack::new(
                 crate::games::apeiria::omake::tables(title),
             ),
@@ -588,6 +615,7 @@ impl Runtime {
                 self.roll_locked = false;
                 self.scene.ending = None;
                 self.scene.kano_ending = None;
+                self.scene.shinsou_ending = None;
                 // The staff roll answers once it is over.
                 vm.push(std::mem::take(&mut self.roll_cut) as i32);
                 Flow::Continue
@@ -907,6 +935,7 @@ impl Runtime {
         self.characters_before = None;
         self.lip = None;
         self.jolts.clear();
+        self.shinsou_fx.reset();
         self.clicked = false;
         self.cancelled = false;
         self.queued_music.clear();

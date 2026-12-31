@@ -1782,6 +1782,20 @@ fn snap(
                 }
                 // Headless: leave extras screens, movies end at once.
                 Some(Pause::Extras(_)) => rt.answer_extras(vm, -1),
+                Some(Pause::ShinsouOmake(_)) => rt.answer_extras(vm, -1),
+                Some(Pause::ShinsouPhone) => rt.answer_extras(vm, 0),
+                Some(
+                    Pause::ShinsouLogo
+                    | Pause::ShinsouEyecatch(_)
+                    | Pause::ShinsouAbility(_)
+                    | Pause::ShinsouKeyHit,
+                ) => {}
+                Some(Pause::ShinsouReasoning) => {
+                    if let Some(st) = &mut rt.shinsou_reasoning {
+                        silky_runtime::games::shinsounoise::reasoning::headless_step(st, vm);
+                    }
+                    rt.answer_extras(vm, 0);
+                }
                 Some(Pause::Movie) => {
                     println!("movie {}", rt.movie.as_deref().unwrap_or("?"));
                     after_movie = rt.movie.clone();

@@ -671,6 +671,20 @@ pub enum Screen {
     FamilyLog(crate::games::apeiria::system::LogScreen),
     /// シンソウノイズ's own settings screen (config and sound pages).
     ShinsouConfig(crate::games::shinsounoise::config::Config),
+    /// シンソウノイズ's extras screens (CG, scenes, music, ending list).
+    ShinsouOmake(crate::games::shinsounoise::omake::Omake),
+    /// シンソウノイズ's phone call-log picker (`Game.113`).
+    ShinsouPhone(crate::games::shinsounoise::phone::PhoneSelect),
+    /// シンソウノイズ's logo card (`Game.114`).
+    ShinsouLogo(crate::games::shinsounoise::logo::LogoCard),
+    /// シンソウノイズ's chapter eyecatch (`Game.990`).
+    ShinsouEyecatch(crate::games::shinsounoise::eyecatch::Eyecatch),
+    /// シンソウノイズ's ability list (`Game.994`).
+    ShinsouAbility(crate::games::shinsounoise::ability::AbilityList),
+    /// シンソウノイズ's key-hit wait (`Game.996`).
+    ShinsouKeyHit(crate::games::shinsounoise::eyecatch::KeyHit),
+    /// シンソウノイズ's reasoning board (`Game.111`).
+    ShinsouReasoning,
 }
 
 /// Layouts of the screens, loaded once per game.

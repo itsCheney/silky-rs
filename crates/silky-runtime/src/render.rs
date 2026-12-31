@@ -498,6 +498,59 @@ impl Renderer {
         self.draw_text_at(canvas, scene, limit, (dx, dy + self.kanoseka_shift));
     }
 
+    /// シンソウノイズ's message window panel and speaker name; with `text`
+    /// also draws the body text. Drawn over the phone picker after it.
+    pub(crate) fn draw_shinsou_window(
+        &mut self,
+        canvas: &mut Canvas,
+        scene: &Scene,
+        assets: &mut Assets,
+        text: bool,
+    ) -> crate::Result<()> {
+        use crate::games::shinsounoise::window;
+        let mode = scene.shinsou_sheet;
+        let (color, opacity) = self.window;
+        let key = color.map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8);
+        let parts = assets.image(window::sheet_name(mode))?;
+        let img = match &self.shinsou_panel {
+            Some((m, c, img)) if *m == mode && *c == key => img.clone(),
+            _ => {
+                let img = Arc::new(window::panel_image(&parts, mode != 0, color));
+                self.shinsou_panel = Some((mode, key, img.clone()));
+                img
+            }
+        };
+        let alpha = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
+        let shift = self.kanoseka_shift;
+        canvas.draw_part(
+            &img,
+            (0, 0, img.width, img.height),
+            0,
+            window::TOP + shift,
+            false,
+            alpha,
+        );
+        if text {
+            self.draw_text_at(canvas, scene, None, (0, shift));
+        }
+        // The speaker's name is a line of its own above the text, on
+        // the same cells, 47 pixels above the first line's baseline.
+        if let (Some(name), Some(tr)) = (&scene.speaker_name, &self.text) {
+            let l = self.text_layout;
+            tr.with_fixed_cells(l.wide_advance, |tr| {
+                self.draw_edged(
+                    tr,
+                    canvas,
+                    name,
+                    l.left,
+                    l.baseline - 47.0 + shift as f32,
+                    l.size,
+                )
+            });
+        }
+        Ok(())
+    }
+
     /// Draws one line of message text with the title's edge.
     pub(crate) fn draw_edged(
         &self,
@@ -1498,39 +1551,7 @@ impl Renderer {
         } else if scene.text.is_some() && window && self.title == Title::Kanoseka {
             self.kanoseka_window(&mut canvas, scene, assets, text)?;
         } else if scene.text.is_some() && window && self.title == Title::ShinsouNoise {
-            use crate::games::shinsounoise::window;
-            let mode = scene.shinsou_sheet;
-            let (color, opacity) = self.window;
-            let key = color.map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8);
-            let parts = assets.image(window::sheet_name(mode))?;
-            let img = match &self.shinsou_panel {
-                Some((m, c, img)) if *m == mode && *c == key => img.clone(),
-                _ => {
-                    let img = Arc::new(window::panel_image(&parts, mode != 0, color));
-                    self.shinsou_panel = Some((mode, key, img.clone()));
-                    img
-                }
-            };
-            let alpha = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
-            canvas.draw_part(
-                &img,
-                (0, 0, img.width, img.height),
-                0,
-                window::TOP,
-                false,
-                alpha,
-            );
-            if text {
-                self.draw_text_at(&mut canvas, scene, None, (0, 0));
-            }
-            // The speaker's name is a line of its own above the text, on
-            // the same cells, 47 pixels above the first line's baseline.
-            if let (Some(name), Some(tr)) = (&scene.speaker_name, &self.text) {
-                let l = self.text_layout;
-                tr.with_fixed_cells(l.wide_advance, |tr| {
-                    self.draw_edged(tr, &mut canvas, name, l.left, l.baseline - 47.0, l.size)
-                });
-            }
+            self.draw_shinsou_window(&mut canvas, scene, assets, text)?;
         } else if scene.text.is_some() && window {
             let parts = assets.image("message_p.akb")?;
             let (color, opacity) = self.window;
@@ -1650,6 +1671,9 @@ impl Renderer {
             roll.draw(&mut canvas, assets)?;
         }
         if let Some(roll) = &scene.kano_ending {
+            roll.draw(&mut canvas, assets)?;
+        }
+        if let Some(roll) = &scene.shinsou_ending {
             roll.draw(&mut canvas, assets)?;
         }
         Ok(canvas)

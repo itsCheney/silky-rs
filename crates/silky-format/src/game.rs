@@ -172,6 +172,7 @@ impl Title {
             ("kotonatsu.exe", Title::Kotonatsu),
             ("kanoseka.exe", Title::Kanoseka),
             ("riruka.exe", Title::Riruka),
+            ("shinsounoise.exe", Title::ShinsouNoise),
             ("shinsounoise_boot.exe", Title::ShinsouNoise),
         ] {
             if let Some(file) = files.open_file(exe)? {

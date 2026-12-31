@@ -4,6 +4,7 @@
 
 use silky_vm::{Flow, Vm};
 
+use crate::audio::Bus;
 use crate::games::Call;
 use crate::host::{Pause, Runtime};
 use crate::scene::Character;
@@ -18,12 +19,12 @@ mod cmd {
     pub const CHARACTER: i32 = 13;
     /// Auto save point.
     pub const AUTO_SAVE: i32 = 14;
-    /// Screen transition / effect list: the runtime skips the effect and
-    /// lets the script go on.
+    /// Deduction / reasoning board (`CReasoning` and chapter subclasses).
     pub const EFFECT: i32 = 111;
-    /// Heartbeat / flash effects.
-    pub const PULSE: i32 = 113;
-    pub const FLASH: i32 = 114;
+    /// Phone call-log picker (`CPhoneSelect`), modal.
+    pub const PHONE_SELECT: i32 = 113;
+    /// Title logo card (`CLogo`), modal.
+    pub const LOGO: i32 = 114;
     /// Title menu screen; returns the item picked.
     pub const TITLE: i32 = 110;
     /// Extras: 0 CG, 1 scenes, 2 music, 3 ending list.
@@ -79,43 +80,243 @@ impl Runtime {
                 }
                 _ => return None,
             },
-            15 => {
-                // 15.0 (a, b) and 15.1: a screen effect the runtime does
-                // not draw.
-                if c.sub > 1 {
-                    return None;
+            15 => match c.sub {
+                // 15.0 (mode, param): adjusts the music bus volume around
+                // ending staff rolls (1: music volume boosted slightly, 2:
+                // match effect volume). 15.1 restores normal settings.
+                0 => {
+                    let mode = c.int(0);
+                    let st = &self.system.settings;
+                    let master = if st.master_on { st.master } else { 0.0 };
+                    match mode {
+                        1 => {
+                            let vol = if st.music_on {
+                                (st.music * master + 0.2).clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            };
+                            self.audio.set_volume(Bus::Music, vol);
+                        }
+                        2 => {
+                            let vol = if st.effects_on {
+                                (st.effects * master).clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            };
+                            self.audio.set_volume(Bus::Music, vol);
+                        }
+                        _ => {}
+                    }
                 }
-            }
+                1 => self.apply_volumes(),
+                _ => return None,
+            },
             // Extras screens: 30 to 32 (CG, scene and music modes) and 33
-            // (ending list) are not drawn yet. Each answers -1, the value
-            // of leaving the screen, so the extras menu goes back to the
-            // title instead of looping.
-            30..=33 => {
-                vm.push(-1);
+            // (ending list). The screen switches modes itself and answers
+            // what OMAKE.MES expects for a scene, an ending or leaving.
+            cmd::OMAKE..=33 => {
+                return self.wait_for(Pause::ShinsouOmake((c.command - cmd::OMAKE) as u8));
             }
             cmd::TITLE => {
                 return self.wait_for(Pause::Title);
             }
-            cmd::EFFECT => {
-                if c.sub > 14 {
-                    return None;
+            cmd::EFFECT => match c.sub {
+                0 => {
+                    self.shinsou_reasoning = Some(
+                        crate::games::shinsounoise::reasoning::ReasoningState::new(c.int(0)),
+                    );
                 }
-            }
-            cmd::PULSE | cmd::FLASH => {
+                1 => {
+                    self.shinsou_reasoning = None;
+                }
+                2 => {
+                    if let Some(st) = &mut self.shinsou_reasoning {
+                        st.visible = true;
+                    }
+                }
+                3 => {
+                    if let Some(st) = &mut self.shinsou_reasoning {
+                        st.visible = false;
+                    }
+                }
+                4 => {
+                    if self
+                        .shinsou_reasoning
+                        .as_ref()
+                        .is_some_and(|r| r.supported())
+                    {
+                        return self.wait_for(Pause::ShinsouReasoning);
+                    }
+                }
+                5..=14 => {}
+                _ => return None,
+            },
+            cmd::PHONE_SELECT => {
                 if c.sub != -1 {
                     return None;
                 }
+                return self.wait_for(Pause::ShinsouPhone);
             }
-            // 960: a script helper for the extras; 989 to 1011: effect and
-            // system-screen calls the runtime either draws itself or lets
-            // pass. 1009 asks whether the window is skipping.
-            960 | 989..=1011 => {
-                if c.command == 1009 {
-                    vm.push(0);
+            cmd::LOGO => {
+                if c.sub != -1 {
+                    return None;
                 }
-                // 1006.0 makes an animation slot and returns its number.
-                if c.command == 1006 && c.sub == 0 {
-                    vm.push(0);
+                return self.wait_for(Pause::ShinsouLogo);
+            }
+            // Vertical screen shake (`Game.993`).
+            993 => {
+                if !self.scene_skip() {
+                    const SHINSOU_QUAKE_STEPS: [[(i32, i32); 4]; 4] = [
+                        [(0, 2), (0, 0), (0, -2), (0, 0)],
+                        [(0, 8), (0, 0), (0, -8), (0, 0)],
+                        [(0, 16), (0, 0), (0, -16), (0, 0)],
+                        [(0, 0), (0, 0), (0, 0), (0, 0)],
+                    ];
+                    match c.sub {
+                        0 => self.quake_mode = 0,
+                        1 => {
+                            self.scene.quake_steps = None;
+                            self.scene.quake_ghost = None;
+                            self.scene.quake_at = (0, 0);
+                            self.scene.quake = None;
+                            self.scene.shake = (0, 0);
+                        }
+                        2 => {
+                            self.quake_mode = c.int(0).clamp(0, 3);
+                            self.scene.quake_ghost =
+                                Some(crate::games::apeiria::shake::Ghost::of(&self.scene));
+                            if self.scene.quake_steps.is_some() {
+                                self.scene.quake_steps =
+                                    Some(SHINSOU_QUAKE_STEPS[self.quake_mode as usize].to_vec());
+                            }
+                        }
+                        3 => {
+                            self.scene.quake_steps =
+                                Some(SHINSOU_QUAKE_STEPS[self.quake_mode as usize].to_vec());
+                        }
+                        4 => {
+                            self.scene.quake_ghost =
+                                Some(crate::games::apeiria::shake::Ghost::of(&self.scene));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            // 2x zoom horizontal pan / fade-out (`Game.995`).
+            995 => {
+                if !self.scene_skip() {
+                    match c.sub {
+                        1..=5 => {
+                            let x = match c.sub {
+                                1 => 0,
+                                2 => -400,
+                                3 => -770,
+                                4 => -1100,
+                                5 => -1280,
+                                _ => 0,
+                            };
+                            self.scene.background_zoom = 200;
+                            self.scene.background_offset = (x, 0);
+                        }
+                        0 => {
+                            self.scene.background_zoom = 0;
+                            self.scene.background_offset = (0, 0);
+                            self.handled += 1;
+                            return Some(Ok(self.transition(64, None)));
+                        }
+                        -1 => {
+                            self.scene.background_zoom = 0;
+                            self.scene.background_offset = (0, 0);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            // Whiteout over 180 frames (`Game.1002.0`).
+            1002 => {
+                if c.sub == 0 && !self.scene_skip() {
+                    self.scene.cover = Some(0xff_ffff);
+                    self.handled += 1;
+                    return Some(Ok(self.transition(180, None)));
+                }
+            }
+            // 1.2x zoom and white flash, fading back over 16 frames (`Game.1005`).
+            1005 => {
+                if !self.scene_skip() {
+                    self.scene.zoom = Some(120);
+                    self.then = Some(crate::host::FollowUp::FlushWhite);
+                    self.handled += 1;
+                    return Some(Ok(self.transition(1, None)));
+                }
+            }
+            // Voice-synced `.vo` pictures (`Game.1007`, 792-byte records).
+            1007 => {
+                if !self.scene_skip() {
+                    match c.sub {
+                        0 => {
+                            let steps = c
+                                .str(0)
+                                .and_then(|f| self.assets.data(&f).ok())
+                                .map(|b| crate::games::apeiria::vo::parse(&b))
+                                .unwrap_or_default();
+                            self.vo_steps = steps;
+                        }
+                        1 => {
+                            self.vo_steps.clear();
+                            self.vo_cancel = true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            // Full-screen colour tint/dim overlay (`Game.989`).
+            989 => return self.shinsou_dim(c),
+            // Chapter eyecatch (`Game.990`).
+            990 => {
+                if !self.scene_skip() {
+                    return self.wait_for(Pause::ShinsouEyecatch(c.sub));
+                }
+            }
+            // Ending staff roll (`Game.991`).
+            991 => {
+                return self.shinsou_staff(vm, c);
+            }
+            // Masked layer-3 crossfade (`Game.992`).
+            992 => return self.shinsou_mask_fade(c),
+            // Ability list modal (`Game.994`).
+            994 => {
+                if !self.scene_skip() {
+                    return self.wait_for(Pause::ShinsouAbility(c.sub.clamp(0, 1)));
+                }
+            }
+            // Key-hit prompt (`Game.996`).
+            996 => {
+                if !self.scene_skip() {
+                    return self.wait_for(Pause::ShinsouKeyHit);
+                }
+            }
+            // Movement table cut-in panel (`Game.997`).
+            997 => return self.shinsou_table(c),
+            // 2x zoom horizontal pan + fade (`Game.998`).
+            998 => return self.shinsou_pan(c),
+            // Tall CG scroll (`Game.999`).
+            999 => return self.shinsou_scroll(c),
+            // Item cut-in panel (`Game.1000`).
+            1000 => return self.shinsou_item(c),
+            // Sketch-in sequence lifecycle (`Game.1001`).
+            1001 => return self.shinsou_sketch(c),
+            // Layer-6 slide / rule-19 wipe + 1.2x impact flash (`Game.1004`).
+            1004 => return self.shinsou_impact(c),
+            // Looping breath sprite animations (`Game.1006`).
+            1006 => return self.shinsou_brt(vm, c),
+            // Background and screen effect slots 0..=7 (`Game.1008`).
+            1008 => return self.shinsou_fx_cmd(c),
+            // 960: a script helper for the extras; 1009 asks whether the
+            // window is skipping; 1003, 1010 and 1011 are engine-internal /
+            // init zero-file / unused helpers let pass.
+            960 | 1003 | 1009..=1011 => {
+                if c.command == 1009 {
+                    vm.push(i32::from(self.scene_skip()));
                 }
             }
             _ => return None,
@@ -125,7 +326,8 @@ impl Runtime {
 
     /// `Game.13` of シンソウノイズ. Its numbers differ from the common
     /// set: 0 makes a character, 1 gives it another face, 3 and 4 remove,
-    /// 6 a second face layer, 7 to 10 motions.
+    /// 5 the main face picture, 6 a second overlay picture (both pushed
+    /// as `[slot, name]`), 7 hop/shake, 8 move, 10 lunge, 11 shake.
     fn shinsounoise_character(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
         let scene = &mut self.scene;
         match (c.sub, c.args.len()) {
@@ -167,15 +369,22 @@ impl Runtime {
                 scene.characters.clear();
                 self.character_time = self.character_time.max(c.int(0));
             }
-            // (name, slot): a picture laid over the character.
-            (5, 2) | (6, 2) => {
-                let name = c.str(0);
-                let slot = c.int(1);
-                if let Some(ch) = scene.characters.get_mut(&slot) {
-                    if c.sub == 6 && ch.face.is_some() {
-                        ch.cheeks = name;
-                    } else {
-                        ch.cheeks = name;
+            // 13.5 and 13.6 push (slot, name): the script pushes slot
+            // then name so the native pops name first. 13.5 redraws the
+            // main face, 13.6 the overlay layer (`ch.face` is kept).
+            (5, 2) => {
+                let slot = c.int(0);
+                if let Some(name) = c.str(1) {
+                    if let Some(ch) = scene.characters.get_mut(&slot) {
+                        ch.face = if name.is_empty() { None } else { Some(name) };
+                    }
+                }
+            }
+            (6, 2) => {
+                let slot = c.int(0);
+                if let Some(name) = c.str(1) {
+                    if let Some(ch) = scene.characters.get_mut(&slot) {
+                        ch.cheeks = if name.is_empty() { None } else { Some(name) };
                     }
                 }
             }
@@ -197,8 +406,53 @@ impl Runtime {
                     ch.offset.1 += c.int(0);
                 }
             }
-            // 9: sprite order; 10: jump; 11, 12: other motions.
-            (9, _) | (10, _) | (11, _) | (12, _) => {}
+            // 13.10 (time, kind, slot): a lunge/step motion
+            // (presets dx -400 / 0 / +400 by kind).
+            (10, 3) => {
+                let ms = c.int(0).clamp(8, 300) as u64;
+                let dx = match c.int(1) {
+                    1 => -32,
+                    2 => 32,
+                    _ => 0,
+                };
+                let steps = if dx == 0 {
+                    vec![(0, -12), (0, -20), (0, -8), (0, 0)]
+                } else {
+                    vec![(dx / 2, -6), (dx, 0), (dx, 0), (0, 0)]
+                };
+                self.jolts
+                    .push((c.int(2), crate::host::Jolt { steps, step_ms: ms }));
+            }
+            // 13.11 (time, dy, dx, slot): 4-keyframe position shake
+            // (steps between (+dx, -dy) and (-dx, -dy)).
+            (11, 4) => {
+                let ms = c.int(0).clamp(1, 200) as u64;
+                let dy = c.int(1);
+                let dx = c.int(2);
+                let steps = vec![(dx, -dy), (0, 0), (-dx, -dy), (0, 0)];
+                self.jolts
+                    .push((c.int(3), crate::host::Jolt { steps, step_ms: ms }));
+            }
+            // 13.12 (alpha, ?, size, name, slot): create character with alpha.
+            (12, 5) => {
+                let Some(body) = c.str(3) else {
+                    return None;
+                };
+                let character = Character {
+                    body,
+                    face: None,
+                    scale: c.int(2).max(1),
+                    offset: (0, 0),
+                    cheeks: None,
+                    alpha: c.int(0).clamp(0, 255),
+                };
+                scene.characters.insert(c.int(4), character);
+            }
+            // 9 (layer, slot): character sprite depth/layer priority.
+            (9, 2) => {
+                scene.figures.set_side(c.int(1), c.int(0));
+            }
+            (9, _) => {}
             _ => return None,
         }
         self.done()
@@ -219,4 +473,443 @@ pub(crate) fn nothing_to_do(class: i32, sub: i32) -> bool {
             | (22, 0..=3)
             | (2, 3)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Config, Language, Session};
+    use silky_format::game::Game;
+    use silky_vm::Value;
+
+    #[test]
+    fn shinsounoise_character_layers_and_motions() {
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = Game::open(&folder).unwrap();
+        let mut s = Session::new(
+            game,
+            Config {
+                language: Language::Japanese,
+                ..Default::default()
+            },
+            None,
+            "start.mes",
+        )
+        .unwrap();
+        // 13.0 (?, size, name, slot)
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 0,
+            args: vec![
+                Value::Int(0),
+                Value::Int(100),
+                Value::Str("body.akb".into()),
+                Value::Int(2),
+            ],
+        });
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 1,
+            args: vec![
+                Value::Int(100),
+                Value::Int(2),
+                Value::Str("face_a.akb".into()),
+            ],
+        });
+        assert_eq!(
+            s.rt.scene.characters.get(&2).unwrap().face.as_deref(),
+            Some("face_a.akb")
+        );
+
+        // 13.6 pushes (slot, name) -> overlay cheeks, keeps face.
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 6,
+            args: vec![Value::Int(2), Value::Str("ch18_01_01_ho.akb".into())],
+        });
+        let ch = &s.rt.scene.characters[&2];
+        assert_eq!(ch.face.as_deref(), Some("face_a.akb"));
+        assert_eq!(ch.cheeks.as_deref(), Some("ch18_01_01_ho.akb"));
+
+        // 13.5 pushes (slot, name) -> main face, keeps cheeks.
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 5,
+            args: vec![Value::Int(2), Value::Str("face_b.akb".into())],
+        });
+        let ch = &s.rt.scene.characters[&2];
+        assert_eq!(ch.face.as_deref(), Some("face_b.akb"));
+        assert_eq!(ch.cheeks.as_deref(), Some("ch18_01_01_ho.akb"));
+
+        // 13.11 (time, dy, dx, slot) and 13.10 (time, kind, slot) push jolts on slot.
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 11,
+            args: vec![Value::Int(16), Value::Int(8), Value::Int(32), Value::Int(2)],
+        });
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 10,
+            args: vec![Value::Int(16), Value::Int(2), Value::Int(2)],
+        });
+        // 13.12 (alpha, ?, size, name, slot) creates a character with alpha.
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 12,
+            args: vec![
+                Value::Int(128),
+                Value::Int(0),
+                Value::Int(100),
+                Value::Str("body.akb".into()),
+                Value::Int(3),
+            ],
+        });
+        assert_eq!(s.rt.scene.characters.get(&3).unwrap().alpha, 128);
+        assert_eq!(s.rt.jolts.iter().filter(|(slot, _)| *slot == 2).count(), 2);
+
+        // 13.9 (layer, slot): depth override stored in scene.figures.
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 9,
+            args: vec![Value::Int(7), Value::Int(2)],
+        });
+        assert_eq!(s.rt.scene.figures.depth(2), Some(8));
+    }
+
+    #[test]
+    fn shinsounoise_stage_effects() {
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = Game::open(&folder).unwrap();
+        let mut s = Session::new(
+            game,
+            Config {
+                language: Language::Japanese,
+                ..Default::default()
+            },
+            None,
+            "start.mes",
+        )
+        .unwrap();
+
+        // Game.993: vertical screen shake (0 -> 2 -> 3 -> 1) and scene_skip guard.
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 993,
+                sub: 0,
+                args: vec![],
+            },
+        );
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 993,
+                sub: 2,
+                args: vec![Value::Int(2)],
+            },
+        );
+        assert_eq!(s.rt.quake_mode, 2);
+        assert!(s.rt.scene.quake_ghost.is_some());
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 993,
+                sub: 3,
+                args: vec![],
+            },
+        );
+        assert_eq!(
+            s.rt.scene.quake_steps.as_deref(),
+            Some([(0, 16), (0, 0), (0, -16), (0, 0)].as_slice())
+        );
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 993,
+                sub: 1,
+                args: vec![],
+            },
+        );
+        assert!(s.rt.scene.quake_steps.is_none());
+        assert!(s.rt.scene.quake_ghost.is_none());
+        assert_eq!(s.rt.scene.quake_at, (0, 0));
+
+        // Game.995: 2x zoom horizontal pan (1..=5), fade-out (0), reset (-1).
+        for (mode, expected_x) in [(1, 0), (2, -400), (3, -770), (4, -1100), (5, -1280)] {
+            s.rt.shinsounoise_game(
+                &mut s.vm,
+                &Call {
+                    command: 995,
+                    sub: mode,
+                    args: vec![],
+                },
+            );
+            assert_eq!(s.rt.scene.background_zoom, 200);
+            assert_eq!(s.rt.scene.background_offset, (expected_x, 0));
+        }
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 995,
+                sub: 0,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.rt.scene.background_zoom, 0);
+        assert_eq!(s.rt.scene.background_offset, (0, 0));
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 995,
+                sub: 3,
+                args: vec![],
+            },
+        );
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 995,
+                sub: -1,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.rt.scene.background_zoom, 0);
+        assert_eq!(s.rt.scene.background_offset, (0, 0));
+
+        // Game.1002.0: 180-frame whiteout.
+        s.rt.scene.cover = None;
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 1002,
+                sub: 0,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.rt.scene.cover, Some(0xff_ffff));
+
+        // Game.1005: 1.2x zoom + FollowUp::FlushWhite.
+        s.rt.scene.zoom = None;
+        s.rt.then = None;
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 1005,
+                sub: -1,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.rt.scene.zoom, Some(120));
+        assert!(matches!(s.rt.then, Some(crate::host::FollowUp::FlushWhite)));
+
+        // Game.1009 reflects scene_skip().
+        s.rt.xml_set("/Config/SceneSkip", 0);
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 1009,
+                sub: -1,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.vm.pop().unwrap().int(), 0);
+        s.rt.xml_set("/Config/SceneSkip", 1);
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 1009,
+                sub: -1,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.vm.pop().unwrap().int(), 1);
+
+        // With scene_skip on, 993 does not start a shake.
+        s.rt.scene.quake_steps = None;
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 993,
+                sub: 3,
+                args: vec![],
+            },
+        );
+        assert!(s.rt.scene.quake_steps.is_none());
+    }
+
+    #[test]
+    fn shinsounoise_volume_and_extra_effects() {
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = Game::open(&folder).unwrap();
+        let mut s = Session::new(
+            game,
+            Config {
+                language: Language::Japanese,
+                ..Default::default()
+            },
+            None,
+            "start.mes",
+        )
+        .unwrap();
+        s.rt.xml_set("/Config/SceneSkip", 0);
+
+        // Game.15: music volume ducking / restore.
+        assert!(s
+            .rt
+            .shinsounoise_game(
+                &mut s.vm,
+                &Call {
+                    command: 15,
+                    sub: 0,
+                    args: vec![Value::Int(1), Value::Int(0)],
+                },
+            )
+            .is_some());
+        assert!(s
+            .rt
+            .shinsounoise_game(
+                &mut s.vm,
+                &Call {
+                    command: 15,
+                    sub: 0,
+                    args: vec![Value::Int(2), Value::Int(0)],
+                },
+            )
+            .is_some());
+        assert!(s
+            .rt
+            .shinsounoise_game(
+                &mut s.vm,
+                &Call {
+                    command: 15,
+                    sub: 1,
+                    args: vec![],
+                },
+            )
+            .is_some());
+
+        // Game.989: dim overlay (0 -> 2 -> 1).
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 989,
+                sub: 2,
+                args: vec![Value::Int(0x000000), Value::Int(128)],
+            },
+        );
+        assert_eq!(s.rt.shinsou_fx.dim_alpha, 128);
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 989,
+                sub: 1,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.rt.shinsou_fx.dim_alpha, 0);
+
+        // Game.997 / 1000: panel setup & clear.
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 997,
+                sub: 0,
+                args: vec![Value::Str("movement_table01.akb".into())],
+            },
+        );
+        assert_eq!(
+            s.rt.shinsou_fx.table_file.as_deref(),
+            Some("movement_table01.akb")
+        );
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 997,
+                sub: 1,
+                args: vec![],
+            },
+        );
+        assert!(s.rt.shinsou_fx.table_file.is_none());
+
+        // Game.999: sets background.
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 999,
+                sub: -1,
+                args: vec![Value::Str("ev2102.akb".into()), Value::Int(0)],
+            },
+        );
+        assert_eq!(s.rt.scene.background.as_deref(), Some("ev2102.akb"));
+
+        // Game.1006: allocates slot and pushes to VM stack.
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 1006,
+                sub: 0,
+                args: vec![Value::Str("ev0400.brt".into()), Value::Int(0)],
+            },
+        );
+        assert_eq!(s.vm.pop().unwrap().int(), 0);
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 1006,
+                sub: 11,
+                args: vec![],
+            },
+        );
+        assert_eq!(s.rt.shinsou_fx.brt_next, 0);
+
+        // Game.990 / 994 / 996 set their Pause states.
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 990,
+                sub: 2,
+                args: vec![],
+            },
+        );
+        assert!(matches!(s.rt.pause, Some(Pause::ShinsouEyecatch(2))));
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 994,
+                sub: 1,
+                args: vec![],
+            },
+        );
+        assert!(matches!(s.rt.pause, Some(Pause::ShinsouAbility(1))));
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 996,
+                sub: -1,
+                args: vec![],
+            },
+        );
+        assert!(matches!(s.rt.pause, Some(Pause::ShinsouKeyHit)));
+
+        // Game.991 starts ending staff roll and FollowUp::EndRoll pushes cut flag.
+        s.rt.shinsounoise_game(
+            &mut s.vm,
+            &Call {
+                command: 991,
+                sub: 0,
+                args: vec![],
+            },
+        );
+        assert!(s.rt.scene.shinsou_ending.is_some());
+        s.rt.cut_roll(1000);
+        assert!(s.rt.follow_up(&mut s.vm));
+        assert!(s.rt.scene.shinsou_ending.is_none());
+        assert_eq!(s.vm.pop().unwrap().int(), 1);
+    }
 }

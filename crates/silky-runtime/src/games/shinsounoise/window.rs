@@ -27,6 +27,7 @@ use std::sync::Arc;
 use silky_format::akb::Image;
 
 use crate::canvas::Canvas;
+use crate::text::TextRenderer;
 use crate::ui::{bar, bar_active, Button, Ui};
 
 /// Top of the window on screen (`/Config/MesWnd/Pos` of a new install).
@@ -91,6 +92,44 @@ const MARK_WAIT_FRAMES: u32 = 3;
 const MARK_VOICE_FRAMES: u32 = 4;
 const MARK_FRAME_MS: u64 = 100;
 
+/// Tooltip strings for the bar buttons, indexed by bar id 0..11.
+pub const TOOLTIPS: [&str; 12] = [
+    "メニューの開閉をします",
+    "環境設定を開きます",
+    "既読・未読両方スキップします",
+    "既読文章をスキップします",
+    "文章の自動再生を開始します",
+    "履歴を表示します",
+    "未読文章、選択肢又はシーンの\n始まりまでジャンプします",
+    "音声をループ再生します",
+    "クイックロードします",
+    "クイックセーブします",
+    "ロード画面を開きます",
+    "セーブ画面を開きます",
+];
+
+/// 9-slice rounded balloon box inside `message_p.akb` at `(1280, 0)`,
+/// and downward tail at `(1310, 150)`.
+const TIP_SX_L: u32 = 1280;
+const TIP_SX_M: u32 = 1310;
+const TIP_SX_R: u32 = 1340;
+const TIP_SY_T: u32 = 0;
+const TIP_SY_M: u32 = 30;
+const TIP_SY_B: u32 = 60;
+const TIP_TAIL_SY: u32 = 150;
+const TIP_CORNER: u32 = 30;
+const TIP_MID_STEP: u32 = 18;
+const TIP_FONT_SIZE: f32 = 16.0;
+const TIP_LINE_H: i32 = 18;
+
+/// Bottom shadow strip: `src (0, 551, 50, 45)` drawn at `y = 675` across
+/// the 1280px screen width.
+const SHADOW_SX: u32 = 0;
+const SHADOW_SY: u32 = 551;
+const SHADOW_W: u32 = 50;
+const SHADOW_H: u32 = 45;
+const SHADOW_Y: i32 = 675;
+
 /// The sheet of the window that is up.
 pub fn sheet_name(sinsou: i32) -> &'static str {
     if sinsou != 0 {
@@ -133,10 +172,30 @@ pub fn panel_image(parts: &Arc<Image>, sinsou: bool, color: [f32; 3]) -> Image {
     }
 }
 
+/// Clamps a vertical window shift so the window top stays inside `0..=TOP`.
+pub fn clamped_shift(shift: i32) -> i32 {
+    shift.clamp(-TOP, 0)
+}
+
+/// Vertical shift after dragging from `press_y` (starting at `from_shift`) to `y`.
+pub fn dragged(press_y: i32, from_shift: i32, y: i32) -> i32 {
+    clamped_shift(from_shift + (y - press_y))
+}
+
+/// Whether `(x, y)` lies on the draggable body of the message window
+/// (away from the close cross and bar buttons).
+pub fn on_window(ui: &Ui, x: i32, y: i32) -> bool {
+    let top = TOP + ui.window.shift;
+    (0..WIDTH as i32).contains(&x)
+        && (top..top + HEIGHT as i32).contains(&y)
+        && hit(ui, x, y).is_none()
+}
+
 /// The button under the pointer, with the bar folded or not.
 pub fn hit(ui: &Ui, x: i32, y: i32) -> Option<Button> {
+    let close_y = CLOSE_Y + ui.window.shift;
     if (CLOSE_X..CLOSE_X + CLOSE_W as i32).contains(&x)
-        && (CLOSE_Y..CLOSE_Y + CLOSE_H as i32).contains(&y)
+        && (close_y..close_y + CLOSE_H as i32).contains(&y)
     {
         return Some(Button::Bar(bar::HIDE));
     }
@@ -152,8 +211,26 @@ pub fn hit(ui: &Ui, x: i32, y: i32) -> Option<Button> {
     None
 }
 
-/// The bar buttons, the close cross and the click-wait mark.
-pub fn draw_bar(canvas: &mut Canvas, parts: &Arc<Image>, ui: &Ui) {
+/// The bottom shadow strip, bar buttons, close cross, click-wait mark and,
+/// when `help` is given and a bar button is hovered, its tooltip balloon.
+pub fn draw_bar(canvas: &mut Canvas, parts: &Arc<Image>, ui: &Ui, help: Option<&TextRenderer>) {
+    // Bottom shadow strip (y = 675..720), drawn behind the bar buttons.
+    if parts.width >= SHADOW_W && parts.height >= SHADOW_SY + SHADOW_H {
+        let mut x = 0u32;
+        while x < WIDTH {
+            let w = SHADOW_W.min(WIDTH - x);
+            canvas.draw_part(
+                parts,
+                (SHADOW_SX, SHADOW_SY, w, SHADOW_H),
+                x as i32,
+                SHADOW_Y,
+                false,
+                255,
+            );
+            x += SHADOW_W;
+        }
+    }
+    let mut hovered: Option<(usize, i32)> = None;
     for (i, &id) in BAR_IDS.iter().enumerate() {
         if ui.shinsou_bar_closed && i != 0 {
             continue;
@@ -166,6 +243,9 @@ pub fn draw_bar(canvas: &mut Canvas, parts: &Arc<Image>, ui: &Ui) {
         let sy = BAR_SY0 + BAR_SY_PITCH * state;
         let left = BAR_X0 - BAR_PITCH * i as i32;
         canvas.draw_part(parts, (sx, sy, BAR_W, BAR_H), left, BAR_Y, false, 255);
+        if ui.hover == Some(b) {
+            hovered = Some((i, left));
+        }
     }
     let close = Button::Bar(bar::HIDE);
     let state = ui.state(close, true, false) as u32;
@@ -178,7 +258,7 @@ pub fn draw_bar(canvas: &mut Canvas, parts: &Arc<Image>, ui: &Ui) {
             CLOSE_H,
         ),
         CLOSE_X,
-        CLOSE_Y,
+        CLOSE_Y + ui.window.shift,
         false,
         255,
     );
@@ -193,11 +273,224 @@ pub fn draw_bar(canvas: &mut Canvas, parts: &Arc<Image>, ui: &Ui) {
             parts,
             (MARK_SX, sy0 + MARK_H * frame, MARK_W, MARK_H),
             MARK_X,
-            MARK_Y,
+            MARK_Y + ui.window.shift,
             false,
             255,
         );
     }
+    if let (Some((idx, btn_left)), Some(tr)) = (hovered, help) {
+        if let Some(&tip) = TOOLTIPS.get(idx) {
+            draw_tooltip(canvas, parts, idx, btn_left, tip, tr);
+        }
+    }
+}
+
+/// Measures tooltip text: 18px wide characters, 15px ASCII, 16px initial
+/// height plus 18px per newline.
+fn measure_tooltip(tip: &str) -> (i32, i32) {
+    let mut max_w = 0i32;
+    let mut cur_w = 0i32;
+    let mut text_h = 16i32;
+    for ch in tip.chars() {
+        if ch == '\n' {
+            max_w = max_w.max(cur_w);
+            cur_w = 0;
+            text_h += TIP_LINE_H;
+        } else if ch.is_ascii() {
+            cur_w += 15;
+        } else {
+            cur_w += 18;
+        }
+    }
+    (max_w.max(cur_w), text_h)
+}
+
+/// Computes `(bx, by, tail_x)` for the tooltip balloon above a bar button.
+fn balloon_layout(idx: usize, btn_left: i32, text_w: i32, body_h: u32) -> (i32, i32, i32) {
+    let by = BAR_Y - body_h as i32 - 45;
+    let half_w = (text_w + (TIP_CORNER * 2) as i32) / 2;
+    let base_bx = (BAR_W as i32 / 2 - half_w) + btn_left;
+    let quarter_w = half_w / 2;
+    if idx < 6 {
+        (base_bx + quarter_w, by, half_w - quarter_w - 15)
+    } else {
+        (base_bx - quarter_w, by, half_w + quarter_w - 15)
+    }
+}
+
+/// Copies a rectangle from `src` to `dst`, overwriting destination RGBA pixels.
+fn copy_rect(dst: &mut Image, src: &Image, sx: u32, sy: u32, w: u32, h: u32, dx: u32, dy: u32) {
+    for row in 0..h {
+        let sy_row = ((sy + row) * src.width + sx) as usize * 4;
+        let dy_row = ((dy + row) * dst.width + dx) as usize * 4;
+        let len = (w as usize) * 4;
+        dst.rgba[dy_row..dy_row + len].copy_from_slice(&src.rgba[sy_row..sy_row + len]);
+    }
+}
+
+/// Draws the 9-slice tooltip balloon with downward pointer tail and text.
+fn draw_tooltip(
+    canvas: &mut Canvas,
+    parts: &Arc<Image>,
+    idx: usize,
+    btn_left: i32,
+    tip: &str,
+    tr: &TextRenderer,
+) {
+    if parts.width < TIP_SX_R + TIP_CORNER || parts.height < TIP_TAIL_SY + TIP_CORNER {
+        return;
+    }
+    let (text_w, text_h) = measure_tooltip(tip);
+    let cols = if text_w > 0 {
+        ((text_w - 1) / TIP_MID_STEP as i32 + 1) as u32
+    } else {
+        0
+    };
+    let rows = ((text_h - 1).max(0) / TIP_MID_STEP as i32 + 1) as u32;
+    let body_w = cols * TIP_MID_STEP;
+    let body_h = rows * TIP_MID_STEP;
+    let total_w = body_w + TIP_CORNER * 2;
+    let total_h = body_h + TIP_CORNER * 2;
+    let mut balloon = Image {
+        width: total_w,
+        height: total_h,
+        rgba: vec![0; (total_w * total_h * 4) as usize],
+    };
+
+    // Top row
+    copy_rect(
+        &mut balloon,
+        parts,
+        TIP_SX_L,
+        TIP_SY_T,
+        TIP_CORNER,
+        TIP_CORNER,
+        0,
+        0,
+    );
+    for c in 0..cols {
+        copy_rect(
+            &mut balloon,
+            parts,
+            TIP_SX_M,
+            TIP_SY_T,
+            TIP_MID_STEP,
+            TIP_CORNER,
+            TIP_CORNER + c * TIP_MID_STEP,
+            0,
+        );
+    }
+    copy_rect(
+        &mut balloon,
+        parts,
+        TIP_SX_R,
+        TIP_SY_T,
+        TIP_CORNER,
+        TIP_CORNER,
+        TIP_CORNER + body_w,
+        0,
+    );
+
+    // Middle rows
+    for r in 0..rows {
+        let dy = TIP_CORNER + r * TIP_MID_STEP;
+        copy_rect(
+            &mut balloon,
+            parts,
+            TIP_SX_L,
+            TIP_SY_M,
+            TIP_CORNER,
+            TIP_CORNER,
+            0,
+            dy,
+        );
+        for c in 0..cols {
+            copy_rect(
+                &mut balloon,
+                parts,
+                TIP_SX_M,
+                TIP_SY_M,
+                TIP_MID_STEP,
+                TIP_MID_STEP,
+                TIP_CORNER + c * TIP_MID_STEP,
+                dy,
+            );
+        }
+        copy_rect(
+            &mut balloon,
+            parts,
+            TIP_SX_R,
+            TIP_SY_M,
+            TIP_CORNER,
+            TIP_CORNER,
+            TIP_CORNER + body_w,
+            dy,
+        );
+    }
+
+    // Bottom row
+    let bot_y = TIP_CORNER + body_h;
+    copy_rect(
+        &mut balloon,
+        parts,
+        TIP_SX_L,
+        TIP_SY_B,
+        TIP_CORNER,
+        TIP_CORNER,
+        0,
+        bot_y,
+    );
+    for c in 0..cols {
+        copy_rect(
+            &mut balloon,
+            parts,
+            TIP_SX_M,
+            TIP_SY_B,
+            TIP_MID_STEP,
+            TIP_CORNER,
+            TIP_CORNER + c * TIP_MID_STEP,
+            bot_y,
+        );
+    }
+    copy_rect(
+        &mut balloon,
+        parts,
+        TIP_SX_R,
+        TIP_SY_B,
+        TIP_CORNER,
+        TIP_CORNER,
+        TIP_CORNER + body_w,
+        bot_y,
+    );
+
+    // Downward tail overwrites the bottom border.
+    let (bx, by, tail_x) = balloon_layout(idx, btn_left, text_w, body_h);
+    copy_rect(
+        &mut balloon,
+        parts,
+        TIP_SX_M,
+        TIP_TAIL_SY,
+        TIP_CORNER,
+        TIP_CORNER,
+        tail_x.max(0) as u32,
+        bot_y,
+    );
+
+    canvas.draw(&Arc::new(balloon), bx, by, false);
+
+    // Text rendered inside the balloon at (30, 30), 16px font on 18px cells.
+    tr.with_fixed_cells(18.0, |tr| {
+        for (i, line) in tip.split('\n').enumerate() {
+            tr.draw_line(
+                canvas,
+                line,
+                (bx + TIP_CORNER as i32) as f32,
+                (by + TIP_CORNER as i32 + 14 + i as i32 * TIP_LINE_H) as f32,
+                TIP_FONT_SIZE,
+                [255, 255, 255, 255],
+            );
+        }
+    });
 }
 
 #[cfg(test)]
@@ -222,5 +515,40 @@ mod tests {
     fn sheets_by_mode() {
         assert_eq!(sheet_name(0), SHEET_NORMAL);
         assert_eq!(sheet_name(1), SHEET_SINSOU);
+    }
+
+    #[test]
+    fn tooltip_measure_and_layout() {
+        assert_eq!(measure_tooltip(TOOLTIPS[0]), (198, 16));
+        assert_eq!(measure_tooltip(TOOLTIPS[6]), (252, 34));
+
+        // Tail center aligns with the hovered button's horizontal center.
+        let (bx0, by0, tx0) = balloon_layout(0, BAR_X0, 198, 18);
+        assert_eq!(by0, BAR_Y - 18 - 45);
+        assert_eq!(bx0 + tx0 + 15, BAR_X0 + BAR_W as i32 / 2);
+
+        let left11 = BAR_X0 - BAR_PITCH * 11;
+        let (bx11, by11, tx11) = balloon_layout(11, left11, 180, 18);
+        assert_eq!(by11, BAR_Y - 18 - 45);
+        assert_eq!(bx11 + tx11 + 15, left11 + BAR_W as i32 / 2);
+    }
+
+    #[test]
+    fn dragging_clamps_and_shifts_close_cross() {
+        assert_eq!(dragged(500, 0, 400), -100);
+        assert_eq!(dragged(500, 0, 700), 0);
+        assert_eq!(dragged(500, -400, 100), -TOP);
+
+        let mut ui = Ui::default();
+        assert!(on_window(&ui, 640, 560));
+        assert!(!on_window(&ui, 970, 690));
+        assert!(!on_window(&ui, 1250, 520));
+        assert!(!on_window(&ui, 640, 200));
+
+        ui.window.shift = -200;
+        assert_eq!(hit(&ui, 1250, 520 - 200), Some(Button::Bar(bar::HIDE)));
+        assert_eq!(hit(&ui, 1250, 520), None);
+        assert!(on_window(&ui, 640, 360));
+        assert!(!on_window(&ui, 1250, 520 - 200));
     }
 }

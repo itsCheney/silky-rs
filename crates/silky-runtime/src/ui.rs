@@ -2974,7 +2974,12 @@ impl Layout {
         if self.shinsou {
             let name = crate::games::shinsounoise::window::sheet_name(ui.shinsou_sheet);
             let parts = assets.image(name)?;
-            crate::games::shinsounoise::window::draw_bar(canvas, &parts, ui);
+            crate::games::shinsounoise::window::draw_bar(
+                canvas,
+                &parts,
+                ui,
+                text.filter(|_| ui.tooltips),
+            );
             return Ok(());
         }
         let sheet = assets.image("message_p.akb")?;

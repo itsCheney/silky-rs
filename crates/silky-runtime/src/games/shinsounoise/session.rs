@@ -96,4 +96,67 @@ impl Session {
         }
         Some(to)
     }
+
+    /// Applies the saved vertical message window position.
+    pub(crate) fn shinsou_window_sync(&mut self) {
+        if self.rt.assets.game().title != Game::ShinsouNoise {
+            return;
+        }
+        let shift = self.rt.system.settings.window_top.map_or(0, |top| {
+            super::window::clamped_shift(top - super::window::TOP)
+        });
+        self.ui.window.shift = shift;
+        self.renderer.kanoseka_shift = shift;
+    }
+
+    /// Starts dragging the message window when it is not fixed.
+    pub(crate) fn shinsou_drag_start(&mut self, x: i32, y: i32) {
+        if self.rt.assets.game().title != Game::ShinsouNoise
+            || self.rt.system.settings.fixed_window
+            || self.ui.window_hidden
+            || self.screen.is_some()
+            || self.dialog.is_some()
+            || self.state != crate::session::State::Text
+        {
+            return;
+        }
+        if super::window::on_window(&self.ui, x, y) {
+            self.ui.window.drag = Some((y, self.ui.window.shift, false));
+        }
+    }
+
+    /// Moves the message window while held; returns whether it is dragging.
+    pub(crate) fn shinsou_drag(&mut self, y: i32) -> bool {
+        if self.rt.assets.game().title != Game::ShinsouNoise {
+            return false;
+        }
+        let Some((press_y, from, moved)) = self.ui.window.drag else {
+            return false;
+        };
+        let shift = super::window::dragged(press_y, from, y);
+        if shift != self.ui.window.shift {
+            self.ui.window.drag = Some((press_y, from, true));
+            self.rt.system.settings.window_top = Some(super::window::TOP + shift);
+            self.shinsou_window_sync();
+            self.base = None;
+            self.frame = None;
+            return true;
+        }
+        moved
+    }
+
+    /// Finishes dragging the message window and stores its position if moved.
+    pub(crate) fn shinsou_drag_end(&mut self) -> bool {
+        if self.rt.assets.game().title != Game::ShinsouNoise {
+            return false;
+        }
+        let Some((_, _, moved)) = self.ui.window.drag.take() else {
+            return false;
+        };
+        if moved {
+            self.rt.system_changed = true;
+            self.flush_system();
+        }
+        moved
+    }
 }

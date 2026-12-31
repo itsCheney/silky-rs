@@ -1,0 +1,627 @@
+//! Stage and sprite effects for シンソウノイズ ～受信探偵の事件簿～
+//! (`Game.989`, `992`, `997`, `998`, `999`, `1000`, `1001`, `1004`, `1006`,
+//! `1008`).
+
+use silky_vm::{Flow, Vm};
+
+use crate::games::apeiria::anim::{Key, Look, Sprite, Step};
+use crate::games::Call;
+use crate::host::Runtime;
+
+/// Stage sprite owners for this game's effects.
+pub const DIM: u32 = 989;
+pub const TABLE: u32 = 997;
+pub const PAN: u32 = 998;
+pub const SCROLL: u32 = 999;
+pub const ITEM: u32 = 1000;
+pub const SKETCH: u32 = 1001;
+pub const IMPACT: u32 = 1004;
+pub const BRT_BASE: u32 = 10_060;
+pub const FX_BASE: u32 = 10_080;
+
+/// Persistent state for シンソウノイズ stage effects.
+#[derive(Debug, Default)]
+pub struct State {
+    pub dim_alpha: u8,
+    pub table_file: Option<String>,
+    pub item_file: Option<String>,
+    pub brt_next: i32,
+    pub mask_layer6: Option<String>,
+    pub sketch_kind: Option<i32>,
+}
+
+impl State {
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+fn spawn(rt: &mut Runtime, owner: u32, z: i32, look: Look, keys: Vec<Key>, wait: bool) {
+    let id = rt.scene.effects.id();
+    let group = rt.scene.effects.id();
+    let sprite = Sprite::new(id, owner, look, z).shown().keys(keys);
+    let mut steps = vec![Step::Add(sprite), Step::Start(group, vec![id])];
+    if wait {
+        steps.push(Step::Wait(group));
+    }
+    rt.scene.effects.play(steps);
+}
+
+impl Runtime {
+    /// `Game.989`: full-screen colour tint/dim overlay.
+    pub(crate) fn shinsou_dim(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if self.scene_skip() {
+            return self.done();
+        }
+        match c.sub {
+            0 | 1 => {
+                self.scene.effects.clear(DIM);
+                self.shinsou_fx.dim_alpha = 0;
+                self.done()
+            }
+            2 => {
+                let color = c.int(0) as u32;
+                let target = c.int(1).clamp(0, 255) as u8;
+                let r = ((color >> 16) & 0xff) as u8;
+                let g = ((color >> 8) & 0xff) as u8;
+                let b = (color & 0xff) as u8;
+                let from = self.shinsou_fx.dim_alpha;
+                self.shinsou_fx.dim_alpha = target;
+                self.scene.effects.clear(DIM);
+                spawn(
+                    self,
+                    DIM,
+                    15,
+                    Look::Fill {
+                        color: [r, g, b, 255],
+                        w: 1280,
+                        h: 720,
+                    },
+                    vec![Key::new(32).show(true).fade(from, target)],
+                    true,
+                );
+                self.effect_wait()
+            }
+            _ => self.done(),
+        }
+    }
+
+    /// `Game.997`: movement table cut-in panel.
+    pub(crate) fn shinsou_table(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        match c.sub {
+            0 => {
+                self.shinsou_fx.table_file = c.str(0);
+                self.scene.effects.clear(TABLE);
+                self.done()
+            }
+            1 => {
+                self.scene.effects.clear(TABLE);
+                self.shinsou_fx.table_file = None;
+                self.done()
+            }
+            2 if !self.scene_skip() => {
+                let Some(name) = self.shinsou_fx.table_file.clone() else {
+                    return self.done();
+                };
+                self.scene.effects.clear(TABLE);
+                spawn(
+                    self,
+                    TABLE,
+                    16,
+                    Look::Picture { name, part: None },
+                    vec![Key::new(4).show(true).moving((-640, 0), (320, 0))],
+                    true,
+                );
+                self.effect_wait()
+            }
+            3 if !self.scene_skip() => {
+                let Some(name) = self.shinsou_fx.table_file.clone() else {
+                    return self.done();
+                };
+                self.scene.effects.clear(TABLE);
+                spawn(
+                    self,
+                    TABLE,
+                    16,
+                    Look::Picture { name, part: None },
+                    vec![
+                        Key::new(4).show(true).moving((320, 0), (1280, 0)),
+                        Key::new(1).show(false),
+                    ],
+                    true,
+                );
+                self.effect_wait()
+            }
+            4 if !self.scene_skip() => {
+                let Some(name) = c.str(0) else {
+                    return self.done();
+                };
+                self.shinsou_fx.table_file = Some(name.clone());
+                self.scene.effects.clear(TABLE);
+                spawn(
+                    self,
+                    TABLE,
+                    16,
+                    Look::Picture { name, part: None },
+                    vec![Key::new(8)
+                        .show(true)
+                        .moving((320, 0), (320, 0))
+                        .fade(0, 255)],
+                    true,
+                );
+                self.effect_wait()
+            }
+            _ => self.done(),
+        }
+    }
+
+    /// `Game.998`: 2x zoom horizontal pan with fade-in and fade-out.
+    pub(crate) fn shinsou_pan(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if self.scene_skip() {
+            return self.done();
+        }
+        let mode = c.sub;
+        let (k1, k2, k3) = if mode == 0 || mode == 1 {
+            (
+                Key::new(180)
+                    .show(true)
+                    .moving((-1280, -360), (-1100, -360))
+                    .fade(0, 255)
+                    .scaling((2.0, 2.0), (2.0, 2.0), (0.0, 0.0)),
+                Key::new(360).moving((-1099, -360), (-739, -360)).scaling(
+                    (2.0, 2.0),
+                    (2.0, 2.0),
+                    (0.0, 0.0),
+                ),
+                Key::new(180)
+                    .moving((-738, -360), (-560, -360))
+                    .fade(255, 0)
+                    .scaling((2.0, 2.0), (2.0, 2.0), (0.0, 0.0)),
+            )
+        } else {
+            (
+                Key::new(180)
+                    .show(true)
+                    .moving((0, -360), (-180, -360))
+                    .fade(0, 255)
+                    .scaling((2.0, 2.0), (2.0, 2.0), (0.0, 0.0)),
+                Key::new(360).moving((-181, -360), (-541, -360)).scaling(
+                    (2.0, 2.0),
+                    (2.0, 2.0),
+                    (0.0, 0.0),
+                ),
+                Key::new(180)
+                    .moving((-542, -360), (-720, -360))
+                    .fade(255, 0)
+                    .scaling((2.0, 2.0), (2.0, 2.0), (0.0, 0.0)),
+            )
+        };
+        self.scene.effects.clear(PAN);
+        spawn(
+            self,
+            PAN,
+            12,
+            Look::Screen,
+            vec![k1, k2, k3, Key::new(1).show(false)],
+            true,
+        );
+        self.effect_wait()
+    }
+
+    /// `Game.999`: tall CG scroll (`ev2101`..`ev2103.akb`).
+    pub(crate) fn shinsou_scroll(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        let Some(file) = c.str(0) else {
+            return self.done();
+        };
+        let mode = c.int(1);
+        self.scene.background = Some(file.clone());
+        if self.scene_skip() {
+            return self.done();
+        }
+        let from = match mode {
+            0 => (-1280, -720),
+            1 => (-1280, 0),
+            _ => return self.done(),
+        };
+        self.scene.effects.clear(SCROLL);
+        spawn(
+            self,
+            SCROLL,
+            12,
+            Look::Picture {
+                name: file,
+                part: None,
+            },
+            vec![
+                Key::new(64).show(true).moving(from, (0, 0)),
+                Key::new(1).show(false),
+            ],
+            true,
+        );
+        self.effect_wait()
+    }
+
+    /// `Game.1000`: item cut-in panel at 0.75x scale.
+    pub(crate) fn shinsou_item(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        match c.sub {
+            0 => {
+                self.shinsou_fx.item_file = c.str(0);
+                self.scene.effects.clear(ITEM);
+                self.done()
+            }
+            1 => {
+                self.scene.effects.clear(ITEM);
+                self.shinsou_fx.item_file = None;
+                self.done()
+            }
+            2 if !self.scene_skip() => {
+                let Some(name) = self.shinsou_fx.item_file.clone() else {
+                    return self.done();
+                };
+                self.scene.effects.clear(ITEM);
+                spawn(
+                    self,
+                    ITEM,
+                    16,
+                    Look::Picture { name, part: None },
+                    vec![Key::new(4)
+                        .show(true)
+                        .moving((-600, -13), (340, -13))
+                        .scaling((0.75, 0.75), (0.75, 0.75), (0.0, 0.0))],
+                    true,
+                );
+                self.effect_wait()
+            }
+            3 if !self.scene_skip() => {
+                let Some(name) = self.shinsou_fx.item_file.clone() else {
+                    return self.done();
+                };
+                self.scene.effects.clear(ITEM);
+                spawn(
+                    self,
+                    ITEM,
+                    16,
+                    Look::Picture { name, part: None },
+                    vec![
+                        Key::new(4)
+                            .show(true)
+                            .moving((340, -13), (1280, -13))
+                            .scaling((0.75, 0.75), (0.75, 0.75), (0.0, 0.0)),
+                        Key::new(1).show(false),
+                    ],
+                    true,
+                );
+                self.effect_wait()
+            }
+            _ => self.done(),
+        }
+    }
+
+    /// `Game.1001`: sketch-in panel sequence lifecycle.
+    pub(crate) fn shinsou_sketch(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if self.scene_skip() || c.sub == 5 {
+            self.scene.effects.clear(SKETCH);
+            self.shinsou_fx.sketch_kind = None;
+            return self.done();
+        }
+        if c.sub == 0 {
+            self.scene.effects.clear(SKETCH);
+            self.shinsou_fx.sketch_kind = Some(c.int(0));
+        }
+        self.done()
+    }
+
+    /// `Game.1004`: layer-6 slide or rule-19 wipe with 1.2x impact flash.
+    pub(crate) fn shinsou_impact(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if self.scene_skip() {
+            return self.done();
+        }
+        let Some(file) = self.scene.layers.remove(&6) else {
+            return self.done();
+        };
+        self.scene.background = Some(file.clone());
+        self.scene.effects.clear(IMPACT);
+        let first_key = if c.sub == 1 {
+            Key::new(4).show(true).wiping(19, true)
+        } else {
+            Key::new(4).show(true).moving((1280, -720), (0, 0))
+        };
+        spawn(
+            self,
+            IMPACT,
+            13,
+            Look::Picture {
+                name: file.clone(),
+                part: None,
+            },
+            vec![first_key, Key::new(1).show(false)],
+            false,
+        );
+        spawn(
+            self,
+            IMPACT,
+            14,
+            Look::Picture {
+                name: file,
+                part: None,
+            },
+            vec![
+                Key::new(20)
+                    .show(true)
+                    .moving((-80, 0), (-80, 0))
+                    .fade(128, 128)
+                    .scaling((1.2, 1.2), (1.2, 1.2), (640.0, 360.0)),
+                Key::new(8)
+                    .show(true)
+                    .moving((-80, 0), (0, 0))
+                    .fade(128, 0)
+                    .scaling((1.2, 1.2), (1.0, 1.0), (640.0, 360.0)),
+                Key::new(1).show(false),
+            ],
+            true,
+        );
+        self.effect_wait()
+    }
+
+    /// `Game.1006`: looping breath sprite animations (`.brt`).
+    pub(crate) fn shinsou_brt(&mut self, vm: &mut Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if self.scene_skip() {
+            for slot in 0..self.shinsou_fx.brt_next.max(0) {
+                self.scene.effects.clear(BRT_BASE + slot as u32);
+            }
+            if c.sub == 0 {
+                vm.push(0);
+            }
+            return self.done();
+        }
+        match c.sub {
+            0 => {
+                let slot = self.shinsou_fx.brt_next;
+                self.shinsou_fx.brt_next += 1;
+                let file = c.str(0).unwrap_or_default();
+                let mode = c.int(1);
+                let (t1, t2, wait_f) = if mode == 1 {
+                    (16, 32, 10)
+                } else {
+                    (32, 64, 60)
+                };
+                if !file.is_empty() {
+                    spawn(
+                        self,
+                        BRT_BASE + slot as u32,
+                        14,
+                        Look::Picture {
+                            name: file,
+                            part: None,
+                        },
+                        vec![
+                            Key::new(t1)
+                                .show(true)
+                                .moving((0, 0), (0, -40))
+                                .fade(0, 128)
+                                .scaling((0.2, 0.2), (0.5, 0.5), (0.0, 0.0)),
+                            Key::new(t2)
+                                .moving((0, -40), (0, -80))
+                                .fade(128, 0)
+                                .scaling((0.5, 0.5), (1.0, 1.0), (0.0, 0.0)),
+                            Key::new(1).wait(wait_f).show(false),
+                            Key::jump(0),
+                        ],
+                        false,
+                    );
+                }
+                vm.push(slot);
+            }
+            1 => {
+                let slot = c.int(0).max(0) as u32;
+                self.scene.effects.clear(BRT_BASE + slot);
+            }
+            10 => {}
+            11 => {
+                for slot in 0..self.shinsou_fx.brt_next.max(0) {
+                    self.scene.effects.clear(BRT_BASE + slot as u32);
+                }
+                self.shinsou_fx.brt_next = 0;
+            }
+            _ => {}
+        }
+        self.done()
+    }
+
+    /// `Game.1008`: background and screen effect slots `0..=7`.
+    pub(crate) fn shinsou_fx_cmd(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if self.scene_skip() {
+            return self.done();
+        }
+        let op = c.int(0);
+        let kind = c.int(1);
+        match op {
+            0 => {
+                let owner = FX_BASE + kind.max(0) as u32;
+                self.scene.effects.clear(owner);
+                match kind {
+                    0 => {
+                        spawn(
+                            self,
+                            owner,
+                            11,
+                            Look::Screen,
+                            vec![
+                                Key::new(1080).show(true).moving((0, 0), (-1280, 0)),
+                                Key::jump(0),
+                            ],
+                            false,
+                        );
+                    }
+                    1 => {
+                        spawn(
+                            self,
+                            owner,
+                            15,
+                            Look::Fill {
+                                color: [255, 255, 255, 255],
+                                w: 1280,
+                                h: 720,
+                            },
+                            vec![
+                                Key::new(4).show(true).fade(0, 64),
+                                Key::new(4).fade(64, 0),
+                                Key::jump(0),
+                            ],
+                            false,
+                        );
+                    }
+                    2 => {
+                        spawn(
+                            self,
+                            owner,
+                            14,
+                            Look::Screen,
+                            vec![
+                                Key::new(20).show(true).scaling(
+                                    (1.2, 1.2),
+                                    (1.2, 1.2),
+                                    (640.0, 360.0),
+                                ),
+                                Key::new(12).fade(255, 0).scaling(
+                                    (1.2, 1.2),
+                                    (1.0, 1.0),
+                                    (640.0, 360.0),
+                                ),
+                                Key::new(1).show(false),
+                            ],
+                            true,
+                        );
+                        return self.effect_wait();
+                    }
+                    3 => {
+                        spawn(
+                            self,
+                            owner,
+                            15,
+                            Look::Fill {
+                                color: [0, 0, 0, 255],
+                                w: 1280,
+                                h: 720,
+                            },
+                            vec![Key::new(16).show(true).fade(0, 220)],
+                            false,
+                        );
+                    }
+                    4 => {
+                        spawn(
+                            self,
+                            owner,
+                            14,
+                            Look::Fill {
+                                color: [255, 255, 255, 255],
+                                w: 1280,
+                                h: 720,
+                            },
+                            vec![
+                                Key::new(12).show(true).fade(0, 96),
+                                Key::new(12).fade(96, 0),
+                                Key::jump(0),
+                            ],
+                            false,
+                        );
+                    }
+                    5 => {
+                        spawn(
+                            self,
+                            owner,
+                            13,
+                            Look::Picture {
+                                name: "awa02.akb".into(),
+                                part: None,
+                            },
+                            vec![
+                                Key::new(180).show(true).moving((0, 0), (0, -120)),
+                                Key::jump(0),
+                            ],
+                            false,
+                        );
+                    }
+                    6 => {
+                        self.shinsou_fx.mask_layer6 = self.scene.layers.get(&6).cloned();
+                    }
+                    7 => {
+                        spawn(
+                            self,
+                            owner,
+                            12,
+                            Look::Screen,
+                            vec![
+                                Key::new(240).show(true).moving((0, 0), (-1280, 0)).scaling(
+                                    (2.0, 2.0),
+                                    (2.0, 2.0),
+                                    (0.0, 0.0),
+                                ),
+                                Key::jump(0),
+                            ],
+                            false,
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            1 => {
+                self.scene.effects.clear(FX_BASE + kind.max(0) as u32);
+                if kind == 6 {
+                    self.shinsou_fx.mask_layer6 = None;
+                }
+            }
+            2 => {
+                for k in 0..=7u32 {
+                    self.scene.effects.clear(FX_BASE + k);
+                }
+                self.shinsou_fx.mask_layer6 = None;
+            }
+            _ => {}
+        }
+        self.done()
+    }
+
+    /// `Game.992`: crossfade masked layer-3 image when `Game.1008(0, 6)` is active.
+    pub(crate) fn shinsou_mask_fade(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if self.scene_skip() || self.shinsou_fx.mask_layer6.is_none() {
+            return self.done();
+        }
+        let owner = FX_BASE + 6;
+        match c.sub {
+            0 => {
+                if let Some(name) = self.scene.layers.get(&3).cloned() {
+                    self.scene.effects.clear(owner);
+                    spawn(
+                        self,
+                        owner,
+                        14,
+                        Look::Picture { name, part: None },
+                        vec![Key::new(12).show(true).fade(0, 255)],
+                        true,
+                    );
+                    return self.effect_wait();
+                }
+            }
+            1 => {
+                if let Some(name) = self.scene.layers.get(&3).cloned() {
+                    self.scene.effects.clear(owner);
+                    spawn(
+                        self,
+                        owner,
+                        14,
+                        Look::Picture { name, part: None },
+                        vec![
+                            Key::new(12).show(true).fade(255, 0),
+                            Key::new(1).show(false),
+                        ],
+                        true,
+                    );
+                    return self.effect_wait();
+                }
+            }
+            _ => {}
+        }
+        self.done()
+    }
+}

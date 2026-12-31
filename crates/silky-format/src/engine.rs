@@ -273,13 +273,14 @@ pub const BUILDS: &[Build] = &[
         profile: &ENGINE_2017,
     },
     // シンソウノイズ ～受信探偵の事件簿～ (Azurite, 2016): Visual Studio
-    // 2013, linked 2016-12-27.
+    // 2013, linked 2016-12-27. shinsounoise_boot.exe (no-DVD patch) shares
+    // the same size and link time stamp.
     Build {
-        exe: "shinsounoise_boot.exe",
+        exe: "shinsounoise.exe",
         version: "1.0.0.0",
         linked: 1482810127, // 2016-12-27 03:42:07
         size: 1869824,
-        sha256: "1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d",
+        sha256: "0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276",
         profile: &ENGINE_2017,
     },
     // 先輩が私の妄想にドージンする. Size and SHA-256 not recorded yet:

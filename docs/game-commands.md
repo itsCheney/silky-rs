@@ -349,12 +349,34 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `13.5(name, slot)`, `13.6(name, slot)` | | A picture laid over the character | Read |
 | `13.7(pixels, kind, slot)` | | Hop or shake | Read |
 | `13.8(y, x, slot)` | | Moves the character by the offsets | Read |
-| `13.9` to `13.12` | | Sprite order and motions; passed over | Read |
+| `13.9(layer, slot)` | | Character sprite depth/layer priority | Read |
+| `13.10(time, kind, slot)`、`13.11(time, dy, dx, slot)` | | Lunge and position shake motions | Read |
+| `13.12(alpha, ?, size, name, slot)` | | Creates a standing character with alpha | Read |
 | `14` | | Auto save point | Read |
-| `15.0(a, b)`, `15.1` | | A screen effect the runtime does not draw | Read |
-| `30` to `32` | | CG, scene and music modes; passed over, so the extras menu returns at once | Read |
-| `33` | -1 | Ending list; answered as if the player left it | Read |
+| `15.0(mode, param)`, `15.1` | | Adjusts music bus volume around ending staff rolls (`1` boosted music, `2` match effects); `15.1` restores settings | Read |
+| `30` to `33` | -1 leaves extras; 0 to 11 a scene cell; 0 to 7 an ending cell | CG, scene, music and ending list screens (`Pause::ShinsouOmake`); the screen switches between the four tabs itself and also sets `g[19]` to the shown mode | Read |
 | `110` | 1 new game, 257 to 260 CG, scene, music, ending list | Title menu | Read |
-| `111` | | Screen effect list, subs 0 to 14; passed over | Read |
-| `113`, `114` | | Heartbeat and flash effects; passed over | Read |
-| `960`, `989` to `1011` | 0 for `1009`; 0 for `1006.0` | Effect and system-screen helpers of the extras; the runtime draws its own screens or lets them pass | Read |
+| `111` | | Reasoning board (`CReasoning01` to `CReasoning10`), subs 0 to 14; all ten chapters implemented (`reasoning.rs`, `reasoning_data.rs`), including Chapters 6–7 question-collection / IME & word-slot input and keyboard arrow-key focus navigation | Read |
+| `113` | 0 cancel, else `page * 256 + 1 + row` | `CPhoneSelect` phone call-log picker (`phone_m_p.akb`, `phone_sel.area`): page 0 received (rows 0 to 6) / page 1 made (rows 0 to 9); over scene and under message window | Read |
+| `114` | | `CLogo` title logo card after the OP movie: draws `titlelogo.akb` part (64, 32, 725, 188) at (259, 245), stops music, closes on its own | Read |
+| `989` | | Full-screen colour tint/dim overlay (`0`/`1` clear, `2` fade over 32 frames); skipped when `/Config/SceneSkip` is 1 | Read |
+| `990(chapter)` | | Chapter eyecatch (`CCatch`): letterbox bars + `eyecatch_p.akb` slide, 2 s hold, auto-close or dismiss; skipped when `/Config/SceneSkip` is 1 | Read |
+| `991(ending)` | 0 finished, 1 cut short | Ending staff roll (endings 0 to 7, `staff.rs`), with ending 6 extra scroll layers, outro logo fade, and `g[55]` skip lock | Read |
+| `992` | | Masked layer-3 crossfade (`0` in, `1` out) when `1008(0, 6)` is active; skipped when `/Config/SceneSkip` is 1 | Read |
+| `993` | | Vertical screen shake (`0` init, `1` stop, `2` set mode & capture, `3` start, `4` capture); skipped when `/Config/SceneSkip` is 1 | Read |
+| `994(mode)` | | Tabbed ability list modal (`CAbilityList`, mode 0: 14 tabs/15 pages, mode 1: 15 tabs/16 pages); skipped when `/Config/SceneSkip` is 1 | Read |
+| `995(mode)` | | 2× zoom horizontal pan (`1` to `5`: x = 0, -400, -770, -1100, -1280), fade-out (`0`, 64 frames), reset (`-1`); skipped when `/Config/SceneSkip` is 1 | Read |
+| `996` | | Key-hit wait prompt (`CKeyHit`): darkens to alpha 174 and waits for click/key; skipped when `/Config/SceneSkip` is 1 | Read |
+| `997` | | Movement table cut-in panel (`0` load, `1` clear, `2` slide in, `3` slide out, `4` crossfade) | Read |
+| `998` | | 2× zoom horizontal pan with fade-in and fade-out; skipped when `/Config/SceneSkip` is 1 | Read |
+| `999(file, mode)` | | Tall CG scroll (`ev2101`–`2103.akb`) over 64 frames; sets background | Read |
+| `1000` | | Item cut-in panel at 0.75× scale (`0` load, `1` clear, `2` slide in, `3` slide out) | Read |
+| `1001` | | Sketch-in panel sequence lifecycle (`CSketchIn01`–`06`) | Read |
+| `1002.0` | | Whiteout over 180 frames; skipped when `/Config/SceneSkip` is 1 | Read |
+| `1004` | | Layer-6 slide (`0`) or rule-19 wipe (`1`) with 1.2× impact flash; skipped when `/Config/SceneSkip` is 1 | Read |
+| `1005` | | 1.2× zoom and white flash, fading back over 16 frames; skipped when `/Config/SceneSkip` is 1 | Read |
+| `1006` | slot id for `1006.0` | Looping breath sprite animations (`.brt`, `0` start, `1` stop, `10` keep, `11` clear all) | Read |
+| `1007.0(file)`, `1007.1` | | Voice-synced `.vo` pictures (792-byte records); skipped when `/Config/SceneSkip` is 1 | Read |
+| `1008` | | Background/screen effect slots 0 to 7 (`0` start, `1` stop, `2` clear all); skipped when `/Config/SceneSkip` is 1 | Read |
+| `1009` | 1 or 0 | Asks whether `/Config/SceneSkip` is active | Read |
+| `960`, `1003`, `1010`, `1011` | | Extras, engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass | Read |

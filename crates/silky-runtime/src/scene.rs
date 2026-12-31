@@ -267,6 +267,9 @@ pub struct Scene {
     /// 缶詰少女ノ終末世界: its staff roll, while it runs.
     #[serde(skip)]
     pub kano_ending: Option<crate::games::kanoseka::staff::Roll>,
+    /// シンソウノイズ: its ending staff roll, while it runs.
+    #[serde(skip)]
+    pub shinsou_ending: Option<crate::games::shinsounoise::staff::Roll>,
     /// Screen covered by a colour (0xRRGGBB) after a fade out.
     pub cover: Option<u32>,
     /// Colour (0xRRGGBB) and opacity laid over the pictures by sprite 6,

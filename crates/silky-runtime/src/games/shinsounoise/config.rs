@@ -12,6 +12,8 @@
 //! button of `config_p.akb`, the "Information" plate and the help line
 //! of the control under the pointer.
 
+use std::sync::Arc;
+
 use silky_format::akb::Image;
 use silky_format::area::Area;
 
@@ -175,6 +177,54 @@ pub const CHARACTER_HELP: [(&str, &str); 10] = [
 /// The voice group of the inner voice on the sound page.
 pub const HEART_GROUP: usize = 10;
 
+/// A sound preview triggered by clicking or releasing a sound-page volume bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preview {
+    Music(&'static str),
+    Effect(&'static str),
+    Voice(&'static str),
+}
+
+const CHAR_PREVIEWS: [&str; 10] = [
+    "sn_a9999.ogg",
+    "sn_b9999.ogg",
+    "sn_c9999.ogg",
+    "sn_d9999.ogg",
+    "sn_e9999.ogg",
+    "sn_f9999.ogg",
+    "sn_g9999.ogg",
+    "sn_h9999.ogg",
+    "sn_v9999.ogg",
+    "sn_w9999.ogg",
+];
+
+/// Returns the preview audio file for a sound-page bar control, if any.
+pub fn preview_for(page: Page, id: i32, hikari_unlocked: bool) -> Option<Preview> {
+    if page != Page::Sound {
+        return None;
+    }
+    match id {
+        1 | 257 => Some(Preview::Music("sinsou_01.wav")),
+        513 => Some(Preview::Effect("seg_001.ogg")),
+        769 => Some(Preview::Voice("sn_b9999.ogg")),
+        1280..=1289 => {
+            let i = (id - 1280) as usize;
+            if i == 7 && !hikari_unlocked {
+                None
+            } else {
+                Some(Preview::Voice(CHAR_PREVIEWS[i]))
+            }
+        }
+        1537 => Some(Preview::Voice("sn_i9999.ogg")),
+        _ => None,
+    }
+}
+
+/// Whether `id` is a volume bar on the sound page.
+pub fn is_sound_bar(page: Page, id: i32) -> bool {
+    page == Page::Sound && sound_bar(id).is_some()
+}
+
 /// The settings screen that is up.
 pub struct Config {
     pub page: Page,
@@ -187,10 +237,12 @@ pub struct Config {
     pub next_step: u64,
     /// Opened from the title menu: returning to the title is greyed.
     pub from_title: bool,
+    /// Whether the 清川ひかり row (character index 7) is unlocked (byte 1000).
+    pub hikari_unlocked: bool,
 }
 
 impl Config {
-    pub fn new(clock: u64, from_title: bool) -> Self {
+    pub fn new(clock: u64, from_title: bool, hikari_unlocked: bool) -> Self {
         Self {
             page: Page::Config,
             opened: clock,
@@ -198,7 +250,12 @@ impl Config {
             step: 0,
             next_step: clock,
             from_title,
+            hikari_unlocked,
         }
+    }
+
+    fn hikari_hidden(&self, id: i32) -> bool {
+        self.page == Page::Sound && !self.hikari_unlocked && matches!(id, 1031 | 1287)
     }
 
     fn areas(&self, assets: &Assets) -> Vec<Area> {
@@ -221,7 +278,9 @@ impl Config {
             .iter()
             .find(|a| a.contains(x, y))
             .map(|a| a.id)
-            .filter(|&id| id < ids::SYSTEM || system_enabled(id, flags))
+            .filter(|&id| {
+                !self.hikari_hidden(id) && (id < ids::SYSTEM || system_enabled(id, flags))
+            })
     }
 
     /// A click on control `id` at x. Returns what the session should do.
@@ -308,6 +367,9 @@ impl Config {
         defaults: &Settings,
         in_game: bool,
     ) -> Action {
+        if self.hikari_hidden(id) {
+            return Action::None;
+        }
         match id {
             ids::MASTER | ids::MUSIC | ids::EFFECTS | ids::VOICE => {
                 toggle_channel(st, (id >> 8) as usize);
@@ -349,8 +411,10 @@ impl Config {
                 _ => {}
             },
             Page::Sound => {
-                if let Some(k) = sound_bar(id) {
-                    set_channel(st, k, sound_value(k, x));
+                if !self.hikari_hidden(id) {
+                    if let Some(k) = sound_bar(id) {
+                        set_channel(st, k, sound_value(k, x));
+                    }
                 }
             }
         }
@@ -757,7 +821,7 @@ pub fn draw(
     canvas.draw(&base, 0, 0, false);
     match s.page {
         Page::Config => draw_config(canvas, assets, s, ui, st, text)?,
-        Page::Sound => draw_sound(canvas, assets, s, ui, st)?,
+        Page::Sound => draw_sound(canvas, assets, &base, s, ui, st)?,
     }
     let hover = match ui.hover {
         Some(Button::Screen(id)) => Some(id),
@@ -927,6 +991,7 @@ fn draw_config(
 fn draw_sound(
     canvas: &mut Canvas,
     assets: &mut Assets,
+    base: &Arc<Image>,
     s: &Config,
     ui: &Ui,
     st: &Settings,
@@ -934,6 +999,9 @@ fn draw_sound(
     let cover = assets.image("sound_cover.akb")?;
     let parts = assets.image("sound_p.akb")?;
     canvas.draw(&cover, 0, 0, false);
+    if !s.hikari_unlocked {
+        canvas.draw_part(base, (757, 359, 160, 217), 757, 359, false, 255);
+    }
     let hover = |id: i32| ui.hover == Some(Button::Screen(id));
     let pressed = |id: i32| ui.pressed == Some(Button::Screen(id)) || s.dragging == Some(id);
     let knob_state = |id: i32| -> u32 {
@@ -962,6 +1030,9 @@ fn draw_sound(
     }
     // The ten characters.
     for i in 0..10i32 {
+        if i == 7 && !s.hikari_unlocked {
+            continue;
+        }
         let k = 4 + i as usize;
         let on = channel_on(st, k);
         let col = i % 5;
@@ -1049,7 +1120,7 @@ mod tests {
         let mut s = st();
         let mut ui = Ui::default();
         let d = st();
-        let mut c = Config::new(0, true);
+        let mut c = Config::new(0, true, true);
         let flags = (false, false, false, false);
         c.press(ids::SOUND_TAB, 0, &mut s, &mut ui, &d, flags);
         assert_eq!(c.page, Page::Sound);
@@ -1081,7 +1152,7 @@ mod tests {
         let mut s = st();
         let mut ui = Ui::default();
         let d = st();
-        let mut c = Config::new(0, true);
+        let mut c = Config::new(0, true, true);
         let flags = (false, false, false, false);
         c.press(ids::TYPEWRITER, 0, &mut s, &mut ui, &d, flags);
         assert!(!s.typewriter);
@@ -1100,5 +1171,49 @@ mod tests {
         c.press(ids::RESET, 0, &mut s, &mut ui, &d, flags);
         assert!(s.typewriter && s.confirm[crate::screens::question::SAVE]);
         assert!(!ui.skip && !ui.auto);
+    }
+
+    #[test]
+    fn hikari_hidden_and_previews_match_controls() {
+        let mut s = st();
+        let mut ui = Ui::default();
+        let d = st();
+        let mut c = Config::new(0, true, false);
+        let flags = (false, false, false, false);
+        c.press(ids::SOUND_TAB, 0, &mut s, &mut ui, &d, flags);
+        assert!(c.hikari_hidden(1031));
+        assert!(c.hikari_hidden(1287));
+        assert!(!c.hikari_hidden(1030));
+        c.press(1031, 0, &mut s, &mut ui, &d, flags);
+        assert!(s.voice_group_on[7]);
+        c.drag(1287, 426, &mut s, &ui);
+        assert_eq!(s.voice_group[7], 1.0);
+
+        assert_eq!(
+            preview_for(Page::Sound, 1, false),
+            Some(Preview::Music("sinsou_01.wav"))
+        );
+        assert_eq!(
+            preview_for(Page::Sound, 257, false),
+            Some(Preview::Music("sinsou_01.wav"))
+        );
+        assert_eq!(
+            preview_for(Page::Sound, 513, false),
+            Some(Preview::Effect("seg_001.ogg"))
+        );
+        assert_eq!(
+            preview_for(Page::Sound, 769, false),
+            Some(Preview::Voice("sn_b9999.ogg"))
+        );
+        assert_eq!(preview_for(Page::Sound, 1287, false), None);
+        assert_eq!(
+            preview_for(Page::Sound, 1287, true),
+            Some(Preview::Voice("sn_h9999.ogg"))
+        );
+        assert_eq!(
+            preview_for(Page::Sound, 1537, false),
+            Some(Preview::Voice("sn_i9999.ogg"))
+        );
+        assert_eq!(preview_for(Page::Config, 1, true), None);
     }
 }
