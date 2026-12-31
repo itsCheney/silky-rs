@@ -60,10 +60,11 @@ pub const ENGINE_2017: Profile = Profile {
 
 /// The engine of the ふゆから、くるる。 package (2021, Visual Studio 2019).
 /// Like [`ENGINE_2026`] except for the movie calls, which are still those
-/// of 2017.
+/// of 2017, and `HEffect`, which has not been read from it.
 pub const ENGINE_2021: Profile = Profile {
     name: "engine-2021",
     movie_2_closes: true,
+    heffect_sounds: false,
     results: &[(23, 2, false), (23, 3, true)],
     ..ENGINE_2026
 };
@@ -89,6 +90,7 @@ pub const ENGINE_2022: Profile = Profile {
     sprites_and_flags: false,
     movie_2_closes: true,
     results: &[(23, 2, false), (23, 3, true)],
+    heffect_sounds: false,
     ..ENGINE_2026
 };
 
@@ -97,6 +99,7 @@ pub const ENGINE_2022: Profile = Profile {
 pub const ENGINE_2024: Profile = Profile {
     name: "engine-2024",
     sprites_and_flags: false,
+    heffect_sounds: false,
     ..ENGINE_2026
 };
 
@@ -384,6 +387,14 @@ fn link_time(file: &mut GameFile) -> Option<u32> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn heffect_plays_only_where_the_build_was_read() {
+        assert!(ENGINE_2026.heffect_sounds);
+        for other in [&ENGINE_2021, &ENGINE_2022, &ENGINE_2024] {
+            assert!(!other.heffect_sounds, "{}", other.name);
+        }
+    }
 
     #[test]
     fn builds_are_distinct() {

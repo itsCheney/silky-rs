@@ -113,6 +113,7 @@ impl Runtime {
                     self.handled += 1;
                     return Some(Ok(self.riruka_wait(ms)));
                 }
+                return None;
             }
             (cmd::EFFECT, 5, 3) => {
                 let ms = self.effect_ms(c.int(0));
@@ -134,6 +135,7 @@ impl Runtime {
                     self.handled += 1;
                     return Some(Ok(self.riruka_wait(ms)));
                 }
+                return None;
             }
             // (0): captures the screen and flashes it white, coming back
             // over 16 frames; the script goes on at once.

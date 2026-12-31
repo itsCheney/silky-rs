@@ -43,7 +43,7 @@ The `Game` commands (class 29) are not part of a profile: they belong to each ga
 
 ## engine-2021
 
-The ふゆから、くるる。 package (Japanese only, 1.0.0.0 and update 1.01). It differs from engine-2026 only in the movie calls, which are those of [engine-2017](engine-2017.md):
+The ふゆから、くるる。 package (Japanese only, 1.0.0.0 and update 1.01). It differs from engine-2026 in the movie calls, which are those of [engine-2017](engine-2017.md), and `HEffect` is not switched on for it:
 
 | Call | This build | engine-2026 |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ The package's pictures have no language suffix (`title_p.akb`; the save screen i
 
 ## engine-2024
 
-きまぐれテンプテーション2. The movie calls are those of engine-2026. See the [game page](../games/kimaten2.md).
+きまぐれテンプテーション2. The movie calls are those of engine-2026; `HEffect` is not switched on for it. See the [game page](../games/kimaten2.md).
 
 | Call | This build | engine-2026 |
 | --- | --- | --- |

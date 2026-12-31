@@ -64,7 +64,7 @@ impl Runtime {
                 // 10 (picture): a whole CG picture for the gallery; 12
                 // (layer, picture): a layer of it; 13 (n): the seen bit.
                 10 | 12 => {
-                    if let Some(name) = c.str(c.args.len() - 1) {
+                    if let Some(name) = c.str(c.args.len().checked_sub(1)?) {
                         self.system
                             .seen
                             .insert(crate::assets::with_ext(&name.to_ascii_lowercase()));
@@ -105,7 +105,7 @@ impl Runtime {
                             };
                             self.audio.set_volume(Bus::Music, vol);
                         }
-                        _ => {}
+                        _ => return None,
                     }
                 }
                 1 => self.apply_volumes(),
@@ -148,7 +148,7 @@ impl Runtime {
                         return self.wait_for(Pause::ShinsouReasoning);
                     }
                 }
-                5..=14 => {}
+                // 5 to 14 do nothing here, so they are reported.
                 _ => return None,
             },
             cmd::PHONE_SELECT => {
@@ -198,7 +198,7 @@ impl Runtime {
                             self.scene.quake_ghost =
                                 Some(crate::games::apeiria::shake::Ghost::of(&self.scene));
                         }
-                        _ => {}
+                        _ => return None,
                     }
                 }
             }
@@ -228,13 +228,16 @@ impl Runtime {
                             self.scene.background_zoom = 0;
                             self.scene.background_offset = (0, 0);
                         }
-                        _ => {}
+                        _ => return None,
                     }
                 }
             }
             // Whiteout over 180 frames (`Game.1002.0`).
             1002 => {
-                if c.sub == 0 && !self.scene_skip() {
+                if c.sub != 0 {
+                    return None;
+                }
+                if !self.scene_skip() {
                     self.scene.cover = Some(0xff_ffff);
                     self.handled += 1;
                     return Some(Ok(self.transition(180, None)));
@@ -265,7 +268,7 @@ impl Runtime {
                             self.vo_steps.clear();
                             self.vo_cancel = true;
                         }
-                        _ => {}
+                        _ => return None,
                     }
                 }
             }
@@ -457,6 +460,26 @@ impl Runtime {
         }
         self.done()
     }
+}
+
+/// Commands this module answers for. A call of one that it does not know is
+/// reported, not tried on the common set, which numbers them differently.
+/// Pictures (12) are shared, so they are not listed.
+pub(crate) fn owns(command: i32) -> bool {
+    matches!(
+        command,
+        cmd::WINDOW
+            | cmd::CHARACTER
+            | cmd::AUTO_SAVE
+            | 15
+            | cmd::OMAKE..=33
+            | cmd::TITLE
+            | cmd::EFFECT
+            | cmd::PHONE_SELECT
+            | cmd::LOGO
+            | 960
+            | 989..=1011
+    )
 }
 
 /// Engine calls of シンソウノイズ that need nothing from this runtime, read

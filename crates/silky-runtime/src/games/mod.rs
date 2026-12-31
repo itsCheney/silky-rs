@@ -174,6 +174,10 @@ impl Runtime {
             if let Some(flow) = self.shinsounoise_game(vm, &call) {
                 return flow;
             }
+            if shinsounoise::commands::owns(command) {
+                self.skip(format!("Game.{command}.{sub}"), vm, GAME, command);
+                return Ok(Flow::Continue);
+            }
         }
         if title == Title::Kotonatsu {
             if let Some(flow) = self.kotonatsu_game(vm, &call) {

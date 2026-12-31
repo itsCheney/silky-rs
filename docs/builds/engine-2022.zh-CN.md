@@ -4,7 +4,7 @@
 
 同級生 Remake Steam 版（英文、简体中文、繁体中文）的引擎：`doukyuusei.exe` 1.0.4.0，2022-03-15 07:54:45 用 Visual Studio 2017（链接器 14.16）链接，11,159,880 字节，SHA-256 `9c9841fbca3a422a36f7ddef696f6164b4206ff622ecdb5cc1b4f45c8b231451`。程序带有 Steam 的 DRM 外壳。
 
-画面为 1920 x 1080。引擎类暂按 [engine-2026](engine-2026.zh-CN.md) 处理（不含 `sprites_and_flags`），从启动到标题菜单，与原版逐个调用一致（见下面的调用记录探针）。
+画面为 1920 x 1080。引擎类暂按 [engine-2026](engine-2026.zh-CN.md) 处理（不含 `sprites_and_flags` 和 `HEffect`），从启动到标题菜单，与原版逐个调用一致（见下面的调用记录探针）。
 
 目前看到的与其他版本的不同：
 

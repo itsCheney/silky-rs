@@ -10,6 +10,9 @@
 //! Engine calls the runtime does not carry out yet are counted in
 //! [`Runtime::unhandled`], never silently treated as done.
 
+// The literals are kept as written: PI in their place changes results.
+#![allow(clippy::approx_constant)]
+
 pub mod anime;
 pub mod assets;
 pub mod audio;

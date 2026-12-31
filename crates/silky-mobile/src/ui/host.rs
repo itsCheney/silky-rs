@@ -75,7 +75,10 @@ pub fn first_size() -> Option<Size> {
 pub fn turned() -> Option<bool> {
     static START: OnceLock<Instant> = OnceLock::new();
     static TURNS: AtomicU64 = AtomicU64::new(0);
-    let every = var("SILKY_UI_TURN")?.parse::<u64>().ok().filter(|s| *s > 0)?;
+    let every = var("SILKY_UI_TURN")?
+        .parse::<u64>()
+        .ok()
+        .filter(|s| *s > 0)?;
     let turns = START.get_or_init(Instant::now).elapsed().as_secs() / every;
     (TURNS.swap(turns, Ordering::Relaxed) != turns).then_some(turns % 2 == 1)
 }

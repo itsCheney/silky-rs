@@ -22,6 +22,8 @@ pub struct State {
     pub beam: Option<Beam>,
     /// Scene mode: the page shown when a scene was picked, so coming back
     /// from replaying it opens the same page (the executable's `+0x510`).
+    /// Saves made before this field lack it.
+    #[serde(default)]
     pub sc_page: usize,
 }
 
@@ -282,5 +284,18 @@ mod tests {
         assert!(s.beam.as_ref().unwrap().alpha < 255);
         assert!(s.advance(300));
         assert!(s.beam.is_none());
+    }
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+
+    #[test]
+    fn state_saved_without_the_scene_page_loads() {
+        let mut old = serde_json::to_value(State::default()).unwrap();
+        old.as_object_mut().unwrap().remove("sc_page");
+        let state: State = serde_json::from_value(old).unwrap();
+        assert_eq!(state.sc_page, 0);
     }
 }

@@ -53,7 +53,7 @@ Its `Game` commands are described in [butterflyseeker.md](../games/butterflyseek
 | `BackLog.4` to `BackLog.7` | Return a value | Return nothing |
 | `OneMes.5` | Returns a value | Returns nothing |
 | `Save.3`, `Save.8` | Return a value | Return nothing |
-| `HEffect` (class 17) | Plays sounds on a second set of effect channels, with the same sub commands as `Effect` (scripts) | Not done |
+| `HEffect` (class 17) | Plays sounds on a second set of effect channels, with the same sub commands as `Effect` (scripts) | The same |
 
 ## Trace probe
 

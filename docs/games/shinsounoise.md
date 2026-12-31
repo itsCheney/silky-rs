@@ -4,7 +4,7 @@ English | [简体中文](shinsounoise.zh-CN.md)
 
 Azurite, 2016, Japanese. The runtime knows the game by `shinsounoise.exe` (or the no-DVD patch `shinsounoise_boot.exe`) in its folder: 1,869,824 bytes, version 1.0.0.0, linked 2016-12-27 03:42:07 UTC with Visual Studio 2013, SHA-256 `0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276` (`shinsounoise_boot.exe`: `1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d`). Engine profile: [engine-2017](../builds/engine-2017.md). Its own `Game` commands: [game-commands.md](../game-commands.md#シンソウノイズ-受信探偵の事件簿).
 
-The first 21 scripts, all reasoning chapters and the tested ending scripts run with no engine call left undone; full routes from start to ending have not been played through.
+The first 21 scripts, all reasoning chapters and the tested ending scripts ran with no engine call left undone, counted before the calls under "Not done yet" were reported; full routes from start to ending have not been played through.
 
 ## What works
 
@@ -35,7 +35,8 @@ What a bullet does not call compared has not been compared with the original.
 
 - Full start-to-ending playthroughs of every route, and comparison with a trace of the original.
 - `Game.1003`, `Game.1010` (writes a zero-filled init file) and `Game.1011` (`CFuncSelect`, unused by the scripts) do nothing.
-- `Game.1001` (`CSketchIn01` to `06`) is tracked, but its panel art is not drawn.
+- `Game.1001` (`CSketchIn01` to `06`) is tracked, but its panel art is not drawn; subs other than 0 and 5 are reported.
+- `Game.111.5` to `14` are not carried out and are reported.
 - Settings screen: the sample window's ground is a flat colour (151, 238, 241, measured; its source picture was not found), and the help line uses the runtime's font (the original's is a pixel smaller).
 - A few minor visual details.
 

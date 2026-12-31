@@ -16,7 +16,9 @@ pub const SCROLL: u32 = 999;
 pub const ITEM: u32 = 1000;
 pub const SKETCH: u32 = 1001;
 pub const IMPACT: u32 = 1004;
-pub const BRT_BASE: u32 = 10_060;
+/// One owner per breath animation started; far above the other ranges, as
+/// the count only goes up until `Game.1006.11`.
+pub const BRT_BASE: u32 = 100_000;
 pub const FX_BASE: u32 = 10_080;
 
 /// Persistent state for シンソウノイズ stage effects.
@@ -82,7 +84,7 @@ impl Runtime {
                 );
                 self.effect_wait()
             }
-            _ => self.done(),
+            _ => None,
         }
     }
 
@@ -151,7 +153,9 @@ impl Runtime {
                 );
                 self.effect_wait()
             }
-            _ => self.done(),
+            // Skipped scenes.
+            2..=4 => self.done(),
+            _ => None,
         }
     }
 
@@ -293,7 +297,9 @@ impl Runtime {
                 );
                 self.effect_wait()
             }
-            _ => self.done(),
+            // Skipped scenes.
+            2 | 3 => self.done(),
+            _ => None,
         }
     }
 
@@ -304,10 +310,11 @@ impl Runtime {
             self.shinsou_fx.sketch_kind = None;
             return self.done();
         }
-        if c.sub == 0 {
-            self.scene.effects.clear(SKETCH);
-            self.shinsou_fx.sketch_kind = Some(c.int(0));
+        if c.sub != 0 {
+            return None;
         }
+        self.scene.effects.clear(SKETCH);
+        self.shinsou_fx.sketch_kind = Some(c.int(0));
         self.done()
     }
 
@@ -423,7 +430,7 @@ impl Runtime {
                 }
                 self.shinsou_fx.brt_next = 0;
             }
-            _ => {}
+            _ => return None,
         }
         self.done()
     }
@@ -562,7 +569,7 @@ impl Runtime {
                             false,
                         );
                     }
-                    _ => {}
+                    _ => return None,
                 }
             }
             1 => {
@@ -577,13 +584,16 @@ impl Runtime {
                 }
                 self.shinsou_fx.mask_layer6 = None;
             }
-            _ => {}
+            _ => return None,
         }
         self.done()
     }
 
     /// `Game.992`: crossfade masked layer-3 image when `Game.1008(0, 6)` is active.
     pub(crate) fn shinsou_mask_fade(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        if !matches!(c.sub, 0 | 1) {
+            return None;
+        }
         if self.scene_skip() || self.shinsou_fx.mask_layer6.is_none() {
             return self.done();
         }

@@ -108,6 +108,9 @@ pub struct SaveState {
     /// 同級生 Remake: saved while the walk input waited.
     #[serde(default)]
     pub at_panel: bool,
+    /// シンソウノイズ: the reasoning board that was made, shown or not.
+    #[serde(default)]
+    pub reasoning: Option<crate::games::shinsounoise::reasoning::ReasoningState>,
 }
 
 #[derive(Debug, Clone)]
@@ -842,6 +845,7 @@ impl Runtime {
                     log
                 }),
             at_panel: matches!(self.panel, Some(crate::games::doukyuusei::Panel::Town)),
+            reasoning: self.shinsou_reasoning.clone(),
         }
     }
 
@@ -907,6 +911,10 @@ impl Runtime {
         self.characters_before = None;
         self.choices.clear();
         self.choice_status.clear();
+        // The effects' sprites are not saved, so what was noted about them
+        // goes too.
+        self.shinsou_fx.reset();
+        self.shinsou_reasoning = state.reasoning;
         Ok(())
     }
 
@@ -936,6 +944,7 @@ impl Runtime {
         self.lip = None;
         self.jolts.clear();
         self.shinsou_fx.reset();
+        self.shinsou_reasoning = None;
         self.clicked = false;
         self.cancelled = false;
         self.queued_music.clear();

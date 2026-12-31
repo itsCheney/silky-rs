@@ -166,7 +166,12 @@ impl Assets {
                 let redirected = match b.rsplit_once('.') {
                     Some((stem, ext)) if !ext.eq_ignore_ascii_case("akb") => {
                         let alt = format!("{stem}.akb");
-                        if !self.exists(Kind::Layer, b) && self.exists(Kind::Layer, &alt) {
+                        // Never back to this image itself, which would
+                        // load it again without end.
+                        if !alt.eq_ignore_ascii_case(&name)
+                            && !self.exists(Kind::Layer, b)
+                            && self.exists(Kind::Layer, &alt)
+                        {
                             Some(alt)
                         } else {
                             None
@@ -284,5 +289,30 @@ mod tests {
         );
         assert_eq!(Language::parse("ja"), Some(Language::Japanese));
         assert_eq!(Language::parse("1"), Some(Language::SimplifiedChinese));
+    }
+
+    /// `X.akb` naming the base `X.bmp`, which is not packed, must fail
+    /// rather than load itself without end.
+    #[test]
+    fn base_redirect_never_returns_to_the_image_itself() {
+        let dir = std::env::temp_dir().join(format!("silky-akb-base-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut akb = b"AKB+".to_vec();
+        akb.resize(64, 0);
+        akb[32..37].copy_from_slice(b"X.bmp");
+        std::fs::write(
+            dir.join("script.arc"),
+            silky_format::arc::build(&[("A.MES", b"")]),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("layer.arc"),
+            silky_format::arc::build(&[("X.AKB", &akb)]),
+        )
+        .unwrap();
+        let mut assets = Assets::new(Game::open(&dir).unwrap());
+        assert!(assets.exists(Kind::Layer, "x.akb"));
+        assert!(assets.image("x.akb").is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

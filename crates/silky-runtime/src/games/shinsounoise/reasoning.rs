@@ -93,11 +93,12 @@ const CHOICE_VISIBLE: usize = 5;
 const CARD_VISIBLE: usize = 2;
 
 /// Persistent state of the active `Game.111` reasoning board.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ReasoningState {
     pub chapter: i32,
     pub visible: bool,
     pub scroll: usize,
+    #[serde(skip)]
     pub preedit: String,
 }
 

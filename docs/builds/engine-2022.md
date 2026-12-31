@@ -4,7 +4,7 @@ English | [简体中文](engine-2022.zh-CN.md)
 
 The engine of the 同級生 Remake Steam release (English, Simplified and Traditional Chinese): `doukyuusei.exe` 1.0.4.0, linked 2022-03-15 07:54:45 with Visual Studio 2017 (linker 14.16), 11,159,880 bytes, SHA-256 `9c9841fbca3a422a36f7ddef696f6164b4206ff622ecdb5cc1b4f45c8b231451`. The program carries Steam's DRM wrapper.
 
-Its screen is 1920 x 1080. The engine classes are taken as those of [engine-2026](engine-2026.md) without `sprites_and_flags`; from the start to the title menu they agree with the original call by call (see the trace probe below).
+Its screen is 1920 x 1080. The engine classes are taken as those of [engine-2026](engine-2026.md) without `sprites_and_flags` and `HEffect`; from the start to the title menu they agree with the original call by call (see the trace probe below).
 
 What differs from the other builds so far:
 

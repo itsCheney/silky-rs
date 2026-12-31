@@ -358,7 +358,7 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `15.0(mode, param)`, `15.1` | | Adjusts music bus volume around ending staff rolls (`1` boosted music, `2` match effects); `15.1` restores settings | Read |
 | `30` to `33` | -1 leaves extras; 0 to 11 a scene cell; 0 to 7 an ending cell | CG, scene, music and ending list screens (`Pause::ShinsouOmake`); the screen switches between the four tabs itself and also sets `g[19]` to the shown mode | Read |
 | `110` | 1 new game, 257 to 260 CG, scene, music, ending list | Title menu | Read |
-| `111` | | Reasoning board (`CReasoning01` to `CReasoning10`), subs 0 to 14; all ten chapters implemented (`reasoning.rs`, `reasoning_data.rs`), including Chapters 6–7 question-collection / IME & word-slot input and keyboard arrow-key focus navigation | Read |
+| `111` | | Reasoning board (`CReasoning01` to `CReasoning10`), subs 0 to 14, of which 0 to 4 are carried out; all ten chapters implemented (`reasoning.rs`, `reasoning_data.rs`), including Chapters 6–7 question-collection / IME & word-slot input and keyboard arrow-key focus navigation | Read |
 | `113` | 0 cancel, else `page * 256 + 1 + row` | `CPhoneSelect` phone call-log picker (`phone_m_p.akb`, `phone_sel.area`): page 0 received (rows 0 to 6) / page 1 made (rows 0 to 9); over scene and under message window | Read |
 | `114` | | `CLogo` title logo card after the OP movie: draws `titlelogo.akb` part (64, 32, 725, 188) at (259, 245), stops music, closes on its own | Read |
 | `989` | | Full-screen colour tint/dim overlay (`0`/`1` clear, `2` fade over 32 frames); skipped when `/Config/SceneSkip` is 1 | Read |
