@@ -619,7 +619,8 @@ impl Replay {
     /// Whether the player's answer at this pause comes from the trace. The
     /// other screens return nothing, or are answered as without a replay.
     fn answers(pause: &silky_runtime::Pause, rt: &silky_runtime::Runtime) -> bool {
-        use silky_runtime::{games::doukyuusei::Panel, Pause};
+        use silky_runtime::games::{doukyuusei::Panel, kimaten2, GamePause};
+        use silky_runtime::Pause;
         match pause {
             Pause::Choice => {
                 !(rt.tutorial_up()
@@ -629,8 +630,10 @@ impl Replay {
                     || rt.search_select_up())
                     && !rt.scene.mail_select.as_ref().is_some_and(|m| m.shown)
             }
-            Pause::Actions | Pause::Map => true,
-            Pause::Panel => !matches!(
+            Pause::Game(GamePause::Kimaten2(kimaten2::Pause::Actions | kimaten2::Pause::Map)) => {
+                true
+            }
+            Pause::Game(GamePause::Doukyuusei) => !matches!(
                 rt.panel,
                 Some(Panel::Name(_) | Panel::Notice(_) | Panel::Unlocked(_))
             ),
@@ -710,6 +713,7 @@ fn snap(
     let mut route = K1Route::from_env();
     let mut replayed = 0;
     let mut title_replayed = false;
+    use silky_runtime::games::{kimaten2, shinsounoise, GamePause};
     use silky_runtime::render::Renderer;
     use silky_runtime::ui::{Layout, Ui};
     use silky_runtime::{Assets, Config, Pause, Runtime};
@@ -1109,11 +1113,13 @@ fn snap(
                     }
                 }
                 // Headless: H mode is left at once with its finish button.
-                Some(Pause::HMode) => println!("H mode (finished at once)"),
+                Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::HMode))) => {
+                    println!("H mode (finished at once)")
+                }
                 // Headless: the quit box is answered no.
                 Some(Pause::Quit) => println!("quit asked (answered no)"),
                 // アンネの部屋's costume screen: 次へ.
-                Some(Pause::Costume(_)) => {
+                Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::Costume(_)))) => {
                     println!("costume screen -> next");
                     rt.answer_action(vm, 2);
                 }
@@ -1353,7 +1359,7 @@ fn snap(
                     let pick = choose.min(rt.choices.len().saturating_sub(1));
                     rt.answer_choice(vm, pick);
                 }
-                Some(Pause::Actions) => {
+                Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::Actions))) => {
                     if action_menus < 5 {
                         let mut frame = renderer.render_scene(&rt.scene, &mut rt.assets, false)?;
                         let ui = Ui {
@@ -1388,7 +1394,7 @@ fn snap(
                     action_menus += 1;
                     rt.answer_action(vm, pick);
                 }
-                Some(Pause::Map) => {
+                Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::Map))) => {
                     use silky_runtime::games::kimaten2::map::{Click, BACK};
                     let mut m = rt.map.clone().unwrap();
                     // The first place not done yet, through its panel on
@@ -1431,7 +1437,7 @@ fn snap(
                     maps += 1;
                     rt.answer_action(vm, pick);
                 }
-                Some(Pause::Kimaten1) => {
+                Some(Pause::Game(GamePause::Kimaten1)) => {
                     // A screen of きまぐれテンプテーション: the first three
                     // frames of each kind, then the screen's own presses
                     // until it answers.
@@ -1595,7 +1601,7 @@ fn snap(
                         }
                     }
                 }
-                Some(Pause::Panel)
+                Some(Pause::Game(GamePause::Doukyuusei))
                     if matches!(
                         rt.panel,
                         Some(silky_runtime::games::doukyuusei::Panel::Town)
@@ -1654,7 +1660,7 @@ fn snap(
                     towns += 1;
                     rt.answer_action(vm, id);
                 }
-                Some(Pause::Panel) => {
+                Some(Pause::Game(GamePause::Doukyuusei)) => {
                     use silky_runtime::games::doukyuusei::{room::THING, Click, Panel};
                     let mut panel = rt.panel.clone().unwrap();
                     let (name, pick) = match &mut panel {
@@ -1782,15 +1788,19 @@ fn snap(
                 }
                 // Headless: leave extras screens, movies end at once.
                 Some(Pause::Extras(_)) => rt.answer_extras(vm, -1),
-                Some(Pause::ShinsouOmake(_)) => rt.answer_extras(vm, -1),
-                Some(Pause::ShinsouPhone) => rt.answer_extras(vm, 0),
-                Some(
-                    Pause::ShinsouLogo
-                    | Pause::ShinsouEyecatch(_)
-                    | Pause::ShinsouAbility(_)
-                    | Pause::ShinsouKeyHit,
-                ) => {}
-                Some(Pause::ShinsouReasoning) => {
+                Some(Pause::Game(GamePause::ShinsouNoise(shinsounoise::Pause::Omake(_)))) => {
+                    rt.answer_extras(vm, -1)
+                }
+                Some(Pause::Game(GamePause::ShinsouNoise(shinsounoise::Pause::Phone))) => {
+                    rt.answer_extras(vm, 0)
+                }
+                Some(Pause::Game(GamePause::ShinsouNoise(
+                    shinsounoise::Pause::Logo
+                    | shinsounoise::Pause::Eyecatch(_)
+                    | shinsounoise::Pause::Ability(_)
+                    | shinsounoise::Pause::KeyHit,
+                ))) => {}
+                Some(Pause::Game(GamePause::ShinsouNoise(shinsounoise::Pause::Reasoning))) => {
                     if let Some(st) = &mut rt.shinsou_reasoning {
                         silky_runtime::games::shinsounoise::reasoning::headless_step(st, vm);
                     }

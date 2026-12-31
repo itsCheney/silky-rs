@@ -1,5 +1,7 @@
 //! きまぐれテンプテーション2: the session's parts that only this game uses (H mode, the sliding bar, the archive flags).
 
+use crate::games::kimaten2::archive::CostumeScreen;
+use crate::screens::Screen;
 use crate::session::{Session, State};
 
 use crate::games::kimaten2::archive::{self};
@@ -169,4 +171,48 @@ pub(crate) fn wheel_extras(e: &mut crate::menus::ExtrasScreen, up: bool) -> bool
         }
     }
     true
+}
+
+impl Session {
+    pub(crate) fn open_kimaten2_pause(&mut self, pause: super::Pause) {
+        match pause {
+            super::Pause::Actions => {
+                if self.rt.system.settings.auto_save_at_choices {
+                    self.auto_save();
+                }
+                self.ui.actions = self.rt.actions.clone();
+                self.ui.waiting = false;
+                self.ui.skip = false;
+                self.ui.auto = false;
+                self.skip_to_choice = false;
+                self.state = State::Choice;
+                self.base = None;
+            }
+            super::Pause::Map => {
+                self.ui.map = self.rt.map.clone();
+                self.ui.waiting = false;
+                self.ui.skip = false;
+                self.ui.auto = false;
+                self.skip_to_choice = false;
+                self.state = State::Choice;
+                self.base = None;
+            }
+            super::Pause::HMode => self.open_hmode(),
+            super::Pause::Costume(mode) => {
+                let vm = &self.vm;
+                let mut c = CostumeScreen::with_mode(|i| vm.var_b(i), mode);
+                c.script = true;
+                self.screen = Some(Screen::Costume(c));
+                self.ui.title = None;
+                self.ui.waiting = false;
+                self.ui.skip = false;
+                self.ui.auto = false;
+                self.skip_to_choice = false;
+                self.ui.hover = None;
+                self.state = State::Choice;
+                self.base = None;
+                self.frame = None;
+            }
+        }
+    }
 }

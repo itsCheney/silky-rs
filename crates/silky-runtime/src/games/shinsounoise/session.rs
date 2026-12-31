@@ -298,6 +298,21 @@ impl Session {
     }
 }
 
+impl Session {
+    pub(crate) fn open_shinsou_pause(&mut self, pause: super::Pause) {
+        use super::Pause;
+        match pause {
+            Pause::Omake(mode) => self.open_shinsou_omake(mode),
+            Pause::Phone => self.open_shinsou_phone(),
+            Pause::Logo => self.open_shinsou_logo(),
+            Pause::Eyecatch(chapter) => self.open_shinsou_eyecatch(chapter),
+            Pause::Ability(mode) => self.open_shinsou_ability(mode),
+            Pause::KeyHit => self.open_shinsou_key_hit(),
+            Pause::Reasoning => self.open_shinsou_reasoning(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

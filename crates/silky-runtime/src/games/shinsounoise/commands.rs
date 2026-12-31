@@ -116,7 +116,7 @@ impl Runtime {
             // (ending list). The screen switches modes itself and answers
             // what OMAKE.MES expects for a scene, an ending or leaving.
             cmd::OMAKE..=33 => {
-                return self.wait_for(Pause::ShinsouOmake((c.command - cmd::OMAKE) as u8));
+                return self.wait_for(super::Pause::Omake((c.command - cmd::OMAKE) as u8));
             }
             cmd::TITLE => {
                 return self.wait_for(Pause::Title);
@@ -146,7 +146,7 @@ impl Runtime {
                         .as_ref()
                         .is_some_and(|r| r.supported())
                     {
-                        return self.wait_for(Pause::ShinsouReasoning);
+                        return self.wait_for(super::Pause::Reasoning);
                     }
                 }
                 // The program has nothing for 5 to 9. 10 to 14 animate
@@ -158,13 +158,13 @@ impl Runtime {
                 if c.sub != -1 {
                     return None;
                 }
-                return self.wait_for(Pause::ShinsouPhone);
+                return self.wait_for(super::Pause::Phone);
             }
             cmd::LOGO => {
                 if c.sub != -1 {
                     return None;
                 }
-                return self.wait_for(Pause::ShinsouLogo);
+                return self.wait_for(super::Pause::Logo);
             }
             // Vertical screen shake (`Game.993`).
             993 => {
@@ -280,7 +280,7 @@ impl Runtime {
             // Chapter eyecatch (`Game.990`).
             990 => {
                 if !self.scene_skip() {
-                    return self.wait_for(Pause::ShinsouEyecatch(c.sub));
+                    return self.wait_for(super::Pause::Eyecatch(c.sub));
                 }
             }
             // Ending staff roll (`Game.991`).
@@ -292,13 +292,13 @@ impl Runtime {
             // Ability list modal (`Game.994`).
             994 => {
                 if !self.scene_skip() {
-                    return self.wait_for(Pause::ShinsouAbility(c.sub.clamp(0, 1)));
+                    return self.wait_for(super::Pause::Ability(c.sub.clamp(0, 1)));
                 }
             }
             // Key-hit prompt (`Game.996`).
             996 => {
                 if !self.scene_skip() {
-                    return self.wait_for(Pause::ShinsouKeyHit);
+                    return self.wait_for(super::Pause::KeyHit);
                 }
             }
             // Movement table cut-in panel (`Game.997`).
@@ -915,7 +915,10 @@ mod tests {
                 args: vec![],
             },
         );
-        assert!(matches!(s.rt.pause, Some(Pause::ShinsouEyecatch(2))));
+        assert_eq!(
+            s.rt.pause,
+            Some(crate::games::shinsounoise::Pause::Eyecatch(2).into())
+        );
         s.rt.shinsounoise_game(
             &mut s.vm,
             &Call {
@@ -924,7 +927,10 @@ mod tests {
                 args: vec![],
             },
         );
-        assert!(matches!(s.rt.pause, Some(Pause::ShinsouAbility(1))));
+        assert_eq!(
+            s.rt.pause,
+            Some(crate::games::shinsounoise::Pause::Ability(1).into())
+        );
         s.rt.shinsounoise_game(
             &mut s.vm,
             &Call {
@@ -933,7 +939,10 @@ mod tests {
                 args: vec![],
             },
         );
-        assert!(matches!(s.rt.pause, Some(Pause::ShinsouKeyHit)));
+        assert_eq!(
+            s.rt.pause,
+            Some(crate::games::shinsounoise::Pause::KeyHit.into())
+        );
 
         // Game.991 starts ending staff roll and FollowUp::EndRoll pushes cut flag.
         s.rt.shinsounoise_game(

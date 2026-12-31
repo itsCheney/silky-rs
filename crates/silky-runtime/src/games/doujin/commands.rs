@@ -86,7 +86,7 @@ impl Runtime {
                     return self.done();
                 };
                 self.k1 = Some(screen);
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             (PORTRAIT2, 6) => {
                 scene.portrait2 = c.str(0).map(|b| (b, None));

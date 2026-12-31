@@ -36,6 +36,52 @@ use silky_vm::{Flow, Value, Vm};
 use crate::assets::localized_name;
 use crate::host::{host_error, Extras, Jolt, Pause, Runtime};
 use crate::scene::Character;
+use crate::session::Session;
+
+/// A pause that belongs to one game, inside [`Pause::Game`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GamePause {
+    /// A screen of きまぐれテンプテーション is up ([`Runtime::k1`]); answer
+    /// with [`Runtime::answer_action`], or [`Runtime::close_k1`] when it
+    /// returns nothing. なないろリンカネーション, 先輩が私の妄想にドージンする
+    /// and バタフライシーカー use it too.
+    Kimaten1,
+    Kimaten2(kimaten2::Pause),
+    /// A screen of 同級生 Remake is up ([`Runtime::panel`]); answer with
+    /// [`Runtime::answer_action`].
+    Doukyuusei,
+    ShinsouNoise(shinsounoise::Pause),
+}
+
+impl From<GamePause> for Pause {
+    fn from(p: GamePause) -> Self {
+        Pause::Game(p)
+    }
+}
+
+impl From<kimaten2::Pause> for Pause {
+    fn from(p: kimaten2::Pause) -> Self {
+        Pause::Game(GamePause::Kimaten2(p))
+    }
+}
+
+impl From<shinsounoise::Pause> for Pause {
+    fn from(p: shinsounoise::Pause) -> Self {
+        Pause::Game(GamePause::ShinsouNoise(p))
+    }
+}
+
+impl Session {
+    /// Puts up what a game's pause waits for.
+    pub(crate) fn open_game_pause(&mut self, pause: GamePause) {
+        match pause {
+            crate::games::GamePause::Kimaten1 => self.show_k1(),
+            GamePause::Kimaten2(p) => self.open_kimaten2_pause(p),
+            GamePause::Doukyuusei => self.open_doukyuusei_panel(),
+            GamePause::ShinsouNoise(p) => self.open_shinsou_pause(p),
+        }
+    }
+}
 
 /// Game commands (class 29) of the common set.
 pub(crate) mod cmd {
@@ -243,8 +289,8 @@ impl Runtime {
     }
 
     /// Counts a call as carried out and waits for the frontend.
-    pub(crate) fn wait_for(&mut self, pause: Pause) -> Option<silky_vm::Result<Flow>> {
-        self.pause = Some(pause);
+    pub(crate) fn wait_for(&mut self, pause: impl Into<Pause>) -> Option<silky_vm::Result<Flow>> {
+        self.pause = Some(pause.into());
         self.handled += 1;
         Some(Ok(Flow::Yield))
     }

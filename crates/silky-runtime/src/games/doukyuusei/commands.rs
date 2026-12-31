@@ -198,7 +198,7 @@ impl Runtime {
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (HOURS, _) => {
                 match super::hours::Hours::load(&self.assets, c.sub) {
@@ -206,7 +206,7 @@ impl Runtime {
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (NAME, _) => {
                 let areas = crate::screens::area_file(&self.assets, "nameinput.area");
@@ -219,7 +219,7 @@ impl Runtime {
                 // afterwards.
                 self.cover_under_name = self.scene.cover.take();
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (NOTICE, kind) => {
                 // A kind without a picture does nothing.
@@ -228,7 +228,7 @@ impl Runtime {
                 };
                 self.panel = Some(Panel::Notice(n));
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (INTRO, _) => {
                 let bg = format!(
@@ -264,7 +264,7 @@ impl Runtime {
                     Ok(p) => self.panel = Some(Panel::Picker(p)),
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (ALBUM, _) => {
                 let g = |i: usize| vm.var_g(i).int();
@@ -273,7 +273,7 @@ impl Runtime {
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (REEL, _) => {
                 let g = |i: usize| vm.var_g(i).int();
@@ -282,7 +282,7 @@ impl Runtime {
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (MUSIC, _) => {
                 self.stop_music();
@@ -292,7 +292,7 @@ impl Runtime {
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (COMMENT, _) => {
                 match super::comment::Comment::load(&self.assets, &vm.bytes) {
@@ -300,7 +300,7 @@ impl Runtime {
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (SCREEN, 28 | 29) => {
                 self.scene.plate = c.sub == 28;
@@ -346,7 +346,7 @@ impl Runtime {
                 };
                 // The message window stays up under the pop-up.
                 self.panel = Some(Panel::Unlocked(u));
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (PAN, _) => {
                 // The first value was taken as the sub command.
@@ -445,7 +445,7 @@ impl Runtime {
                     Err(e) => return Some(Err(host_error(e.to_string()))),
                 }
                 self.scene.text = None;
-                self.wait_for(crate::host::Pause::Panel)
+                self.wait_for(crate::games::GamePause::Doukyuusei)
             }
             (PICTURE_IN, 0) => {
                 let name = back_str(c, 1)?;
@@ -676,7 +676,7 @@ impl Runtime {
                 self.scene.text = None;
                 self.panel = Some(super::Panel::Town);
                 self.scene.plate = true;
-                return self.wait_for(crate::host::Pause::Panel);
+                return self.wait_for(crate::games::GamePause::Doukyuusei);
             }
             // The program's own tile drawing; 24 (a `.pal` file) is not one
             // of this build's sub commands.

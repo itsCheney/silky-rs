@@ -149,7 +149,7 @@ impl Runtime {
                         self.k1_areas("dialog.area").unwrap_or_default(),
                     ),
                 ));
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             AREA => {
                 let name = args.get(1).and_then(Value::as_str)?.to_string();
@@ -164,7 +164,7 @@ impl Runtime {
                     vm.var_b(NOTEBOOK_UNLOCKED) != 0,
                     &progress,
                 )));
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // The options the script registered, as a selection: answers
             // the number of the one picked plus one, 100 for back.
@@ -189,7 +189,7 @@ impl Runtime {
                     ExSelect::open(areas, entries, vm.var_b(NOTEBOOK_UNLOCKED) != 0)
                         .with_flags(flags),
                 ));
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             ITEM => {
                 let areas = self.k1_areas("itemselect.area")?;
@@ -202,7 +202,7 @@ impl Runtime {
                     flags,
                     vm.var_b(NOTEBOOK_UNLOCKED) != 0,
                 )));
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // The extras: CG, scene and music modes.
             30..=32 => {
@@ -211,7 +211,7 @@ impl Runtime {
                     return self.done();
                 };
                 self.k1 = Some(screen);
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // The staff roll: 0 after the normal endings, 1 after the true
             // one. Answers 1 when it is over.
@@ -219,7 +219,7 @@ impl Runtime {
                 let true_end = sub == 1;
                 let _ = self.play_music_once(Staff::track(true_end));
                 self.k1 = Some(Screen::Staff(Staff::open(true_end, vm.var_g(55).int())));
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // The viewer of アンネ.
             33 => {
@@ -236,7 +236,7 @@ impl Runtime {
                     let _ = self.play_music(super::viewer::BGM);
                 }
                 self.k1 = Some(Screen::Viewer(Box::new(viewer)));
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // Apply: crossfade over the longest time given.
             EMOTES if sub == 2 && args.len() == 1 => {
@@ -249,7 +249,7 @@ impl Runtime {
             MAP => match Map::new(&self.assets, sub == 1, |i| vm.var_b(i)) {
                 Ok(map) => {
                     self.k1 = Some(Screen::Map(map));
-                    self.wait_for(Pause::Kimaten1)
+                    self.wait_for(crate::games::GamePause::Kimaten1)
                 }
                 // Without its pictures there is no map to pick from: go
                 // back, as the back button would.

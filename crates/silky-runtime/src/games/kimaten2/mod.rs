@@ -15,6 +15,22 @@ pub(crate) mod session;
 
 pub use commands::SHARED_COMMANDS;
 
+/// きまぐれテンプテーション2's own pauses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pause {
+    /// The action menu is up ([`crate::Runtime::actions`]); answer with
+    /// [`crate::Runtime::answer_action`].
+    Actions,
+    /// The map is up ([`crate::Runtime::map`]); answer with
+    /// [`crate::Runtime::answer_action`].
+    Map,
+    /// The costume screen from アンネの部屋 (`Game.51`, with its mode);
+    /// answer with [`crate::Runtime::answer_action`].
+    Costume(i32),
+    /// H mode (`Game.49`, see [`hmode`]); the scripts go on when it ends.
+    HMode,
+}
+
 use std::collections::HashMap;
 
 /// Speakers in the row order of `name_p.akb` (rows 42 pixels high).

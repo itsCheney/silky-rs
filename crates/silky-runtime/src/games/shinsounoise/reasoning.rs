@@ -4140,6 +4140,8 @@ mod tests {
 
     #[test]
     fn shinsounoise_all_reasoning_and_ending_scripts_run_cleanly() {
+        use crate::games::shinsounoise::Pause as ShinsouPause;
+        use crate::games::GamePause;
         use crate::host::Pause;
         use silky_vm::Stop;
 
@@ -4228,7 +4230,7 @@ mod tests {
                             *entry += 1;
                             s.rt.answer_choice(&mut s.vm, pick);
                         }
-                        Some(Pause::ShinsouReasoning) => {
+                        Some(Pause::Game(GamePause::ShinsouNoise(ShinsouPause::Reasoning))) => {
                             reasoning_pauses += 1;
                             if reasoning_pauses > 500 {
                                 let ch = s.rt.shinsou_reasoning.as_ref().map(|r| r.chapter);
@@ -4252,9 +4254,12 @@ mod tests {
                             }
                             s.rt.answer_extras(&mut s.vm, 0);
                         }
-                        Some(Pause::ShinsouPhone) => s.rt.answer_extras(&mut s.vm, 0),
-                        Some(Pause::ShinsouLogo) => {}
-                        Some(Pause::ShinsouOmake(_)) | Some(Pause::Extras(_)) => {
+                        Some(Pause::Game(GamePause::ShinsouNoise(ShinsouPause::Phone))) => {
+                            s.rt.answer_extras(&mut s.vm, 0)
+                        }
+                        Some(Pause::Game(GamePause::ShinsouNoise(ShinsouPause::Logo))) => {}
+                        Some(Pause::Game(GamePause::ShinsouNoise(ShinsouPause::Omake(_))))
+                        | Some(Pause::Extras(_)) => {
                             s.rt.answer_extras(&mut s.vm, -1);
                         }
                         Some(Pause::Title) => {

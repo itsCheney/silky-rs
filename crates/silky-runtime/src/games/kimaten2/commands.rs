@@ -6,7 +6,7 @@ use silky_vm::{Flow, Value, Vm};
 
 use crate::audio::Bus;
 use crate::games::cmd::{PICTURE, SELECT, SPEAKER, TITLE};
-use crate::host::{ActionButton, Pause, Runtime};
+use crate::host::{ActionButton, Runtime};
 
 /// Commands handled as in the common set (30 to 32 open the CG, scene and
 /// music modes, see [`super::omake`]). Its other commands are its own;
@@ -56,7 +56,7 @@ impl Runtime {
                     vm.push(-1);
                     return self.done();
                 }
-                self.wait_for(Pause::Actions)
+                self.wait_for(super::Pause::Actions)
             }
             MAP => {
                 use super::map;
@@ -78,10 +78,10 @@ impl Runtime {
                     bytes: (0..30).map(|i| vm.var_b(i)).collect(),
                     panel: None,
                 });
-                self.wait_for(Pause::Map)
+                self.wait_for(super::Pause::Map)
             }
-            H_MODE => self.wait_for(Pause::HMode),
-            COSTUME => self.wait_for(Pause::Costume(sub)),
+            H_MODE => self.wait_for(super::Pause::HMode),
+            COSTUME => self.wait_for(super::Pause::Costume(sub)),
             EMOTE if self.kimaten2_emote(args, sub) => self.done(),
             // Apply: crossfade over the longest time given.
             EMOTES if sub == 2 && args.len() == 1 => {

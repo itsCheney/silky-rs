@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::assets::{Assets, Language};
 use crate::audio::{Bus, Mixer, Pcm};
+use crate::games::GamePause;
 use crate::scene::Scene;
 
 const MUSIC: i32 = 15;
@@ -155,50 +156,12 @@ pub enum Pause {
     /// A movie plays (`Movie.2`); the frontend shows it, then runs the
     /// scripts again.
     Movie,
-    /// きまぐれテンプテーション2's action menu is up ([`Runtime::actions`]);
-    /// answer with [`Runtime::answer_action`].
-    Actions,
-    /// きまぐれテンプテーション2's map is up ([`Runtime::map`]); answer
-    /// with [`Runtime::answer_action`].
-    Map,
-    /// A screen of 同級生 Remake is up ([`Runtime::panel`]); answer
-    /// with [`Runtime::answer_action`].
-    Panel,
-    /// A screen of きまぐれテンプテーション is up ([`Runtime::k1`]); answer
-    /// with [`Runtime::answer_action`], or [`Runtime::close_k1`] when it
-    /// returns nothing.
-    Kimaten1,
-    /// きまぐれテンプテーション2's costume screen from アンネの部屋
-    /// (`Game.51`, with its mode); answer with [`Runtime::answer_action`].
-    Costume(i32),
-    /// きまぐれテンプテーション2's H mode (`Game.49`, see
-    /// [`crate::games::kimaten2::hmode`]); the scripts go on when it ends.
-    HMode,
     /// A script asks to quit (なないろリンカネーション, `Game.3`): the
     /// frontend asks the player, ends the game on yes and runs the scripts
     /// again on no.
     Quit,
-    /// シンソウノイズ's extras screens (`Game.30` to `33`, the first
-    /// mode: 0 CG, 1 scenes, 2 music, 3 ending list). Tab clicks switch
-    /// screens inside the pause; it answers `-1` when leaving the extras
-    /// menu, the scene index (0 to 11) in the scene mode or the ending
-    /// index (0 to 7) in the ending list.
-    ShinsouOmake(u8),
-    /// シンソウノイズ's phone call-log picker (`Game.113`, `CPhoneSelect`).
-    /// Answers `page * 256 + 1 + row` for a picked contact row, or `0` when
-    /// closed without picking one.
-    ShinsouPhone,
-    /// シンソウノイズ's title logo card (`Game.114`, `CLogo`); closes on its
-    /// own and answers nothing to the script.
-    ShinsouLogo,
-    /// シンソウノイズ's chapter eyecatch (`Game.990`).
-    ShinsouEyecatch(i32),
-    /// シンソウノイズ's ability list (`Game.994`).
-    ShinsouAbility(i32),
-    /// シンソウノイズ's key-hit wait (`Game.996`).
-    ShinsouKeyHit,
-    /// シンソウノイズ's reasoning board (`Game.111.4`).
-    ShinsouReasoning,
+    /// A screen of one game is up; see [`GamePause`].
+    Game(GamePause),
 }
 
 /// A button of きまぐれテンプテーション2's action menu (`Game.42`).

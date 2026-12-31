@@ -512,7 +512,7 @@ impl Session {
 
     /// Writes an auto save of the last message (when a selection comes
     /// up).
-    fn auto_save(&mut self) {
+    pub(crate) fn auto_save(&mut self) {
         let (Some(saves), Some(entry)) = (self.saves.clone(), self.log.last()) else {
             return;
         };
@@ -897,49 +897,6 @@ impl Session {
                         self.ui.auto = false;
                         break;
                     }
-                    Some(Pause::Actions) => {
-                        if self.rt.system.settings.auto_save_at_choices {
-                            self.auto_save();
-                        }
-                        self.ui.actions = self.rt.actions.clone();
-                        self.ui.waiting = false;
-                        self.ui.skip = false;
-                        self.ui.auto = false;
-                        self.skip_to_choice = false;
-                        self.state = State::Choice;
-                        self.base = None;
-                        break;
-                    }
-                    Some(Pause::Map) => {
-                        self.ui.map = self.rt.map.clone();
-                        self.ui.waiting = false;
-                        self.ui.skip = false;
-                        self.ui.auto = false;
-                        self.skip_to_choice = false;
-                        self.state = State::Choice;
-                        self.base = None;
-                        break;
-                    }
-                    Some(Pause::Panel) => {
-                        let had_plate = self.ui.plate.is_some();
-                        self.ui.panel = self.rt.panel.clone();
-                        self.room_opens(had_plate);
-                        self.ui.waiting = false;
-                        self.ui.skip = false;
-                        self.ui.auto = false;
-                        self.skip_to_choice = false;
-                        self.state = State::Choice;
-                        self.base = None;
-                        break;
-                    }
-                    Some(Pause::Kimaten1) => {
-                        self.show_k1();
-                        break;
-                    }
-                    Some(Pause::HMode) => {
-                        self.open_hmode();
-                        break;
-                    }
                     Some(Pause::Quit) => {
                         self.ui.skip = false;
                         self.ui.auto = false;
@@ -951,52 +908,12 @@ impl Session {
                         self.ask(Action::Quit)?;
                         break;
                     }
-                    Some(Pause::Costume(mode)) => {
-                        let vm = &self.vm;
-                        let mut c = CostumeScreen::with_mode(|i| vm.var_b(i), mode);
-                        c.script = true;
-                        self.screen = Some(Screen::Costume(c));
-                        self.ui.title = None;
-                        self.ui.waiting = false;
-                        self.ui.skip = false;
-                        self.ui.auto = false;
-                        self.skip_to_choice = false;
-                        self.ui.hover = None;
-                        self.state = State::Choice;
-                        self.base = None;
-                        self.frame = None;
-                        break;
-                    }
                     Some(Pause::Extras(kind)) => {
                         self.open_extras(kind);
                         break;
                     }
-                    Some(Pause::ShinsouOmake(mode)) => {
-                        self.open_shinsou_omake(mode);
-                        break;
-                    }
-                    Some(Pause::ShinsouPhone) => {
-                        self.open_shinsou_phone();
-                        break;
-                    }
-                    Some(Pause::ShinsouLogo) => {
-                        self.open_shinsou_logo();
-                        break;
-                    }
-                    Some(Pause::ShinsouEyecatch(chapter)) => {
-                        self.open_shinsou_eyecatch(chapter);
-                        break;
-                    }
-                    Some(Pause::ShinsouAbility(mode)) => {
-                        self.open_shinsou_ability(mode);
-                        break;
-                    }
-                    Some(Pause::ShinsouKeyHit) => {
-                        self.open_shinsou_key_hit();
-                        break;
-                    }
-                    Some(Pause::ShinsouReasoning) => {
-                        self.open_shinsou_reasoning();
+                    Some(Pause::Game(p)) => {
+                        self.open_game_pause(p);
                         break;
                     }
                     Some(Pause::Movie) => match self.rt.open_movie() {

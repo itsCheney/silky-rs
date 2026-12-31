@@ -254,15 +254,15 @@ impl Runtime {
             }
             CG_MODE => {
                 self.nanairo_open_mode(vm, Mode::Cg);
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             SCENE_MODE => {
                 self.nanairo_open_mode(vm, Mode::Scene);
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             MUSIC_MODE => {
                 self.nanairo_open_mode(vm, Mode::Music);
-                self.wait_for(Pause::Kimaten1)
+                self.wait_for(crate::games::GamePause::Kimaten1)
             }
             // Object of the library's start up; nothing is read from it.
             10 => self.done(),

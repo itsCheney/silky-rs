@@ -1167,7 +1167,7 @@ impl Runtime {
         self.k1 = Some(crate::games::kimaten1::Screen::Butterfly(Box::new(
             Omake::open(book, mode, areas, saved),
         )));
-        self.wait_for(crate::host::Pause::Kimaten1)
+        self.wait_for(crate::games::GamePause::Kimaten1)
     }
 
     /// Waits `frames` frames while the overlays play on.

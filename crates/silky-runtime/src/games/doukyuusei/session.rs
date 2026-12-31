@@ -833,3 +833,18 @@ impl Session {
         }
     }
 }
+
+impl Session {
+    /// Puts up the panel a `Game` command asked for.
+    pub(crate) fn open_doukyuusei_panel(&mut self) {
+        let had_plate = self.ui.plate.is_some();
+        self.ui.panel = self.rt.panel.clone();
+        self.room_opens(had_plate);
+        self.ui.waiting = false;
+        self.ui.skip = false;
+        self.ui.auto = false;
+        self.skip_to_choice = false;
+        self.state = State::Choice;
+        self.base = None;
+    }
+}
