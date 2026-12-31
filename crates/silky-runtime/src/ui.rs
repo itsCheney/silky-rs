@@ -2856,7 +2856,7 @@ impl Layout {
             return Ok(());
         }
         let sheet = assets.image("message_p.akb")?;
-        let old = assets.game().engine.profile.name == "engine-2021";
+        let old = assets.game().engine.profile.bar_on_areas;
         for a in &self.bar {
             let id = bar_button(a.id);
             let b = Button::Bar(id);

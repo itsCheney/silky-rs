@@ -182,8 +182,9 @@ mod tests {
     #[test]
     #[ignore]
     fn decodes_the_first_frames_of_a_game_movie() {
-        let path = std::env::var("SILKY_TEST_MOVIE")
-            .unwrap_or_else(|_| "/home/user/senpai/wine/do-jin4.dat".into());
+        let Ok(path) = std::env::var("SILKY_TEST_MOVIE") else {
+            return;
+        };
         let data = Arc::new(std::fs::read(path).expect("movie file"));
         assert!(crate::movie::is_asf(&data));
         let mut v = Video::open(data.clone()).expect("picture stream");

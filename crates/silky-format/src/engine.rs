@@ -32,6 +32,9 @@ pub struct Profile {
     pub movie_2_closes: bool,
     /// `HEffect` (class 17) plays sounds like `Effect`.
     pub heffect_sounds: bool,
+    /// The message window's buttons and wait mark stand where the 2021
+    /// package draws them: the buttons centred on their click areas.
+    pub bar_on_areas: bool,
     /// Engine calls whose result differs from the common list: (class,
     /// sub, returns a value).
     pub results: &'static [(i32, i32, bool)],
@@ -45,6 +48,7 @@ pub const ENGINE_2017: Profile = Profile {
     backlog_voice_end: true,
     movie_2_closes: true,
     heffect_sounds: true,
+    bar_on_areas: false,
     results: &[
         (23, 2, false),
         (23, 3, true),
@@ -65,6 +69,7 @@ pub const ENGINE_2021: Profile = Profile {
     name: "engine-2021",
     movie_2_closes: true,
     heffect_sounds: false,
+    bar_on_areas: true,
     results: &[(23, 2, false), (23, 3, true)],
     ..ENGINE_2026
 };
@@ -79,6 +84,7 @@ pub const ENGINE_2026: Profile = Profile {
     backlog_voice_end: false,
     movie_2_closes: false,
     heffect_sounds: true,
+    bar_on_areas: false,
     results: &[],
 };
 
@@ -113,6 +119,7 @@ pub const ENGINE_2024_08: Profile = Profile {
     backlog_voice_end: true,
     movie_2_closes: false,
     heffect_sounds: true,
+    bar_on_areas: false,
     results: &[
         (22, 4, true),
         (22, 5, true),

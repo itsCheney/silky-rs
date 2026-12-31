@@ -268,7 +268,7 @@ class Breakpoint:
         self.at = int(str(spec["at"]), 0)
         # A handler shared by several classes names its call by a value it
         # can read, such as the vtable of `this`:
-        # {"read": "[ecx]", "names": {"0x5175d0": "Voice", ...}}.
+        # {"read": "[ecx]", "names": {"<vtable>": "Voice", ...}}.
         self.call_by = None
         if isinstance(spec["call"], dict):
             self.call_by = (

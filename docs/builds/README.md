@@ -227,7 +227,7 @@ The ふゆから、くるる。 package (Japanese only, 1.0.0.0 and update 1.01)
 | `Movie.3` | Plays the movie, returns whether it played | Not called |
 | `Movie.2` | Closes the movie, returns nothing | Plays the movie, returns whether it played |
 
-The package's pictures have no language suffix (`title_p.akb`; the save screen is `saveload_p.akb`); the runtime takes the plain name when the language's file is missing. See the [game page](../games/fuyukuru.md).
+The package's pictures have no language suffix (`title_p.akb`; the save screen is `saveload_p.akb`); the runtime takes the plain name when the language's file is missing. The message window's buttons sit centred on their click areas, and the wait mark is placed differently too. See the [game page](../games/fuyukuru.md).
 
 ## engine-2022
 
