@@ -159,7 +159,23 @@ impl Assets {
             Some(b) if with_ext(b).eq_ignore_ascii_case(&name) => {
                 return Err(Error::Invalid(format!("{name} names itself as base")))
             }
-            Some(b) => Some(self.image(b)?),
+            Some(b) => {
+                // An `AKB+` header can record the source bitmap's name
+                // (`ev_c10h_01.bmp` in リルカは幾重に夜を彩る) while the archive
+                // packs the base as an `.akb`; prefer that when so.
+                let redirected = match b.rsplit_once('.') {
+                    Some((stem, ext)) if !ext.eq_ignore_ascii_case("akb") => {
+                        let alt = format!("{stem}.akb");
+                        if !self.exists(Kind::Layer, b) && self.exists(Kind::Layer, &alt) {
+                            Some(alt)
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                };
+                Some(self.image(redirected.as_deref().unwrap_or(b))?)
+            }
             None => None,
         };
         let img = Arc::new(akb::decode(&data, base.as_deref())?);

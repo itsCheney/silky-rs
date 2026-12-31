@@ -43,11 +43,11 @@ const ROWS: usize = 8;
 pub const MAX_SCROLL: usize = MUSIC_TRACKS - ROWS;
 /// Viewer cells and the full picture: ids of no area file.
 pub const VIEW_CELL: i32 = 0x1000;
-/// A click beside the viewer's cells closes it.
-pub const VIEW_CLOSE: i32 = 0xfff;
-/// Viewer paging arrow rectangles on screen.
-const VIEW_PREV_RECT: (i32, i32, i32, i32) = (530, 636, 54, 45);
-const VIEW_NEXT_RECT: (i32, i32, i32, i32) = (696, 636, 54, 45);
+/// Rectangles on screen of the viewer's buttons (their hit areas in the
+/// executable).
+const VIEW_BACK_RECT: (i32, i32, i32, i32) = (1069, 614, 1229, 684);
+const VIEW_PREV_RECT: (i32, i32, i32, i32) = (437, 644, 491, 689);
+const VIEW_NEXT_RECT: (i32, i32, i32, i32) = (741, 650, 795, 695);
 
 fn in_rect(x: i32, y: i32, r: (i32, i32, i32, i32)) -> bool {
     x >= r.0 && x < r.0 + r.2 && y >= r.1 && y < r.1 + r.3
@@ -150,13 +150,34 @@ fn first_seen(bytes: &[u8], entry: usize) -> Option<usize> {
     entry_pictures(entry).position(|p| cg_seen(bytes, p))
 }
 
-/// Next seen picture of an entry after `from`.
-pub fn next_seen(bytes: &[u8], entry: usize, from: usize) -> Option<usize> {
-    entry_pictures(entry)
-        .enumerate()
-        .skip(from + 1)
-        .find(|&(_, p)| cg_seen(bytes, p))
-        .map(|(i, _)| i)
+/// Next seen picture strictly after position `from` of `entry`, walking
+/// on into later entries (`FUN_00461b10`). Returns `(entry, position in
+/// that entry)`.
+pub fn next_seen_cross(bytes: &[u8], entry: usize, from: usize) -> Option<(usize, usize)> {
+    for e in entry..CG_ENTRIES.len() {
+        let start = if e == entry { from + 1 } else { 0 };
+        for p in entry_pictures(e).enumerate().skip(start) {
+            if cg_seen(bytes, p.1) {
+                return Some((e, p.0));
+            }
+        }
+    }
+    None
+}
+
+/// Previous seen picture strictly before position `from` of `entry`,
+/// walking back into earlier entries (`FUN_00461da0`).
+pub fn prev_seen_cross(bytes: &[u8], entry: usize, from: usize) -> Option<(usize, usize)> {
+    for e in (0..=entry.min(CG_ENTRIES.len().saturating_sub(1))).rev() {
+        let len = CG_ENTRIES[e].1;
+        let end = if e == entry { from.min(len) } else { len };
+        for p in (0..end).rev() {
+            if cg_seen(bytes, CG_ENTRIES[e].0 + p) {
+                return Some((e, p));
+            }
+        }
+    }
+    None
 }
 
 /// Completion in per cent, as the executable rounds it.
@@ -197,19 +218,44 @@ pub fn unlock_all(kind: Extras, page: usize) -> Vec<(usize, u8)> {
 pub struct Omake {
     pub view: Option<View>,
     pub dragging_volume: bool,
+    /// Scene cell under the pointer and when it was hovered, for the
+    /// crossfading preview over the cell (`FUN_00475980`).
+    hover_scene: std::cell::Cell<Option<usize>>,
+    hover_since: std::cell::Cell<u64>,
 }
 
-/// The white or blue overlay of the mode sheet over a hovered or
-/// pressed cell (`st` is the button state, 1 or 2).
+/// The two preview frames of a scene and the opacity of the second over
+/// the first after `elapsed` ms of hover (`FUN_00475980(-1)` with two
+/// pictures on `scene_thumbNN.akb`). Hovering sets `last = now - 500`; a
+/// redraw is skipped while `now - last < 1001` and otherwise blends with
+/// `alpha = (now - last - 1000) * 255 / 1000`, flipping `cur` and resetting
+/// `last = now` at `alpha == 255`. So frame 0 holds for 500 ms, crossfades
+/// over 1000 ms, and each later frame holds for 1000 ms and crossfades for
+/// 1000 ms.
+pub fn preview_frames(elapsed: u64) -> (u32, u32, u8) {
+    if elapsed < 1500 {
+        let alpha = elapsed.saturating_sub(500) * 255 / 1000;
+        return (0, 1, alpha.min(255) as u8);
+    }
+    let t = elapsed - 1500;
+    let k = t / 2000;
+    let phase = t % 2000;
+    let cur = ((k + 1) % 2) as u32;
+    let next = (cur + 1) % 2;
+    let alpha = if phase < 1000 {
+        0
+    } else {
+        ((phase - 1000) * 255 / 1000).min(255) as u8
+    };
+    (cur, next, alpha)
+}
+
+/// The mode sheet's hover (`st` 1: tinted fill and coloured border) or
+/// press (`st` 2) overlay over a cell, drawn by `+0x4c` (`FUN_004b2390`).
 fn cell_state_overlay(canvas: &mut Canvas, sheet: &Arc<Image>, x: i32, y: i32, st: u32) {
     if (1..=2).contains(&st) {
         canvas.draw_part(sheet, (480, 150 * st, CARD.0, CARD.1), x, y, false, 255);
     }
-}
-
-/// Viewer paging arrows on screen.
-fn viewer_prev_next(v: &View) -> (bool, bool) {
-    (v.page > 0, v.page + 1 < view_pages(v.entry))
 }
 
 /// Cell `i` of a page on screen.
@@ -264,26 +310,27 @@ pub fn hit(
         if v.picture.is_some() {
             return None;
         }
-        let (can_prev, can_next) = viewer_prev_next(v);
+        if in_rect(x, y, VIEW_BACK_RECT) {
+            return Some(Button::Screen(ids::BACK));
+        }
         if view_pages(v.entry) > 1 {
-            if can_prev && in_rect(x, y, VIEW_PREV_RECT) {
+            if v.page > 0 && in_rect(x, y, VIEW_PREV_RECT) {
                 return Some(Button::Screen(ids::PREVIOUS));
             }
-            if can_next && in_rect(x, y, VIEW_NEXT_RECT) {
+            if v.page + 1 < view_pages(v.entry) && in_rect(x, y, VIEW_NEXT_RECT) {
                 return Some(Button::Screen(ids::NEXT));
             }
         }
         let n = view_count(v);
-        return (0..n)
-            .find(|&i| {
-                let (cx, cy) = view_cell(i, n);
-                x >= cx && x < cx + CARD.0 as i32 && y >= cy && y < cy + CARD.1 as i32
-            })
-            .map_or(Some(VIEW_CLOSE), |i| {
-                cg_seen(bytes, CG_ENTRIES[v.entry].0 + v.page * CELLS + i)
-                    .then_some(VIEW_CELL + i as i32)
-            })
-            .map(Button::Screen);
+        for i in 0..n {
+            let (cx, cy) = view_cell(i, n);
+            if x >= cx && x < cx + CARD.0 as i32 && y >= cy && y < cy + CARD.1 as i32 {
+                let pos = v.page * CELLS + i;
+                return cg_seen(bytes, CG_ENTRIES[v.entry].0 + pos)
+                    .then_some(Button::Screen(VIEW_CELL + i as i32));
+            }
+        }
+        return None;
     }
     let a = areas.iter().find(|a| a.contains(x, y))?;
     let id = a.id;
@@ -313,7 +360,7 @@ pub fn draw(
 ) -> Result<()> {
     if let Some(v) = &o.view {
         if let Some(p) = v.picture {
-            return draw_picture(canvas, assets, CG_ENTRIES[v.entry].0 + v.page * CELLS + p);
+            return draw_picture(canvas, assets, CG_ENTRIES[v.entry].0 + p);
         }
     }
     let bg = match kind {
@@ -369,7 +416,7 @@ pub fn draw(
     }
     match kind {
         Extras::Gallery => draw_cg(canvas, assets, language, &sheet, ui, page, bytes)?,
-        Extras::Scenes => draw_scenes(canvas, assets, &sheet, ui, page, bytes)?,
+        Extras::Scenes => draw_scenes(canvas, assets, &sheet, ui, o, page, bytes)?,
         Extras::Music => draw_music(canvas, assets, &sheet, ui, scroll, playing, bytes, volume)?,
     }
     if let Some(v) = &o.view {
@@ -529,6 +576,7 @@ fn draw_scenes(
     assets: &mut Assets,
     sheet: &Arc<Image>,
     ui: &Ui,
+    o: &Omake,
     page: usize,
     bytes: &[u8],
 ) -> Result<()> {
@@ -549,18 +597,44 @@ fn draw_scenes(
                 );
                 canvas.draw_part(t, src, x + 2, y + 2, false, 255);
             }
-            cell_state_overlay(
-                canvas,
-                sheet,
-                x,
-                y,
-                (ui.state(Button::Screen(i as i32), true, false) as u32).min(2),
-            );
         }
     }
     draw_pager(canvas, sheet, ui, Extras::Scenes, page, SCENE_PAGES);
     let seen = (0..SCENES).filter(|&s| scene_seen(bytes, s)).count();
     draw_percent(canvas, sheet, percent(seen, SCENES));
+
+    // The preview of the hovered scene is drawn over that very cell in a
+    // 262 x 150 layer of its own (`FUN_00474fe0` and `FUN_00475980`).
+    let hovered = match ui.hover {
+        Some(Button::Screen(id)) if (0..12).contains(&id) => Some((id as usize, id as usize)),
+        _ => None,
+    }
+    .and_then(|(slot, i)| item(Extras::Scenes, page, 0, i).map(|sc| (slot, sc)))
+    .filter(|&(_, sc)| scene_seen(bytes, sc));
+    if o.hover_scene.get() != hovered.map(|(_, sc)| sc) {
+        o.hover_scene.set(hovered.map(|(_, sc)| sc));
+        o.hover_since.set(ui.clock);
+    }
+    if let Some((slot, scene)) = hovered {
+        let (x, y) = cell(slot);
+        canvas.draw_part(sheet, (480, 0, CARD.0, CARD.1), x, y, false, 255);
+        let preview = assets.image(&format!("scene_thumb{:02}.akb", scene))?;
+        let (cur, next, alpha) = preview_frames(ui.clock.saturating_sub(o.hover_since.get()));
+        canvas.draw_part(&preview, (cur * 258, 0, 258, 146), x + 2, y + 2, false, 255);
+        if alpha > 0 {
+            canvas.draw_part(
+                &preview,
+                (next * 258, 0, 258, 146),
+                x + 2,
+                y + 2,
+                false,
+                alpha,
+            );
+        }
+        let pressed = ui.state(Button::Screen(slot as i32), true, false) as u32 == 2;
+        let over_y = if pressed { 300 } else { 150 };
+        canvas.draw_part(sheet, (480, over_y, CARD.0, CARD.1), x, y, false, 255);
+    }
     Ok(())
 }
 
@@ -641,6 +715,7 @@ fn draw_view(
     v: &View,
     bytes: &[u8],
 ) -> Result<()> {
+    // Dim layer `0xcb` over the CG grid, then the entry's grid on layer 6.
     canvas.fill(0, 0, 1280, 720, [0, 0, 0, 0xcb]);
     let (first, _, name) = CG_ENTRIES[v.entry];
     let thumbs = assets.image(name).ok();
@@ -648,43 +723,61 @@ fn draw_view(
     for i in 0..n {
         let k = v.page * CELLS + i;
         let (x, y) = view_cell(i, n);
-        canvas.draw_part(sheet, (480, 450, CARD.0, CARD.1), x, y, false, 255);
-        if !cg_seen(bytes, first + k) {
-            continue;
-        }
-        if let Some(t) = &thumbs {
-            let src = (
-                (k % 4) as u32 * THUMB.0,
-                (k / 4) as u32 * THUMB.1,
-                THUMB.0,
-                THUMB.1,
-            );
-            canvas.draw_part(t, src, x + 2, y + 2, false, 255);
-        }
-        let hover = ui.state(Button::Screen(VIEW_CELL + i as i32), true, false) as u32;
-        cell_state_overlay(canvas, sheet, x, y, hover.min(2));
-    }
-    if view_pages(v.entry) > 1 {
-        let (can_prev, can_next) = viewer_prev_next(v);
-        for (rect, src_x, enabled, id) in [
-            (VIEW_PREV_RECT, 0u32, can_prev, ids::PREVIOUS),
-            (VIEW_NEXT_RECT, 418u32, can_next, ids::NEXT),
-        ] {
-            let r = if !enabled {
-                3
-            } else {
-                ui.state(Button::Screen(id), true, false) as u32
-            };
-            canvas.draw_part(
-                sheet,
-                (src_x, 496 + 45 * r.min(3), 54, 45),
-                rect.0,
-                rect.1,
-                false,
-                255,
-            );
+        if cg_seen(bytes, first + k) {
+            canvas.draw_part(sheet, (480, 0, CARD.0, CARD.1), x, y, false, 255);
+            if let Some(t) = &thumbs {
+                let src = (
+                    (k % 4) as u32 * THUMB.0,
+                    (k / 4) as u32 * THUMB.1,
+                    THUMB.0,
+                    THUMB.1,
+                );
+                canvas.draw_part(t, src, x + 2, y + 2, false, 255);
+            }
+            let hover = ui.state(Button::Screen(VIEW_CELL + i as i32), true, false) as u32;
+            cell_state_overlay(canvas, sheet, x, y, hover.min(2));
+        } else {
+            canvas.draw_part(sheet, (480, 450, CARD.0, CARD.1), x, y, false, 255);
         }
     }
+
+    // Buttons and page indicator on the bar layer at (0, 614) on screen
+    // (`FUN_00460df0` and `FUN_004610a0`).
+    let st = |id: i32| (ui.state(Button::Screen(id), true, false) as u32).min(2);
+    let pages = view_pages(v.entry);
+    if pages > 1 {
+        let prev = if v.page == 0 { 3 } else { st(ids::PREVIOUS) };
+        canvas.draw_part(sheet, (0, 496 + 45 * prev, 54, 45), 437, 644, false, 255);
+        let next = if v.page + 1 >= pages {
+            3
+        } else {
+            st(ids::NEXT)
+        };
+        canvas.draw_part(sheet, (418, 496 + 45 * next, 54, 45), 741, 644, false, 255);
+
+        let digit = |c: &mut Canvas, src_x: u32, x: i32, y: i32| {
+            c.draw_part(sheet, (src_x, 722, 17, 24), x, y, false, 255);
+        };
+        let cur = v.page as u32 + 1;
+        if cur > 9 {
+            digit(canvas, (cur / 10) * 17, 551, 645);
+        }
+        digit(canvas, (cur % 10) * 17, 568, 645);
+        digit(canvas, 170, 585, 646);
+        let total = pages as u32;
+        if total > 9 {
+            digit(canvas, (total / 10) * 17, 602, 646);
+        }
+        digit(canvas, (total % 10) * 17, 619, 646);
+    }
+    canvas.draw_part(
+        sheet,
+        (742, 70 * st(ids::BACK), 160, 70),
+        1069,
+        614,
+        false,
+        255,
+    );
     Ok(())
 }
 
@@ -1384,6 +1477,40 @@ mod tests {
         assert_eq!(CG_PAGES, 7);
         assert_eq!(SCENE_PAGES, 2);
         assert_eq!(MAX_SCROLL, 20);
+    }
+
+    #[test]
+    fn cross_entry_picture_walk() {
+        let mut bytes = vec![0u8; 4096];
+        // Mark two pictures of entry 0 and one of entry 2 (entry 1 left
+        // unseen): positions 0 and 2 of entry 0, position 1 of entry 2.
+        for (e, pos) in [(0, 0), (0, 2), (2, 1)] {
+            let p = CG_ENTRIES[e].0 + pos;
+            bytes[CG_SEEN + p / 8] |= 1 << (p % 8);
+        }
+        assert_eq!(next_seen_cross(&bytes, 0, 0), Some((0, 2)));
+        assert_eq!(next_seen_cross(&bytes, 0, 2), Some((2, 1)));
+        assert_eq!(next_seen_cross(&bytes, 2, 1), None);
+        assert_eq!(prev_seen_cross(&bytes, 2, 1), Some((0, 2)));
+        assert_eq!(prev_seen_cross(&bytes, 0, 2), Some((0, 0)));
+        assert_eq!(prev_seen_cross(&bytes, 0, 0), None);
+    }
+
+    #[test]
+    fn scene_preview_crossfades() {
+        assert_eq!(preview_frames(0), (0, 1, 0));
+        assert_eq!(preview_frames(500), (0, 1, 0));
+        assert_eq!(preview_frames(1499), (0, 1, 254));
+        assert_eq!(preview_frames(1000), (0, 1, 127));
+        assert_eq!(preview_frames(1500), (1, 0, 0));
+        assert_eq!(preview_frames(2499), (1, 0, 0));
+        assert_eq!(preview_frames(2500), (1, 0, 0));
+        let (_, _, a) = preview_frames(3000);
+        assert!((120..=135).contains(&a));
+        assert_eq!(preview_frames(3499), (1, 0, 254));
+        assert_eq!(preview_frames(3500), (0, 1, 0));
+        assert_eq!(preview_frames(4499), (0, 1, 0));
+        assert_eq!(preview_frames(5500), (1, 0, 0));
     }
 
     #[test]

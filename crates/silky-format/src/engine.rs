@@ -77,7 +77,7 @@ pub const ENGINE_2026: Profile = Profile {
     sheet_store: None,
     backlog_voice_end: false,
     movie_2_closes: false,
-    heffect_sounds: false,
+    heffect_sounds: true,
     results: &[],
 };
 

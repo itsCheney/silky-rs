@@ -64,8 +64,8 @@ A later engine, "eomaia" by EXNOA, keeps the archive format and most of the byte
 | 12 | Mouse | Whether the player clicked, polled once a frame |
 | 13 | Anime | Frame programs from `.ax` files that draw cells of a sheet into the background (blinking faces); read from 同級生 Remake's program and used for it only so far |
 | 14 | Flag | Writes script variables to flag files and reads them back, so they last across playthroughs |
-| 15, 16, 18 | Music, Effect, Voice | Channels, play, stop, fade out, whether a sound plays |
-| 17 | HEffect | Plays sounds like `Effect` in engine-2017 and engine-2024-08; otherwise not done yet |
+| 15, 16, 18 | Music, Effect, Voice | Channels, play, stop, fade out, whether a sound plays; queued play (`Music.5`/`4`, `Effect.5`/`6`) |
+| 17 | HEffect | Plays sounds like `Effect` in engine-2017, engine-2024-08 and engine-2026; otherwise not done yet |
 | 19 | Sprite | Sprite layers and their animations (rule wipes, dimming) |
 | 20 | Screen | Fades and rule wipes |
 | 21 | Script | Jump to, call and load scripts |

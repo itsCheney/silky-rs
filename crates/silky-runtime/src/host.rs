@@ -411,6 +411,8 @@ pub struct Runtime {
     pub(crate) roll_cut: bool,
     /// Music set up by `Music.5`, by channel, for `Music.4` to start.
     pub(crate) queued_music: BTreeMap<i32, String>,
+    /// Sound effect set up by `Effect.5`, by channel, for `Effect.6` to start.
+    pub(crate) queued_effect: BTreeMap<i32, String>,
     /// Set by the game's auto save point (ふゆから、くるる。, command 14);
     /// the frontend saves at the next message.
     pub auto_save: bool,
@@ -527,6 +529,7 @@ impl Runtime {
             roll_locked: false,
             roll_cut: false,
             queued_music: BTreeMap::new(),
+            queued_effect: BTreeMap::new(),
             auto_save: false,
             cg_track: crate::games::apeiria::omake::CgTrack::new(
                 crate::games::apeiria::omake::tables(title),
@@ -906,6 +909,8 @@ impl Runtime {
         self.jolts.clear();
         self.clicked = false;
         self.cancelled = false;
+        self.queued_music.clear();
+        self.queued_effect.clear();
     }
 
     /// Returns the result of an extras screen to the script: -1 to leave,
@@ -1568,6 +1573,16 @@ impl Runtime {
                     self.audio.fade_in(bus, ch, frames_ms(t.int()));
                 }
             }
+            // (channel, file): sound effect to start with the next `Effect.6`.
+            (5, [_, Value::Str(file)]) if bus == Bus::Effect => {
+                self.queued_effect.insert(ch, file.clone());
+            }
+            // (channel): start the queued sound effect.
+            (6, [_]) if bus == Bus::Effect => {
+                if let Some(file) = self.queued_effect.remove(&ch) {
+                    self.play(bus, kind, ch, &file)?;
+                }
+            }
             // Scripts poll this once a frame to wait for a sound to end.
             (sound::PLAYING, [_]) => vm.push(self.audio.is_playing(bus, ch) as i32),
             _ => return Ok(false),
@@ -2199,5 +2214,43 @@ mod db_volume_tests {
         assert!((db_gain(1.0, 0.0) - 0.003_162).abs() < 1e-5);
         // 70 of 100 times 50 of 100: -5000 + 1750 = -3250.
         assert!((db_gain(0.7, 0.5) - 10f32.powf(-1.625)).abs() < 1e-4);
+    }
+}
+
+#[cfg(test)]
+mod queued_effect_tests {
+    use super::*;
+
+    #[test]
+    fn effect_5_queues_and_effect_6_consumes() {
+        let dir = std::env::temp_dir().join(format!("silky-qeff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("script.arc"),
+            silky_format::arc::build(&[("A.MES", b"")]),
+        )
+        .unwrap();
+        let game = silky_format::game::Game::open(&dir).unwrap();
+        let mut rt = Runtime::new(Assets::new(game), Config::default());
+        let mut vm = Vm::new(silky_format::mes::Profile::default());
+
+        assert!(rt
+            .sound(
+                &mut vm,
+                EFFECT,
+                5,
+                &[Value::Int(2), Value::Str("ses_005.wav".to_string())],
+            )
+            .unwrap());
+        assert_eq!(
+            rt.queued_effect.get(&2).map(String::as_str),
+            Some("ses_005.wav")
+        );
+
+        // Headless audio returns Ok(()) without opening the file.
+        assert!(rt.sound(&mut vm, EFFECT, 6, &[Value::Int(2)]).unwrap());
+        assert!(!rt.queued_effect.contains_key(&2));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

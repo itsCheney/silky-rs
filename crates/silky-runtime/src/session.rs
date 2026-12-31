@@ -1958,13 +1958,18 @@ impl Session {
             }
             if let Some(v) = &mut e.r.view {
                 if let Some(p) = v.picture {
-                    v.picture = crate::games::riruka::omake::next_seen(&self.vm.bytes, v.entry, p);
-                    if v.picture.is_none()
-                        && crate::games::riruka::omake::CG_ENTRIES[v.entry].1 == 1
-                    {
-                        e.r.view = None;
+                    // The next seen picture, on into later entries; after
+                    // the last one, back to the grid of this entry's page.
+                    match crate::games::riruka::omake::next_seen_cross(&self.vm.bytes, v.entry, p) {
+                        Some((ne, pos)) => {
+                            v.entry = ne;
+                            v.page = pos / 12;
+                            v.picture = Some(pos);
+                        }
+                        None => v.picture = None,
                     }
                     self.ui.hover = None;
+                    self.frame = None;
                     return Ok(());
                 }
             }
@@ -2462,13 +2467,15 @@ impl Session {
         Ok(())
     }
 
-    /// 景の海のアペイリア and 先輩が私の妄想にドージンする: a scene of the
-    /// scene list is being replayed
-    /// (variable H 69, set by the scene list) and its text waits, so a
-    /// secondary click, Escape or Delete asks about going back to the list.
+    /// 景の海のアペイリア, 先輩が私の妄想にドージンする and リルカは幾重に夜を彩る:
+    /// a scene of the scene list is being replayed (variable H 69, set by the
+    /// scene list) and its text waits, so a secondary click, Escape or Delete
+    /// asks about going back to the list.
     fn replaying(&self) -> bool {
         let title = self.rt.assets.game().title;
-        (title.is_apeiria() || title == silky_format::game::Title::Doujin)
+        (title.is_apeiria()
+            || title == silky_format::game::Title::Doujin
+            || title == silky_format::game::Title::Riruka)
             && self.state == State::Text
             && self.dialog.is_none()
             && self.screen.is_none()
@@ -2487,9 +2494,22 @@ impl Session {
 
     /// Ends the waiting text with result 1, which the scene scripts take
     /// (in variable G 16) as the sign to return to the scene list.
+    /// リルカは幾重に夜を彩る restarts `omake.mes` directly (as its replay
+    /// exit dialog does) while preserving the scene page.
     pub(crate) fn leave_replay(&mut self) -> Result<()> {
         if self.state != State::Text {
             return Ok(());
+        }
+        if self.rt.assets.game().title == silky_format::game::Title::Riruka {
+            let page = self.rt.scene.riruka.sc_page;
+            let script = self.rt.assets.script("omake.mes")?;
+            self.rt.reset();
+            self.rt.scene.riruka.sc_page = page;
+            self.vm.set_g(19, 1);
+            self.vm.set_h(REPLAY_VAR, 1);
+            self.vm.restart_at("omake.mes", script);
+            self.apply_global_bytes();
+            return self.clear_play();
         }
         if self.vm.pop().is_ok() {
             self.vm.push(1);
@@ -2619,6 +2639,11 @@ impl Session {
         }
         self.screen = Some(Screen::Extras(screen));
         self.state = State::Extras;
+        // リルカは幾重に夜を彩る: `Game.50` to `Game.52` start `M01.wav`
+        // when nothing is playing (`FUN_004a5560`).
+        if self.menus.is_riruka() && !self.rt.music_playing() {
+            let _ = self.rt.play_music("M01.wav");
+        }
         if self.menus.is_apeiria() {
             self.veil = Some(Veil {
                 start: self.ui.clock,
@@ -2770,9 +2795,12 @@ impl Session {
             }
             Some(Screen::Extras(e)) if e.r.view.is_some() => {
                 let v = e.r.view.as_mut().expect("checked");
-                if v.picture.take().is_none()
-                    || crate::games::riruka::omake::CG_ENTRIES[v.entry].1 == 1
-                {
+                if let Some(p) = v.picture.take() {
+                    // From one picture back to the grid page of it.
+                    v.page = p / 12;
+                } else {
+                    // CCGMode sets its page to (result >> 8) / 12 on closing.
+                    e.page = (v.entry / 12).min(crate::games::riruka::omake::CG_PAGES - 1);
                     e.r.view = None;
                 }
                 self.ui.hover = None;
@@ -3136,7 +3164,44 @@ impl Session {
                 }
             }
             Some(Screen::Extras(e)) if self.menus.is_riruka() => {
-                if e.r.view.is_some() {
+                if let Some(v) = &mut e.r.view {
+                    if v.picture.is_none() {
+                        let pages = crate::games::riruka::omake::view_pages(v.entry) as isize;
+                        v.page = (v.page as isize + d).clamp(0, pages - 1) as usize;
+                    } else if let Some(p) = v.picture {
+                        if d > 0 {
+                            match crate::games::riruka::omake::next_seen_cross(
+                                &self.vm.bytes,
+                                v.entry,
+                                p,
+                            ) {
+                                Some((ne, pos)) => {
+                                    v.entry = ne;
+                                    v.page = pos / 12;
+                                    v.picture = Some(pos);
+                                }
+                                None => v.picture = None,
+                            }
+                        } else {
+                            match crate::games::riruka::omake::prev_seen_cross(
+                                &self.vm.bytes,
+                                v.entry,
+                                p,
+                            ) {
+                                Some((pe, pos)) => {
+                                    v.entry = pe;
+                                    v.page = pos / 12;
+                                    v.picture = Some(pos);
+                                }
+                                None => {
+                                    v.page = p / 12;
+                                    v.picture = None;
+                                }
+                            }
+                        }
+                    }
+                    self.ui.hover = None;
+                    self.frame = None;
                     return Ok(());
                 }
                 match e.kind {
@@ -4214,7 +4279,9 @@ impl Session {
         };
         self.frame = None;
         if let Some(v) = &mut s.r.view {
-            if id == omake::VIEW_CLOSE {
+            if id == BACK {
+                // CCGMode sets its page to (result >> 8) / 12 on closing.
+                s.page = (v.entry / 12).min(omake::CG_PAGES - 1);
                 s.r.view = None;
                 self.ui.hover = None;
             } else if id == PREVIOUS {
@@ -4235,6 +4302,9 @@ impl Session {
                 if kind != s.kind {
                     self.rt.stop_music();
                     *s = ExtrasScreen::new(kind);
+                    if !self.rt.music_playing() {
+                        let _ = self.rt.play_music("M01.wav");
+                    }
                 }
             }
             BACK => return self.leave_extras(-1),
@@ -4291,11 +4361,11 @@ impl Session {
                         return self.leave_extras(item as i32);
                     }
                     _ => {
-                        let single = omake::CG_ENTRIES[item].1 == 1;
+                        // `CCGView` always opens on the entry's grid page.
                         s.r.view = Some(View {
                             entry: item,
                             page: 0,
-                            picture: single.then_some(0),
+                            picture: None,
                         });
                         self.ui.hover = None;
                     }
@@ -5132,6 +5202,16 @@ impl Session {
                 if !heard {
                     e.playing = None;
                 }
+                self.frame = None;
+            }
+            // リルカは幾重に夜を彩る: a hovered scene's preview crossfades.
+            // (Before the early return for open screens below.)
+            if self.menus.is_riruka()
+                && e.kind == Extras::Scenes
+                && e.r.view.is_none()
+                && matches!(self.ui.hover, Some(Button::Screen(id)) if (0..12).contains(&id))
+                && before / 16 != self.ui.clock / 16
+            {
                 self.frame = None;
             }
         }
@@ -6195,19 +6275,85 @@ mod k1_wait_tests {
         assert_eq!(s.vm.bytes[ro::CG_ANY], 1);
         assert!(s.frame().is_ok());
 
-        // Viewer: grid of the entry's pictures, then one picture.
+        // Viewer: grid of the entry's pictures, then one picture, and
+        // Esc goes back to the grid before closing the viewer.
         click(&mut s, 331, 147);
         assert!(
             matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
         );
         assert!(s.frame().is_ok());
+        let (vx, vy) = (112 + 60, 169 + 50);
+        click(&mut s, vx, vy);
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture == Some(0)))
+        );
+        s.back().unwrap();
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
+        );
         s.back().unwrap();
         assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.r.view.is_none()));
 
-        // Scene mode on page 1: unlocking all opens only that page's
-        // scenes and goes back to page 0.
+        // Multi-page viewer: entry 47 has 15 pictures, on CG page 3 slot 11.
+        click(&mut s, 637, 646);
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Gallery && e.page == 3)
+        );
+        click(&mut s, 1129, 499);
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.entry == 47 && v.page == 0 && v.picture.is_none()))
+        );
+        click(&mut s, 768, 672);
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.page == 1))
+        );
+        // Last cell of viewer page 1 is picture 12 of entry 47.
+        // Cell 2 of viewer page 1 is picture 14, the last of entry 47.
+        click(&mut s, 837, 296);
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.entry == 47 && v.picture == Some(14)))
+        );
+        // Clicking advances to the next seen picture in a later entry.
+        click(&mut s, 640, 300);
+        let after = match &s.screen {
+            Some(Screen::Extras(e)) => e.r.view.as_ref().map(|v| (v.entry, v.picture)),
+            _ => None,
+        };
+        assert!(
+            matches!(after, Some((ne, Some(_))) if ne > 47),
+            "walked on: {after:?}"
+        );
+        // Esc returns to the grid of the entry and page we are on now.
+        s.back().unwrap();
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if matches!(e.r.view, Some(v) if v.picture.is_none()))
+        );
+        let closed_entry = match &s.screen {
+            Some(Screen::Extras(e)) => e.r.view.map(|v| v.entry).unwrap_or(0),
+            _ => 0,
+        };
+        s.back().unwrap();
+        assert!(
+            matches!(&s.screen, Some(Screen::Extras(e)) if e.r.view.is_none() && e.page == closed_entry / 12)
+        );
+
+        // Scene mode: hover preview over a seen scene cell.
         click(&mut s, 96, 388);
         assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.kind == Extras::Scenes));
+        s.vm.set_var_b(ro::SCENE_FIRST, 1);
+        s.pointer_move(331, 147);
+        assert_eq!(s.hit(331, 147), Some(Button::Screen(0)));
+        s.tick(2000).unwrap();
+        let frame_a = s.frame().unwrap().rgba.clone();
+        assert!(s.tick(900).unwrap(), "hovering invalidates the frame");
+        let frame_b = s.frame().unwrap().rgba.clone();
+        assert_ne!(frame_a, frame_b, "crossfade advances with the clock");
+        assert!(s.tick(200).unwrap(), "still redrawing during the crossfade");
+        s.pointer_move(640, 610);
+
+        // Unlocking all from page 1 opens only that page's scenes and
+        // goes back to page 0 (clear the flag set for the hover first).
+        s.vm.set_var_b(ro::SCENE_FIRST, 0);
         click(&mut s, 681, 646);
         assert!(matches!(&s.screen, Some(Screen::Extras(e)) if e.page == 1));
         // Unlock from page 1 asks with row 10's text.
@@ -6232,6 +6378,41 @@ mod k1_wait_tests {
             s.tick(100).unwrap();
         }
         assert!(s.frame().is_ok());
+
+        // Right-click during a scene replay asks to return to scene select;
+        // confirming restarts `omake.mes` on the remembered scene page.
+        for _ in 0..40 {
+            if s.state == State::Text {
+                break;
+            }
+            let _ = s.tick(200);
+        }
+        assert_eq!(s.state, State::Text, "replay reached text wait");
+        assert_eq!(s.vm.var_h(REPLAY_VAR).int(), 1);
+        s.secondary_click().unwrap();
+        assert!(matches!(
+            s.dialog.as_ref().map(|d| &d.action),
+            Some(Action::ReplayReturn)
+        ));
+        click(&mut s, 525, 351);
+        for _ in 0..40 {
+            if s.screen.is_some() {
+                break;
+            }
+            let _ = s.tick(200);
+        }
+        assert!(
+            matches!(
+                s.screen.as_ref(),
+                Some(Screen::Extras(e)) if e.kind == Extras::Scenes && e.page == 1
+            ),
+            "after replay exit: state={:?}, screen={:?}, g19={}, h69={}, sc_page={}",
+            s.state,
+            s.screen.is_some(),
+            s.vm.var_g(19).int(),
+            s.vm.var_h(REPLAY_VAR).int(),
+            s.rt.scene.riruka.sc_page
+        );
 
         // Game.42's white flash and Game.210.0's band are dispatched.
         s.rt.pause = None;
@@ -6270,6 +6451,8 @@ mod k1_wait_tests {
         s.rt.scene.riruka.advance(5000);
         assert!(s.rt.scene.riruka.beam.is_none());
         s.rt.pause = None;
+        // AKB+ diff images whose header names a `.bmp` base find the `.akb` one.
+        assert!(s.rt.assets.image("ev_c10h_02.akb").is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -140,10 +140,12 @@ impl Runtime {
             (cmd::FLASH, _, 0) => {
                 self.scene.riruka.white = crate::games::riruka::effects::WHITE_MS;
             }
-            // The program has no code for 13.18, which the scripts call
-            // before characters change. 10.4 and 10.5 mark where a skip
-            // to the next scene may stop and set it off.
+            // The program has no code for 13.18 (called before characters
+            // change) or 10.18 (`FUN_004a2140` handles cases 4..=14; `start.mes`
+            // calls 10.18 once). 10.4 and 10.5 mark where a skip to the next
+            // scene may stop and set it off.
             (crate::games::cmd::CHARACTER, 18, _) => {}
+            (crate::games::cmd::PORTRAIT, 18, _) => {}
             (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {
                 if self.jump_scene_skip {
                     self.jump_scene_skip = false;
