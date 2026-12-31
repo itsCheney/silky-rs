@@ -21,14 +21,15 @@ use silky_vm::Value;
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Store {
     tables: BTreeMap<i32, BTreeMap<i32, i32>>,
-    /// バタフライシーカー: records of the string variables, by key (the
+    /// バタフライシーカー and シンソウノイズ: records of the string variables, by key (the
     /// second argument in the high half, the first in the low half).
     #[serde(default)]
     records: BTreeMap<i64, Vec<Value>>,
 }
 
 impl Store {
-    /// The `Save` calls of バタフライシーカー, read from its executable: a
+    /// The `Save` calls of バタフライシーカー, read from its executable
+    /// (シンソウノイズ's scripts use them the same way): a
     /// record is a copy of some of the script's string variables (`H`), kept
     /// under (table, key).
     ///
@@ -74,6 +75,12 @@ impl Store {
             }
             _ => None,
         }
+    }
+
+    /// The record kept under (table, key), if there is one.
+    pub fn record(&self, table: i32, key: i32) -> Option<&[Value]> {
+        let id = ((key as i64) << 16) | (table as i64 & 0xffff);
+        self.records.get(&id).map(Vec::as_slice)
     }
 
     /// One `Save` call: `None` if it is not understood, else the value it

@@ -82,11 +82,11 @@ impl Runtime {
                 _ => return None,
             },
             15 => match c.sub {
-                // 15.0 (mode, param): adjusts the music bus volume around
+                // 15.0 (param, mode): adjusts the music bus volume around
                 // ending staff rolls (1: music volume boosted slightly, 2:
                 // match effect volume). 15.1 restores normal settings.
                 0 => {
-                    let mode = c.int(0);
+                    let mode = c.int(1);
                     let st = &self.system.settings;
                     let master = if st.master_on { st.master } else { 0.0 };
                     match mode {
@@ -834,7 +834,7 @@ mod tests {
             &Call {
                 command: 989,
                 sub: 2,
-                args: vec![Value::Int(0x000000), Value::Int(128)],
+                args: vec![Value::Int(128), Value::Int(0x000000)],
             },
         );
         assert_eq!(s.rt.shinsou_fx.dim_alpha, 128);
@@ -877,7 +877,7 @@ mod tests {
             &Call {
                 command: 999,
                 sub: -1,
-                args: vec![Value::Str("ev2102.akb".into()), Value::Int(0)],
+                args: vec![Value::Int(0), Value::Str("ev2102.akb".into())],
             },
         );
         assert_eq!(s.rt.scene.background.as_deref(), Some("ev2102.akb"));
@@ -888,7 +888,11 @@ mod tests {
             &Call {
                 command: 1006,
                 sub: 0,
-                args: vec![Value::Str("ev0400.brt".into()), Value::Int(0)],
+                args: vec![
+                    Value::Int(0),
+                    Value::Int(0),
+                    Value::Str("ev0400.brt".into()),
+                ],
             },
         );
         assert_eq!(s.vm.pop().unwrap().int(), 0);

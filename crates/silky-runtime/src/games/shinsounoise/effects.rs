@@ -2,8 +2,10 @@
 //! (`Game.989`, `992`, `997`, `998`, `999`, `1000`, `1001`, `1004`, `1006`,
 //! `1008`).
 
-use silky_vm::{Flow, Vm};
+use silky_format::game::Kind;
+use silky_vm::{Flow, Value, Vm};
 
+use crate::audio::Bus;
 use crate::games::apeiria::anim::{Key, Look, Sprite, Step};
 use crate::games::Call;
 use crate::host::Runtime;
@@ -28,7 +30,8 @@ pub struct State {
     pub table_file: Option<String>,
     pub item_file: Option<String>,
     pub brt_next: i32,
-    pub mask_layer6: Option<String>,
+    /// `Game.1008(0, 6)` is running.
+    pub mask_on: bool,
     pub sketch_kind: Option<i32>,
 }
 
@@ -56,32 +59,20 @@ impl Runtime {
             return self.done();
         }
         match c.sub {
-            0 | 1 => {
+            // Sub 0 makes the object if there is none; the tint stays.
+            0 => self.done(),
+            1 => {
                 self.scene.effects.clear(DIM);
                 self.shinsou_fx.dim_alpha = 0;
                 self.done()
             }
             2 => {
-                let color = c.int(0) as u32;
-                let target = c.int(1).clamp(0, 255) as u8;
-                let r = ((color >> 16) & 0xff) as u8;
-                let g = ((color >> 8) & 0xff) as u8;
-                let b = (color & 0xff) as u8;
+                // (strength, colour), as pushed.
+                let color = c.int(1) as u32;
+                let target = c.int(0).clamp(0, 255) as u8;
                 let from = self.shinsou_fx.dim_alpha;
                 self.shinsou_fx.dim_alpha = target;
-                self.scene.effects.clear(DIM);
-                spawn(
-                    self,
-                    DIM,
-                    15,
-                    Look::Fill {
-                        color: [r, g, b, 255],
-                        w: 1280,
-                        h: 720,
-                    },
-                    vec![Key::new(32).show(true).fade(from, target)],
-                    true,
-                );
+                self.tint(color, from, target, 32, true);
                 self.effect_wait()
             }
             _ => None,
@@ -214,10 +205,11 @@ impl Runtime {
 
     /// `Game.999`: tall CG scroll (`ev2101`..`ev2103.akb`).
     pub(crate) fn shinsou_scroll(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
-        let Some(file) = c.str(0) else {
+        // (mode, file), as pushed.
+        let Some(file) = c.str(1) else {
             return self.done();
         };
-        let mode = c.int(1);
+        let mode = c.int(0);
         self.scene.background = Some(file.clone());
         if self.scene_skip() {
             return self.done();
@@ -314,7 +306,7 @@ impl Runtime {
             return None;
         }
         self.scene.effects.clear(SKETCH);
-        self.shinsou_fx.sketch_kind = Some(c.int(0));
+        self.shinsou_fx.sketch_kind = c.args.last().map(Value::int);
         self.done()
     }
 
@@ -385,37 +377,12 @@ impl Runtime {
             0 => {
                 let slot = self.shinsou_fx.brt_next;
                 self.shinsou_fx.brt_next += 1;
-                let file = c.str(0).unwrap_or_default();
-                let mode = c.int(1);
-                let (t1, t2, wait_f) = if mode == 1 {
-                    (16, 32, 10)
-                } else {
-                    (32, 64, 60)
-                };
+                // (mode, delay, file), as pushed. The scripts give no
+                // delay.
+                let file = c.str(2).unwrap_or_default();
+                let mode = c.int(0);
                 if !file.is_empty() {
-                    spawn(
-                        self,
-                        BRT_BASE + slot as u32,
-                        14,
-                        Look::Picture {
-                            name: file,
-                            part: None,
-                        },
-                        vec![
-                            Key::new(t1)
-                                .show(true)
-                                .moving((0, 0), (0, -40))
-                                .fade(0, 128)
-                                .scaling((0.2, 0.2), (0.5, 0.5), (0.0, 0.0)),
-                            Key::new(t2)
-                                .moving((0, -40), (0, -80))
-                                .fade(128, 0)
-                                .scaling((0.5, 0.5), (1.0, 1.0), (0.0, 0.0)),
-                            Key::new(1).wait(wait_f).show(false),
-                            Key::jump(0),
-                        ],
-                        false,
-                    );
+                    self.breath(slot, file, mode);
                 }
                 vm.push(slot);
             }
@@ -445,149 +412,272 @@ impl Runtime {
         let kind = c.int(0);
         match c.sub {
             0 => {
-                let owner = FX_BASE + kind.max(0) as u32;
-                self.scene.effects.clear(owner);
-                match kind {
-                    0 => {
-                        spawn(
-                            self,
-                            owner,
-                            11,
-                            Look::Screen,
-                            vec![
-                                Key::new(1080).show(true).moving((0, 0), (-1280, 0)),
-                                Key::jump(0),
-                            ],
-                            false,
-                        );
-                    }
-                    1 => {
-                        spawn(
-                            self,
-                            owner,
-                            15,
-                            Look::Fill {
-                                color: [255, 255, 255, 255],
-                                w: 1280,
-                                h: 720,
-                            },
-                            vec![
-                                Key::new(4).show(true).fade(0, 64),
-                                Key::new(4).fade(64, 0),
-                                Key::jump(0),
-                            ],
-                            false,
-                        );
-                    }
-                    2 => {
-                        spawn(
-                            self,
-                            owner,
-                            14,
-                            Look::Screen,
-                            vec![
-                                Key::new(20).show(true).scaling(
-                                    (1.2, 1.2),
-                                    (1.2, 1.2),
-                                    (640.0, 360.0),
-                                ),
-                                Key::new(12).fade(255, 0).scaling(
-                                    (1.2, 1.2),
-                                    (1.0, 1.0),
-                                    (640.0, 360.0),
-                                ),
-                                Key::new(1).show(false),
-                            ],
-                            true,
-                        );
-                        return self.effect_wait();
-                    }
-                    3 => {
-                        spawn(
-                            self,
-                            owner,
-                            15,
-                            Look::Fill {
-                                color: [0, 0, 0, 255],
-                                w: 1280,
-                                h: 720,
-                            },
-                            vec![Key::new(16).show(true).fade(0, 220)],
-                            false,
-                        );
-                    }
-                    4 => {
-                        spawn(
-                            self,
-                            owner,
-                            14,
-                            Look::Fill {
-                                color: [255, 255, 255, 255],
-                                w: 1280,
-                                h: 720,
-                            },
-                            vec![
-                                Key::new(12).show(true).fade(0, 96),
-                                Key::new(12).fade(96, 0),
-                                Key::jump(0),
-                            ],
-                            false,
-                        );
-                    }
-                    5 => {
-                        spawn(
-                            self,
-                            owner,
-                            13,
-                            Look::Picture {
-                                name: "awa02.akb".into(),
-                                part: None,
-                            },
-                            vec![
-                                Key::new(180).show(true).moving((0, 0), (0, -120)),
-                                Key::jump(0),
-                            ],
-                            false,
-                        );
-                    }
-                    6 => {
-                        self.shinsou_fx.mask_layer6 = self.scene.layers.get(&6).cloned();
-                    }
-                    7 => {
-                        spawn(
-                            self,
-                            owner,
-                            12,
-                            Look::Screen,
-                            vec![
-                                Key::new(240).show(true).moving((0, 0), (-1280, 0)).scaling(
-                                    (2.0, 2.0),
-                                    (2.0, 2.0),
-                                    (0.0, 0.0),
-                                ),
-                                Key::jump(0),
-                            ],
-                            false,
-                        );
-                    }
-                    _ => return None,
+                if !self.screen_effect(kind) {
+                    return None;
+                }
+                // Kind 2 is a single zoom the script waits for.
+                if kind == 2 {
+                    return self.effect_wait();
                 }
             }
             1 => {
                 self.scene.effects.clear(FX_BASE + kind.max(0) as u32);
                 if kind == 6 {
-                    self.shinsou_fx.mask_layer6 = None;
+                    self.shinsou_fx.mask_on = false;
                 }
             }
             2 => {
                 for k in 0..=7u32 {
                     self.scene.effects.clear(FX_BASE + k);
                 }
-                self.shinsou_fx.mask_layer6 = None;
+                self.shinsou_fx.mask_on = false;
             }
             _ => return None,
         }
         self.done()
+    }
+
+    /// One `.brt` animation of `Game.1006` in a slot.
+    fn breath(&mut self, slot: i32, file: String, mode: i32) {
+        let (t1, t2, wait_f) = if mode == 1 {
+            (16, 32, 10)
+        } else {
+            (32, 64, 60)
+        };
+        spawn(
+            self,
+            BRT_BASE + slot as u32,
+            14,
+            Look::Picture {
+                name: file,
+                part: None,
+            },
+            vec![
+                Key::new(t1)
+                    .show(true)
+                    .moving((0, 0), (0, -40))
+                    .fade(0, 128)
+                    .scaling((0.2, 0.2), (0.5, 0.5), (0.0, 0.0)),
+                Key::new(t2)
+                    .moving((0, -40), (0, -80))
+                    .fade(128, 0)
+                    .scaling((0.5, 0.5), (1.0, 1.0), (0.0, 0.0)),
+                Key::new(1).wait(wait_f).show(false),
+                Key::jump(0),
+            ],
+            false,
+        );
+    }
+
+    /// Starts a kind of `Game.1008(0, kind)`; false for a kind it lacks.
+    fn screen_effect(&mut self, kind: i32) -> bool {
+        let owner = FX_BASE + kind.max(0) as u32;
+        self.scene.effects.clear(owner);
+        match kind {
+            0 => {
+                spawn(
+                    self,
+                    owner,
+                    11,
+                    Look::Screen,
+                    vec![
+                        Key::new(1080).show(true).moving((0, 0), (-1280, 0)),
+                        Key::jump(0),
+                    ],
+                    false,
+                );
+            }
+            1 => {
+                spawn(
+                    self,
+                    owner,
+                    15,
+                    Look::Fill {
+                        color: [255, 255, 255, 255],
+                        w: 1280,
+                        h: 720,
+                    },
+                    vec![
+                        Key::new(4).show(true).fade(0, 64),
+                        Key::new(4).fade(64, 0),
+                        Key::jump(0),
+                    ],
+                    false,
+                );
+            }
+            2 => {
+                spawn(
+                    self,
+                    owner,
+                    14,
+                    Look::Screen,
+                    vec![
+                        Key::new(20)
+                            .show(true)
+                            .scaling((1.2, 1.2), (1.2, 1.2), (640.0, 360.0)),
+                        Key::new(12)
+                            .fade(255, 0)
+                            .scaling((1.2, 1.2), (1.0, 1.0), (640.0, 360.0)),
+                        Key::new(1).show(false),
+                    ],
+                    true,
+                );
+            }
+            3 => {
+                spawn(
+                    self,
+                    owner,
+                    15,
+                    Look::Fill {
+                        color: [0, 0, 0, 255],
+                        w: 1280,
+                        h: 720,
+                    },
+                    vec![Key::new(16).show(true).fade(0, 220)],
+                    false,
+                );
+            }
+            4 => {
+                spawn(
+                    self,
+                    owner,
+                    14,
+                    Look::Fill {
+                        color: [255, 255, 255, 255],
+                        w: 1280,
+                        h: 720,
+                    },
+                    vec![
+                        Key::new(12).show(true).fade(0, 96),
+                        Key::new(12).fade(96, 0),
+                        Key::jump(0),
+                    ],
+                    false,
+                );
+            }
+            5 => {
+                spawn(
+                    self,
+                    owner,
+                    13,
+                    Look::Picture {
+                        name: "awa02.akb".into(),
+                        part: None,
+                    },
+                    vec![
+                        Key::new(180).show(true).moving((0, 0), (0, -120)),
+                        Key::jump(0),
+                    ],
+                    false,
+                );
+            }
+            6 => {
+                self.shinsou_fx.mask_on = true;
+            }
+            7 => {
+                spawn(
+                    self,
+                    owner,
+                    12,
+                    Look::Screen,
+                    vec![
+                        Key::new(240).show(true).moving((0, 0), (-1280, 0)).scaling(
+                            (2.0, 2.0),
+                            (2.0, 2.0),
+                            (0.0, 0.0),
+                        ),
+                        Key::jump(0),
+                    ],
+                    false,
+                );
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The tint of `Game.989`, going from one strength to another.
+    fn tint(&mut self, color: u32, from: u8, to: u8, frames: i32, wait: bool) {
+        let [_, r, g, b] = color.to_be_bytes();
+        self.scene.effects.clear(DIM);
+        spawn(
+            self,
+            DIM,
+            15,
+            Look::Fill {
+                color: [r, g, b, 255],
+                w: 1280,
+                h: 720,
+            },
+            vec![Key::new(frames).show(true).fade(from, to)],
+            wait,
+        );
+    }
+
+    /// Puts the effects that stay up back after a load. The scripts note
+    /// each one in the `Save` store and delete the note when it ends; the
+    /// library script's load function starts them again from the notes.
+    /// The effects' sprites are not saved, so the same is done here.
+    pub(crate) fn shinsou_load(&mut self, vm: &mut Vm) {
+        let note = |rt: &Runtime, table, key| rt.scene.store.record(table, key).map(<[_]>::to_vec);
+        let text = |v: &[Value]| v.first().and_then(Value::as_str).map(str::to_string);
+        let int = |v: &[Value], i: usize| v.get(i).map(Value::int).unwrap_or(0);
+        // Ten places for `.brt` animations. The scripts stop one by the
+        // number kept in byte 2000 and up, so that is written again.
+        for place in 0..10 {
+            let Some(v) = note(self, place, 99) else {
+                continue;
+            };
+            let slot = self.shinsou_fx.brt_next;
+            self.shinsou_fx.brt_next += 1;
+            if let Some(file) = text(&v).filter(|f| !f.is_empty()) {
+                self.breath(slot, file, int(&v, 2));
+            }
+            if let Some(byte) = vm.bytes.get_mut(2000 + place as usize) {
+                *byte = slot as u8;
+            }
+        }
+        // A sound effect (file, channel) plays again.
+        if let Some(v) = note(self, 0, 1) {
+            if let Some(file) = text(&v).filter(|f| !f.is_empty()) {
+                // A missing file must not stop the load.
+                let _ = self.play(Bus::Effect, Kind::Effect, int(&v, 1), &file);
+            }
+        }
+        if let Some(v) = note(self, 0, 100) {
+            let kind = int(&v, 0);
+            self.screen_effect(kind);
+        }
+        if let Some(v) = note(self, 0, 15) {
+            self.shinsou_fx.sketch_kind = Some(int(&v, 0));
+        }
+        if let Some(name) = note(self, 0, 16).and_then(|v| text(&v)) {
+            self.shinsou_fx.item_file = Some(name.clone());
+            let key = Key::new(1)
+                .show(true)
+                .moving((340, -13), (340, -13))
+                .scaling((0.75, 0.75), (0.75, 0.75), (0.0, 0.0));
+            let look = Look::Picture { name, part: None };
+            spawn(self, ITEM, 16, look, vec![key], false);
+        }
+        if let Some(name) = note(self, 0, 19).and_then(|v| text(&v)) {
+            self.shinsou_fx.table_file = Some(name.clone());
+            let key = Key::new(1).show(true).moving((320, 0), (320, 0));
+            let look = Look::Picture { name, part: None };
+            spawn(self, TABLE, 16, look, vec![key], false);
+        }
+        if note(self, 0, 23).is_some() && self.shinsou_fx.mask_on {
+            if let Some(name) = self.scene.layers.get(&3).cloned() {
+                let key = Key::new(1).show(true);
+                let look = Look::Picture { name, part: None };
+                spawn(self, FX_BASE + 6, 14, look, vec![key], false);
+            }
+        }
+        if let Some(v) = note(self, 0, 25) {
+            let (color, alpha) = (int(&v, 0) as u32, int(&v, 1).clamp(0, 255) as u8);
+            self.shinsou_fx.dim_alpha = alpha;
+            self.tint(color, alpha, alpha, 1, false);
+        }
     }
 
     /// `Game.992`: crossfade masked layer-3 image when `Game.1008(0, 6)` is active.
@@ -595,7 +685,7 @@ impl Runtime {
         if !matches!(c.sub, 0 | 1) {
             return None;
         }
-        if self.scene_skip() || self.shinsou_fx.mask_layer6.is_none() {
+        if self.scene_skip() || !self.shinsou_fx.mask_on {
             return self.done();
         }
         let owner = FX_BASE + 6;
@@ -640,8 +730,6 @@ impl Runtime {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use silky_vm::Value;
-
     /// `Game.1008(1, 3)` stops kind 3: the first value is the op.
     #[test]
     fn screen_effect_calls_take_the_op_first() {
@@ -670,6 +758,43 @@ mod tests {
         assert!(up(&rt));
         assert!(rt.shinsou_fx_cmd(&call(1)).is_some());
         assert!(!up(&rt));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A load starts what the scripts noted as staying up.
+    #[test]
+    fn noted_effects_come_back_after_a_load() {
+        let dir = std::env::temp_dir().join(format!("silky-fx-load-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("script.arc"),
+            silky_format::arc::build(&[("A.MES", b"")]),
+        )
+        .unwrap();
+        let game = silky_format::game::Game::open(&dir).unwrap();
+        let mut rt = Runtime::new(crate::Assets::new(game), crate::Config::default());
+        let mut vm = Vm::new(silky_format::mes::Profile::default());
+        // `Save.4(table, key, count, from)` of the values in `H`.
+        let mut note = |rt: &mut Runtime, table, key, values: &[Value]| {
+            for (i, v) in values.iter().enumerate() {
+                vm.set_h(i, v.clone());
+            }
+            let args = [table, key, values.len() as i32, 0].map(Value::Int);
+            rt.scene.store.records_call(&mut vm, 4, &args);
+        };
+        note(&mut rt, 1, 99, &[Value::Str("a.brt".into()), Value::Int(0)]);
+        note(&mut rt, 0, 100, &[Value::Int(3)]);
+        note(&mut rt, 0, 16, &[Value::Str("i.akb".into())]);
+        note(&mut rt, 0, 25, &[Value::Int(0), Value::Int(128)]);
+        vm.bytes.resize(3000, 0);
+        vm.bytes[2001] = 7;
+        rt.shinsou_load(&mut vm);
+        let mut owners: Vec<u32> = rt.scene.effects.sprites.iter().map(|s| s.owner).collect();
+        owners.sort_unstable();
+        assert_eq!(owners, [DIM, ITEM, FX_BASE + 3, BRT_BASE]);
+        assert_eq!(rt.shinsou_fx.dim_alpha, 128);
+        assert_eq!(rt.shinsou_fx.brt_next, 1);
+        assert_eq!(vm.var_b(2001), 0);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

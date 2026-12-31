@@ -355,13 +355,13 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `13.10(time, kind, slot)`、`13.11(time, dy, dx, slot)` | | Lunge and position shake motions | Read |
 | `13.12(alpha, ?, size, name, slot)` | | Creates a standing character with alpha | Read |
 | `14` | | Auto save point | Read |
-| `15.0(mode, param)`, `15.1` | | Adjusts music bus volume around ending staff rolls (`1` boosted music, `2` match effects); `15.1` restores settings | Read |
+| `15.0(param, mode)`, `15.1` | | Adjusts music bus volume around ending staff rolls (`1` boosted music, `2` match effects); `15.1` restores settings | Read |
 | `30` to `33` | -1 leaves extras; 0 to 11 a scene cell; 0 to 7 an ending cell | CG, scene, music and ending list screens (`Pause::ShinsouOmake`); the screen switches between the four tabs itself and also sets `g[19]` to the shown mode | Read |
 | `110` | 1 new game, 257 to 260 CG, scene, music, ending list | Title menu | Read |
 | `111` | | Reasoning board (`CReasoning01` to `CReasoning10`), subs 0 to 14, of which 0 to 4 are carried out, 5 to 9 do nothing in the program and 10 to 14 (board animations) are not done; all ten chapters implemented (`reasoning.rs`, `reasoning_data.rs`), including Chapters 6–7 question-collection / IME & word-slot input and keyboard arrow-key focus navigation | Read |
 | `113` | 0 cancel, else `page * 256 + 1 + row` | `CPhoneSelect` phone call-log picker (`phone_m_p.akb`, `phone_sel.area`): page 0 received (rows 0 to 6) / page 1 made (rows 0 to 9); over scene and under message window | Read |
 | `114` | | `CLogo` title logo card after the OP movie: draws `titlelogo.akb` part (64, 32, 725, 188) at (259, 245), stops music, closes on its own | Read |
-| `989` | | Full-screen colour tint/dim overlay (`0`/`1` clear, `2` fade over 32 frames); skipped when `/Config/SceneSkip` is 1 | Read |
+| `989` | | Full-screen colour tint/dim overlay (`0`/`1` clear, `2(strength, colour)` fade over 32 frames); skipped when `/Config/SceneSkip` is 1 | Read |
 | `990(chapter)` | | Chapter eyecatch (`CCatch`): letterbox bars + `eyecatch_p.akb` slide, 2 s hold, auto-close or dismiss; skipped when `/Config/SceneSkip` is 1 | Read |
 | `991(ending)` | 0 finished, 1 cut short | Ending staff roll (endings 0 to 7, `staff.rs`), with ending 6 extra scroll layers, outro logo fade, and `g[55]` skip lock | Read |
 | `992` | | Masked layer-3 crossfade (`0` in, `1` out) when `1008(0, 6)` is active; skipped when `/Config/SceneSkip` is 1 | Read |
@@ -371,7 +371,7 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `996` | | Key-hit wait prompt (`CKeyHit`): darkens to alpha 174 and waits for click/key; skipped when `/Config/SceneSkip` is 1 | Read |
 | `997` | | Movement table cut-in panel (`0` load, `1` clear, `2` slide in, `3` slide out, `4` crossfade) | Read |
 | `998` | | 2× zoom horizontal pan with fade-in and fade-out; skipped when `/Config/SceneSkip` is 1 | Read |
-| `999(file, mode)` | | Tall CG scroll (`ev2101`–`2103.akb`) over 64 frames; sets background | Read |
+| `999(mode, file)` | | Tall CG scroll (`ev2101`–`2103.akb`) over 64 frames; sets background | Read |
 | `1000` | | Item cut-in panel at 0.75× scale (`0` load, `1` clear, `2` slide in, `3` slide out) | Read |
 | `1001` | | Sketch-in panel sequence lifecycle (`CSketchIn01`–`06`) | Read |
 | `1002.0` | | Whiteout over 180 frames; skipped when `/Config/SceneSkip` is 1 | Read |
@@ -379,6 +379,8 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `1005` | | 1.2× zoom and white flash, fading back over 16 frames; skipped when `/Config/SceneSkip` is 1 | Read |
 | `1006` | slot id for `1006.0` | Looping breath sprite animations (`.brt`, `0` start, `1` stop, `10` keep, `11` clear all) | Read |
 | `1007.0(file)`, `1007.1` | | Voice-synced `.vo` pictures (792-byte records); skipped when `/Config/SceneSkip` is 1 | Read |
-| `1008(op, kind)` | | Background/screen effect kinds 0 to 7 (op `0` start, `1` stop, `2` clear all); every op is skipped when `/Config/SceneSkip` is 1 | Read |
+| `1008(kind, op)` | | Background/screen effect kinds 0 to 7 (op `0` start, `1` stop, `2` clear all); every op is skipped when `/Config/SceneSkip` is 1 | Read |
 | `1009` | 1 or 0 | Asks whether `/Config/SceneSkip` is active | Read |
+
+Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5` and `Save.6` keep and give back records of the script's `H` variables. The scripts note each effect that stays up this way, and the library script starts them again after a load.
 | `960`, `1003`, `1010`, `1011` | | Extras, engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass; `960.1` and `960.4` give a result, not done (reported, 0) | Read |

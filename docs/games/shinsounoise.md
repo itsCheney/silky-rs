@@ -29,6 +29,7 @@ What a bullet does not call compared has not been compared with the original.
 - Message window: `message_p.akb`, or `message_sinsou_p.akb` for inner voices. It is drawn at half opacity (`/Config/MesWnd/Alpha` 50) with blue (`/Config/MesWnd/Blue` 50) added in the normal window only. Click areas are in `mes_open.area`; the executable's tooltips name the buttons.
 - Settings are the runtime's `Settings`, with this program's defaults. Voice volume goes by character (`sn_a` to `sn_h`, `sn_v`, `sn_w`, and `sn_i` for the inner voice). The 清川ひかり row of the sound page opens with byte 1000.
 - Extras unlocks: tabs by bytes 3002 plus the tab; scenes 3101 to 3112; music 3050 plus the track (39 tracks); ending cards by bytes 1003, 1002, 1004 to 1009. The CG viewer keys pure green out of event difference layers. The current tab is kept in `g[19]`.
+- A load starts the effects that stay up again (tint, breath animations, the looping screen effect, the item and table panels) from the notes the scripts keep in the `Save` store, as the library script does in the original. The original slides the two panels in again; the runtime puts them up at once. Read from the scripts, not compared.
 - The reasoning boards write `g[13]`, `g[15]`, `g[16]`, `g[17]` and `g[21]`. Free text is limited to 20 Shift-JIS bytes.
 
 ## Not done yet

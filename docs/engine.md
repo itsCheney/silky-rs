@@ -74,7 +74,7 @@ A later engine, "eomaia" by EXNOA, keeps the archive format and most of the byte
 | 24 | OneMes | The one-line message is not done; some games accept its set-up calls |
 | 25 | Xml | Reads and writes the settings the original keeps in its XML file |
 | 26 | Ui | Waits and per-frame polls |
-| 27 | Save | The store of variables the scripts rebuild the scene from after a load: `2 (table, key, default)` reads, `4 (table, key, value, 0)` writes, `5 (table, key)` and `6 (key)` delete (from one table, from all). Kept in the scene so saves hold it; the runtime also saves the scene itself. The two バタフライシーカー games keep records of string variables instead. Done in all games except きまぐれテンプテーション2 and 同級生 Remake |
+| 27 | Save | The store of variables the scripts rebuild the scene from after a load: `2 (table, key, default)` reads, `4 (table, key, value, 0)` writes, `5 (table, key)` and `6 (key)` delete (from one table, from all). Kept in the scene so saves hold it; the runtime also saves the scene itself. The two バタフライシーカー games and シンソウノイズ keep records of string variables instead. Done in all games except きまぐれテンプテーション2 and 同級生 Remake |
 | 28 | Wait | `0 (flag, milliseconds)` waits that long; a click or skip does not cut it short. Done in なないろリンカネーション |
 | 29 | Game | Per game, see [game-commands.md](game-commands.md) |
 
