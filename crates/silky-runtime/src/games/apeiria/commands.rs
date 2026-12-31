@@ -139,9 +139,9 @@ impl Runtime {
     /// `Game.993`: 0 sets the shake up, 2 (kind) takes a copy of the
     /// picture and picks its steps, 3 starts the copy shaking, 1 stops it.
     /// With the scene skip setting on only 1 does anything.
-    fn apeiria_quake(&mut self, c: &Call) {
-        if c.sub != 1 && self.scene_skip() {
-            return;
+    fn apeiria_quake(&mut self, c: &Call) -> bool {
+        if matches!(c.sub, 0 | 2 | 3) && self.scene_skip() {
+            return true;
         }
         match c.sub {
             0 => self.quake_mode = 0,
@@ -158,8 +158,9 @@ impl Runtime {
                 self.scene.quake_ghost = None;
                 self.scene.quake_at = (0, 0);
             }
-            _ => {}
+            _ => return false,
         }
+        true
     }
 
     fn quake_steps_of(&self) -> [(i32, i32); 8] {
@@ -209,14 +210,16 @@ impl Runtime {
             // (a, b, file) returns a timer, 1 stops one, 10 restarts one,
             // 11 drops them all; only the library script uses
             // them, around screens this runtime draws itself.
-            TIMERS => {
+            TIMERS if matches!(c.sub, 0 | 1 | 10 | 11) => {
                 if c.sub == 0 {
                     vm.push(0);
                 }
                 self.done()
             }
             QUAKE => {
-                self.apeiria_quake(c);
+                if !self.apeiria_quake(c) {
+                    return None;
+                }
                 self.done()
             }
             // (): the screen zooms to 120% and flashes white, then fades
@@ -242,7 +245,9 @@ impl Runtime {
                     }
                 }
                 self.sync_title();
-                super::effects::screen_effect(&mut self.scene.effects, c.sub, &ints, &strs);
+                if !super::effects::screen_effect(&mut self.scene.effects, c.sub, &ints, &strs) {
+                    return None;
+                }
                 self.effect_wait()
             }
             // Subs above 4 do nothing and do not wait.
@@ -251,11 +256,15 @@ impl Runtime {
                 self.sync_title();
                 // The executable takes the arguments last pushed first.
                 let ints: Vec<i32> = c.args.iter().rev().map(|v| v.int()).collect();
-                super::effects::attack(&mut self.scene.effects, c.sub, &ints);
+                if !super::effects::attack(&mut self.scene.effects, c.sub, &ints) {
+                    return None;
+                }
                 self.effect_wait()
             }
             1000 => {
-                super::effects::sprite_anime(&mut self.scene.effects, c.sub);
+                if !super::effects::sprite_anime(&mut self.scene.effects, c.sub) {
+                    return None;
+                }
                 self.done()
             }
             1002 => {
@@ -269,7 +278,7 @@ impl Runtime {
                     }
                 }
                 let effects = &mut self.scene.effects;
-                if let Some(cover) = super::effects::spell(effects, c.sub, &ints, &strs) {
+                if let Some(cover) = super::effects::spell(effects, c.sub, &ints, &strs).ok()? {
                     self.scene.cover = cover;
                 }
                 self.effect_wait()
@@ -328,7 +337,7 @@ impl Runtime {
             // Sub 0 (mode): the mail forward screen, a selection over the
             // mails listed; returns the mail picked. Sub 1 draws the list
             // into the background, without a selection.
-            1016 => {
+            1016 if matches!(c.sub, 0 | 1) => {
                 if c.sub == 0 {
                     let ms = self.scene.mail_select.get_or_insert_with(Default::default);
                     ms.mode = c.int(0);

@@ -559,6 +559,14 @@ impl Runtime {
         Some(Ok(Flow::Yield))
     }
 
+    /// Reports a call of a command that a game numbers its own way, so
+    /// that the code it shares with another game does not answer it.
+    pub(crate) fn unknown_call(&mut self, vm: &mut Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        let name = format!("Game.{}.{}", c.command, c.sub);
+        self.skip(name, vm, GAME, c.command);
+        Some(Ok(Flow::Continue))
+    }
+
     /// The common set of `Game` commands. `None` for the others.
     fn common_game(&mut self, vm: &mut Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
         let (command, sub) = (c.command, c.sub);
@@ -876,5 +884,67 @@ mod tests {
         // Names with no number are all the same character.
         assert_eq!(id("ch08_02_03.akb"), id("ch11_01_00.akb"));
         assert_ne!(id("ch01_01_00.akb"), id("ch02_01_00.akb"));
+    }
+}
+
+#[cfg(test)]
+mod unknown_sub_tests {
+    use crate::{Assets, Config, Runtime};
+    use silky_vm::Vm;
+
+    /// The calls left unhandled after `calls` (command, sub) of the game
+    /// whose program is `exe`.
+    fn unhandled(exe: &str, calls: &[(i32, i32)]) -> Vec<String> {
+        let dir = std::env::temp_dir().join(format!("silky-sub-{exe}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = silky_format::arc::build(&[("A.MES", b"")]);
+        std::fs::write(dir.join("script.arc"), script).unwrap();
+        std::fs::write(dir.join(exe), b"MZ").unwrap();
+        let game = silky_format::game::Game::open(&dir).unwrap();
+        let mut rt = Runtime::new(Assets::new(game), Config::default());
+        let mut vm = Vm::new(silky_format::mes::Profile::default());
+        for &(command, sub) in calls {
+            vm.push(sub);
+            vm.push(command);
+            rt.game(&mut vm).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        rt.unhandled.keys().cloned().collect()
+    }
+
+    #[test]
+    fn apeiria_reports_subs_it_does_not_know() {
+        let commands = [993, 998, 1000, 1001, 1002, 1006, 1016];
+        let calls: Vec<_> = commands.iter().map(|&c| (c, 99)).collect();
+        let mut want: Vec<_> = commands.iter().map(|c| format!("Game.{c}.99")).collect();
+        want.sort();
+        let mut got = unhandled("apeiria.exe", &calls);
+        got.sort();
+        // 998 does nothing for every sub above 4.
+        want.retain(|n| n != "Game.998.99");
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn kimaten1_reports_subs_it_does_not_know() {
+        let commands = [44, 999, 1001, 1002, 1006, 1007];
+        let calls: Vec<_> = commands.iter().map(|&c| (c, 99)).collect();
+        let mut want: Vec<_> = commands.iter().map(|c| format!("Game.{c}.99")).collect();
+        want.sort();
+        let mut got = unhandled("kimaten.exe", &calls);
+        got.sort();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn kotonatsu_and_kanoseka_do_not_borrow_apeirias_effects() {
+        // Subs that 景の海のアペイリア's effects of these numbers know.
+        let calls = [(1001, 5), (1002, 10)];
+        for exe in ["kotonatsu.exe", "kanoseka.exe"] {
+            let mut got = unhandled(exe, &calls);
+            got.sort();
+            assert_eq!(got, ["Game.1001.5", "Game.1002.10"], "{exe}");
+        }
     }
 }

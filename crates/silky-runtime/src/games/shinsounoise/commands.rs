@@ -466,7 +466,6 @@ impl Runtime {
             (9, 2) => {
                 scene.figures.set_side(c.int(1), c.int(0));
             }
-            (9, _) => {}
             _ => return None,
         }
         self.done()

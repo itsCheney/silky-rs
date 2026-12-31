@@ -20,8 +20,9 @@ impl Runtime {
             (33, _, _) => self.kanoseka_letters(c),
             (989, _, _) => self.kanoseka_spiral(c),
             (990, _, _) => self.kanoseka_staff(vm, c),
-            (1001, _, _) => self.kanoseka_screen(c),
-            (1002, _, _) => self.kanoseka_effect(c),
+            // Apeiria's effects of the same numbers are not this game's.
+            (1001, _, _) => self.kanoseka_screen(c).or_else(|| self.unknown_call(vm, c)),
+            (1002, _, _) => self.kanoseka_effect(c).or_else(|| self.unknown_call(vm, c)),
             (1005, _, _) => self.kanoseka_flush(c),
             // Sub 12 is sub 1, a layer of the picture, under another number.
             (cmd::PICTURE, 12, 3) => {

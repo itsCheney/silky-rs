@@ -790,7 +790,7 @@ mod slot {
 
 /// `Game.1001` (`sub`, arguments): screen effects of spells and attacks.
 /// The script waits while [`Stage::blocking_ms`] says.
-pub fn screen_effect(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) {
+pub fn screen_effect(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) -> bool {
     const O: u32 = SCREEN_EFFECT;
     let mut b = Build::new(st, O);
     let casa = b.st.casablanca;
@@ -839,7 +839,7 @@ pub fn screen_effect(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) {
                                 };
                             }
                         }
-                        return;
+                        return true;
                     }
                 }
             }
@@ -1039,7 +1039,7 @@ pub fn screen_effect(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) {
                         *mode = 3;
                         *count = 0;
                         *next_amp = next;
-                        return;
+                        return true;
                     }
                 }
             }
@@ -1138,9 +1138,10 @@ pub fn screen_effect(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) {
             b.st.clear(O);
             b.st.slots.retain(|k, _| k.0 != O);
         }
-        _ => {}
+        _ => return false,
     }
     b.done();
+    true
 }
 
 /// `Game.1002` (`sub`, numbers, words): spells, each played to its end
@@ -1149,8 +1150,13 @@ pub fn screen_effect(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) {
 /// sprite ends; a screen left covered in a colour (spell 0, an
 /// increasing spell 1) is a sprite over everything. Both stay until the
 /// background changes. Gives back `Some(None)` when the screen is no longer
-/// covered.
-pub fn spell(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) -> Option<Option<u32>> {
+/// covered, or an error for a sub it does not know.
+pub fn spell(
+    st: &mut Stage,
+    sub: i32,
+    ints: &[i32],
+    strs: &[String],
+) -> Result<Option<Option<u32>>, ()> {
     const O: u32 = SPELL;
     let arg = |k: usize| ints.get(k).copied().unwrap_or(0);
     let mut cover = None;
@@ -1357,15 +1363,15 @@ pub fn spell(st: &mut Stage, sub: i32, ints: &[i32], strs: &[String]) -> Option<
             );
             b.remove(&[s0, s1, s2]);
         }
-        _ => {}
+        _ => return Err(()),
     }
     b.done();
-    cover
+    Ok(cover)
 }
 
 /// `Game.1000` (`sub`): 0 puts up the specks of light of the title of a
 /// log-in scene, 1 sets all of them going, 2 takes them off.
-pub fn sprite_anime(st: &mut Stage, sub: i32) {
+pub fn sprite_anime(st: &mut Stage, sub: i32) -> bool {
     const O: u32 = SPRITE_ANIME;
     match sub {
         0 => {
@@ -1413,14 +1419,15 @@ pub fn sprite_anime(st: &mut Stage, sub: i32) {
             st.clear(O);
             st.slots.retain(|k, _| k.0 != O);
         }
-        _ => {}
+        _ => return false,
     }
+    true
 }
 
 /// `Game.998` (`sub`, arguments): attacks. Sub 0 (kind, ...) plays one
 /// and waits for it; 1 (number, kind, ...) builds one, 2 (number) starts
 /// it without waiting, 3 (number) takes it off, 4 takes all off.
-pub fn attack(st: &mut Stage, sub: i32, ints: &[i32]) {
+pub fn attack(st: &mut Stage, sub: i32, ints: &[i32]) -> bool {
     const O: u32 = ATTACK;
     let arg = |k: usize| ints.get(k).copied().unwrap_or(0);
     match sub {
@@ -1462,8 +1469,9 @@ pub fn attack(st: &mut Stage, sub: i32, ints: &[i32]) {
             st.sets.retain(|k, _| k.0 != O);
             st.slots.retain(|k, _| k.0 != O);
         }
-        _ => {}
+        _ => return false,
     }
+    true
 }
 
 /// Takes off a built attack.
@@ -2480,23 +2488,23 @@ mod paint_tests {
     #[test]
     fn spells_paint_the_background_and_leave_no_sprite() {
         let mut st = Stage::default();
-        spell(&mut st, 4, &[], &[]);
+        spell(&mut st, 4, &[], &[]).unwrap();
         assert_eq!(painted(&mut st), [Paint::Fill(0x3b010c)]);
         assert!(st.sprites.is_empty());
 
         // Spells 0 and 1 leave a cover sprite until the background
         // changes.
-        spell(&mut st, 0, &[], &[]);
+        spell(&mut st, 0, &[], &[]).unwrap();
         assert!(painted(&mut st).is_empty());
         assert_eq!(st.sprites.len(), 1);
-        spell(&mut st, 1, &[1, 64, 10], &[]);
+        spell(&mut st, 1, &[1, 64, 10], &[]).unwrap();
         assert!(painted(&mut st).is_empty());
         assert_eq!(st.sprites.len(), 2);
         st.background_changed();
         assert!(st.sprites.is_empty());
 
         // Coming back from black draws nothing.
-        spell(&mut st, 1, &[64, 1, 10], &[]);
+        spell(&mut st, 1, &[64, 1, 10], &[]).unwrap();
         assert!(painted(&mut st).is_empty());
     }
 
@@ -2504,7 +2512,7 @@ mod paint_tests {
     fn spell_six_paints_its_second_picture() {
         let mut st = Stage::default();
         let strs = ["a.akb".to_string(), "b.akb".to_string()];
-        spell(&mut st, 6, &[640, 360, 10], &strs);
+        spell(&mut st, 6, &[640, 360, 10], &strs).unwrap();
         assert_eq!(painted(&mut st), [Paint::Picture("b.akb".into())]);
         assert!(st.sprites.is_empty());
     }

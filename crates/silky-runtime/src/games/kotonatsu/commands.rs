@@ -38,7 +38,11 @@ impl Runtime {
                 None
             }
             LIBRETTO => self.libretto(vm, c),
-            PULSE | MOSAIC | 2010..=2013 => self.kotonatsu_effect(vm, c),
+            // Apeiria's effects of the same numbers are not this game's.
+            PULSE | MOSAIC => self
+                .kotonatsu_effect(vm, c)
+                .or_else(|| self.unknown_call(vm, c)),
+            2010..=2013 => self.kotonatsu_effect(vm, c),
             SEQUENCE => self.sequence(vm, c),
             STAFF => self.kotonatsu_staff(vm, c),
             _ => None,

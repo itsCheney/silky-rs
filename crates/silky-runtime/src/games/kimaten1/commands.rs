@@ -269,7 +269,7 @@ impl Runtime {
                     (2, _) => self.k1_notices.clear(),
                     (3, _) => self.k1_notices.clear_queue(),
                     (4, _) => vm.push(self.k1_notices.busy() as i32),
-                    _ => {}
+                    _ => return None,
                 }
                 self.done()
             }
@@ -319,13 +319,15 @@ impl Runtime {
             // 2 shows it and 3 puts it away at once.
             999 => {
                 let bg = self.scene.background.clone();
-                effects::overlay(&mut self.scene.effects, sub, bg.as_deref());
+                if !effects::overlay(&mut self.scene.effects, sub, bg.as_deref()) {
+                    return None;
+                }
                 self.k1_block(0);
                 self.k1_done()
             }
             // A looping screen effect (soot, a waving screen, ...): the
             // type is under the action (0 starts it, 1 and 2 stop it).
-            1001 => {
+            1001 if matches!(sub, 0..=2) => {
                 if !self.scene_skip() {
                     let ty = args.first().map(Value::int).unwrap_or(0);
                     let bg = self.scene.background.clone();
@@ -338,7 +340,7 @@ impl Runtime {
                 self.k1_done()
             }
             // The quick flashes and fades; the script waits for them.
-            1002 => {
+            1002 if matches!(sub, 1..=6) => {
                 if !self.scene_skip() {
                     let arg = args.first().map(Value::int).unwrap_or(0);
                     let bg = self.scene.background.clone();
@@ -382,7 +384,7 @@ impl Runtime {
             // (file): E-mote models change a set time into the voice line
             // (see [`super::vo`]). The story never ends the list with sub
             // 1; it drops what is left.
-            1007 => {
+            1007 if matches!(sub, 0 | 1) => {
                 self.vo_steps = match (sub, args.first().and_then(Value::as_str)) {
                     (0, Some(file)) => self
                         .assets
@@ -397,6 +399,7 @@ impl Runtime {
                 vm.push(0);
                 self.done()
             }
+            1006 if sub == 11 => self.done(),
             1009 => {
                 vm.push(0);
                 self.done()
@@ -407,7 +410,7 @@ impl Runtime {
             // one fixed method of the game object, whatever the script
             // passes) and only the library function that starts the
             // screen-skip setup uses it.
-            1003 | 1006 | 1010 | 1011 | 10008 | 10009 => self.done(),
+            1003 | 1010 | 1011 | 10008 | 10009 => self.done(),
             35 if sub == 2 => self.done(),
             CHARACTER if matches!(sub, 5 | 6 | 8 | 9 | 11 | 12) => self.done(),
             _ => None,

@@ -193,7 +193,7 @@ pub fn strip(st: &mut Stage, background: &str, a: [i32; 7]) -> u64 {
 /// `Game.999`: a picture over the screen. 0 takes the picture on screen
 /// (`background`) and fades it in over 8 frames, 1 fades it out over 8 and
 /// puts it away, 2 shows it at once, 3 puts it away at once.
-pub fn overlay(st: &mut Stage, sub: i32, background: Option<&str>) {
+pub fn overlay(st: &mut Stage, sub: i32, background: Option<&str>) -> bool {
     const FRAMES: i32 = 8;
     let sprite = |st: &mut Stage, name: &str| {
         let id = st.id();
@@ -203,7 +203,7 @@ pub fn overlay(st: &mut Stage, sub: i32, background: Option<&str>) {
         0 | 2 => {
             st.clear(OVERLAY);
             let Some(name) = background else {
-                return;
+                return true;
             };
             let s = sprite(st, name);
             let mut p = Play::new(st);
@@ -224,7 +224,7 @@ pub fn overlay(st: &mut Stage, sub: i32, background: Option<&str>) {
                 .map(|s| s.id)
                 .collect();
             if ids.is_empty() {
-                return;
+                return true;
             }
             let mut p = Play::new(st);
             let keys = vec![Key::new(FRAMES).show(false).fade(255, 0)];
@@ -233,8 +233,10 @@ pub fn overlay(st: &mut Stage, sub: i32, background: Option<&str>) {
             p.remove(ids);
             p.done();
         }
-        _ => st.clear(OVERLAY),
+        3 => st.clear(OVERLAY),
+        _ => return false,
     }
+    true
 }
 
 /// Cell `n` of the evidence sheet: three to a row from 624 down.
