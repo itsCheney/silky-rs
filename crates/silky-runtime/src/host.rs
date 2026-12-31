@@ -112,6 +112,10 @@ pub struct SaveState {
     /// シンソウノイズ: the reasoning board that was made, shown or not.
     #[serde(default)]
     pub reasoning: Option<crate::games::shinsounoise::reasoning::ReasoningState>,
+    /// 景の海のアペイリア and the games on its code: the CG picture being
+    /// put together. Older saves lack it.
+    #[serde(default)]
+    pub cg: Option<crate::games::apeiria::omake::CgPicture>,
 }
 
 #[derive(Debug, Clone)]
@@ -809,6 +813,7 @@ impl Runtime {
                 }),
             at_panel: matches!(self.panel, Some(crate::games::doukyuusei::Panel::Town)),
             reasoning: self.shinsou_reasoning.clone(),
+            cg: Some(self.cg_track.picture().clone()),
         }
     }
 
@@ -834,6 +839,14 @@ impl Runtime {
             None => None,
         };
         self.scene = state.scene;
+        self.drop_follow_up();
+        if let Some(battle) = &mut self.scene.panels.battle {
+            battle.forget_clock();
+        }
+        match state.cg {
+            Some(picture) => self.cg_track.restore(picture),
+            None => self.cg_track_from_scene(),
+        }
         self.last_text = state.last_text;
         // The map is built again from what the scripts set up, as the
         // original's load does; the view is drawn from the byte variables
@@ -882,6 +895,24 @@ impl Runtime {
         Ok(())
     }
 
+    /// Forgets the second step of an effect, and what only that step
+    /// would have cleared.
+    fn drop_follow_up(&mut self) {
+        self.then = None;
+        self.roll_locked = false;
+        self.roll_cut = false;
+    }
+
+    /// The CG picture of a save that did not keep it, as far as the scene
+    /// shows it.
+    fn cg_track_from_scene(&mut self) {
+        let background = self.scene.background.as_deref().unwrap_or_default();
+        self.cg_track.set_background(background);
+        for (&slot, name) in &self.scene.overlays {
+            self.cg_track.set_layer(slot, name);
+        }
+    }
+
     /// Stops all sound.
     pub fn stop_sound(&mut self) {
         for bus in [Bus::Music, Bus::Effect, Bus::HEffect, Bus::Voice] {
@@ -898,6 +929,8 @@ impl Runtime {
         self.town = None;
         self.panel = None;
         self.pause = None;
+        self.drop_follow_up();
+        self.cg_track.restore(Default::default());
         self.last_text = None;
         self.option_count = 0;
         self.choices.clear();

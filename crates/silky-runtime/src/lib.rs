@@ -25,6 +25,8 @@ pub mod emote;
 pub mod flag;
 pub mod games;
 mod host;
+#[cfg(test)]
+mod leftover_tests;
 pub mod menus;
 pub mod movie;
 #[cfg(feature = "ffmpeg")]

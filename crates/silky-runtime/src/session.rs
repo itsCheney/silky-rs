@@ -569,6 +569,7 @@ impl Session {
         self.ui = Ui {
             has_saves: true,
             waiting: true,
+            clock: self.ui.clock,
             ..Ui::default()
         };
         self.k1_take_kept();
@@ -660,6 +661,9 @@ impl Session {
         self.skip_to_choice = false;
         self.ui = Ui {
             has_saves: self.ui.has_saves,
+            // The clock runs on: notices and the system data write are
+            // timed against it.
+            clock: self.ui.clock,
             ..Ui::default()
         };
         self.k1_take_kept();

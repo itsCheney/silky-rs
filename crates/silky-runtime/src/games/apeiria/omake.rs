@@ -564,6 +564,14 @@ fn music_percent(t: &Tables, bytes: &[u8]) -> u32 {
 #[derive(Debug, Clone)]
 pub struct CgTrack {
     t: &'static Tables,
+    picture: CgPicture,
+}
+
+/// The CG picture being put together. It is kept in saves: a later call
+/// changes one layer of it, and some calls set it for the CG mode alone,
+/// so the scene does not tell what it holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CgPicture {
     background: String,
     layers: [String; 7],
 }
@@ -583,26 +591,33 @@ impl CgTrack {
     pub fn new(t: &'static Tables) -> Self {
         Self {
             t,
-            background: String::new(),
-            layers: Default::default(),
+            picture: CgPicture::default(),
         }
+    }
+
+    pub fn picture(&self) -> &CgPicture {
+        &self.picture
+    }
+
+    pub fn restore(&mut self, picture: CgPicture) {
+        self.picture = picture;
     }
 
     /// A new background; its layers go.
     pub fn set_background(&mut self, name: &str) {
         let n = norm(name);
-        self.background = if self.t.cg_prefixes.iter().any(|p| n.starts_with(p)) {
+        self.picture.background = if self.t.cg_prefixes.iter().any(|p| n.starts_with(p)) {
             n
         } else {
             String::new()
         };
-        self.layers = Default::default();
+        self.picture.layers = Default::default();
     }
 
     pub fn set_layer(&mut self, slot: i32, name: &str) {
         if let Some(l) = usize::try_from(slot)
             .ok()
-            .and_then(|s| self.layers.get_mut(s))
+            .and_then(|s| self.picture.layers.get_mut(s))
         {
             *l = norm(name);
         }
@@ -610,18 +625,22 @@ impl CgTrack {
 
     /// The screen is shown: marks its picture seen if it is a CG.
     pub fn shown(&self, vm: &mut Vm) {
-        if self.background.is_empty() {
+        let CgPicture {
+            background,
+            layers: slots,
+        } = &self.picture;
+        if background.is_empty() {
             return;
         }
         vm.set_var_b(CG_ANY, 1);
-        let filled = self.layers.iter().filter(|l| !l.is_empty());
+        let filled = slots.iter().filter(|l| !l.is_empty());
         let layers: Vec<&str> = filled.map(String::as_str).collect();
-        let gap = self.layers.iter().take(layers.len()).any(String::is_empty);
+        let gap = slots.iter().take(layers.len()).any(String::is_empty);
         if gap && !self.t.cg_close_gaps {
             return;
         }
         let Some(i) = self.t.cg_images.iter().position(|row| {
-            row[0] == self.background
+            row[0] == *background
                 && row.len() == layers.len() + 1
                 && row[1..].iter().zip(&layers).all(|(a, b)| a == b)
         }) else {

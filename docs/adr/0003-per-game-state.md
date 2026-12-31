@@ -87,7 +87,7 @@ Whether the original marks the picture in the `cg_track` case has not been check
 ## Steps
 
 1. Fix the clock and `then`, with their tests.
-2. Rebuild `cg_track` from the scene after a load.
+2. Keep what `cg_track` holds in saves, as one more field that older saves lack. The scene does not tell it, since some calls set it for the CG mode alone.
 3. Add `Play` and move the fields that `reset` already clears.
 4. Move the other fields in small groups, deciding for each whether it outlives a reset.
 5. Do the same for `Session`.

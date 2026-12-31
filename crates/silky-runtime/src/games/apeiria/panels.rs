@@ -1319,6 +1319,18 @@ pub struct Drain {
     pub next: Option<u64>,
 }
 
+impl Battle {
+    /// After a load: the saved times are of the clock at the save. Changes
+    /// go on from where they were, and a queued wait ends.
+    pub fn forget_clock(&mut self) {
+        self.frame = None;
+        self.waits = [None; 5];
+        for d in &mut self.drains {
+            d.next = None;
+        }
+    }
+}
+
 impl Default for Battle {
     fn default() -> Self {
         Battle {
