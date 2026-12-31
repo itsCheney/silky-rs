@@ -36,6 +36,8 @@ Never handle a call just to make it go away. A call that really needs nothing (a
 
 With the story running to its endings, do what the player sees around it: effects, the title menu, the message window, the save, load, settings and backlog screens, the extras (CG, scene and music modes) and the staff roll. Compare them with screenshots of the original, and the engine calls with a trace of it (see [trace.md](trace.md)).
 
+A screen or a pause of this game alone stays in its module. Give the module a `Screen` enum (and a `Pause` enum if it needs more than one pause), add it to `GameScreen` or `GamePause` in `games/mod.rs`, and fill in the matches there for what the screen does with input, time and drawing. `session.rs`, `screens.rs` and `host.rs` do not change. See [ADR 1](adr/0001-per-game-pauses-and-screens.md).
+
 ## 5. Its page
 
 Add `docs/games/<game>.md` and its Chinese copy: the build tested, the SHA-256 of its program file, what works and what is left, and the executable addresses behind what was read from it. Add the game to [games.md](games.md). Game data never goes into the repository; tests build their small files in code.

@@ -36,6 +36,8 @@ silky-run snap <游戏目录> --out snaps --font <字体> --lines 0,10,100
 
 剧情能走到各个结局后，再做剧情以外玩家看到的部分：特效、标题菜单、对话框、存档、读档、设置和回想画面、鉴赏（CG、场景和音乐）以及制作人员名单。画面与原版截图对照，引擎调用与原版的调用记录对照（见 [trace.zh-CN.md](trace.zh-CN.md)）。
 
+只属于这款游戏的画面或暂停留在它自己的模块里。在模块中定义 `Screen` 枚举（需要不止一种暂停时再定义 `Pause` 枚举），把它加进 `games/mod.rs` 的 `GameScreen` 或 `GamePause`，并在那里的 `match` 中写明这个画面如何处理输入、时间和绘制。`session.rs`、`screens.rs` 和 `host.rs` 不用改。见 [ADR 1](adr/0001-per-game-pauses-and-screens.md)。
+
 ## 5. 它的页面
 
 加入 `docs/games/<游戏>.md` 及其中文版：测试的版本、程序文件的 SHA-256、哪些能用、还剩什么，以及从可执行文件读出的内容所在的地址。在 [games.zh-CN.md](games.zh-CN.md) 中加入这款游戏。游戏数据不进入仓库；测试在代码中构造小文件。

@@ -11,7 +11,7 @@ A script calls the engine with `native`: it pushes the arguments, a sub command 
 So the code is split in two:
 
 - The engine classes are in `crates/silky-runtime/src/host.rs` and the modules it uses (sprites, screens, sound, saves, the engine screens). They follow the engine as the executables show it, so that a game not tested yet can use them.
-- Each game's own part is in `crates/silky-runtime/src/games/<game>/`: its `Game` commands, its tables and its own screens. `games/mod.rs` holds the `Game` commands that are general enough to try on any game (the common set).
+- Each game's own part is in `crates/silky-runtime/src/games/<game>/`: its `Game` commands, its tables, and its own screens and pauses (`Screen::Game` and `Pause::Game`). `games/mod.rs` holds the `Game` commands that are general enough to try on any game (the common set).
 
 A `Game` call goes to the running game's module first, then to the common set. What nobody handles is reported with its arguments and counted, never treated as success. [game-commands.md](game-commands.md) lists every `Game` command handled, with what it takes and gives back and how sure that is.
 
