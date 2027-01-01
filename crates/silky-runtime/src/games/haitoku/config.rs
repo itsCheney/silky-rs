@@ -543,6 +543,8 @@ impl Config {
                 false,
                 255,
             );
+            let pct = (vol.clamp(0.0, 1.0) * 100.0).round() as u32;
+            draw_percent(canvas, &sheet, pct, 546, cb_y + 10, true);
         }
 
         // Four character voice sliders.
@@ -584,6 +586,8 @@ impl Config {
                 false,
                 255,
             );
+            let pct = (vol.clamp(0.0, 1.0) * 100.0).round() as u32;
+            draw_percent(canvas, &sheet, pct, 1225, cb_y + 14, false);
         }
 
         // Voice click-end checkbox.
@@ -596,6 +600,35 @@ impl Config {
         canvas.draw_part(&sheet, (584, ce_sy, 44, 44), 1015, 559, false, 255);
 
         Ok(())
+    }
+}
+
+/// Draws a right-aligned `0%..=100%` readout using the large (main) or small
+/// (character) digit row of `Sound_p.akb`.
+fn draw_percent(
+    canvas: &mut Canvas,
+    sheet: &Arc<Image>,
+    pct: u32,
+    right_x: i32,
+    y: i32,
+    large: bool,
+) {
+    let (sy, dw, dh, pct_sx, pct_w) = if large {
+        (0u32, 18u32, 32u32, 720u32, 32u32)
+    } else {
+        (32, 14, 27, 680, 26)
+    };
+    let mut x = right_x - pct_w as i32;
+    canvas.draw_part(sheet, (pct_sx, sy, pct_w, dh), x, y, false, 255);
+    let mut n = pct.min(100);
+    loop {
+        let d = n % 10;
+        x -= dw as i32;
+        canvas.draw_part(sheet, (540 + d * dw, sy, dw, dh), x, y, false, 255);
+        n /= 10;
+        if n == 0 {
+            break;
+        }
     }
 }
 

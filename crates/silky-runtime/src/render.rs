@@ -1369,23 +1369,24 @@ impl Renderer {
             }
         } else if scene.text.is_some() && window && self.title == Title::Haitoku {
             use crate::games::haitoku::window;
+            let shift = self.kanoseka_shift;
             let (color, opacity) = self.window;
             let alpha = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
             let rgb = color.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
             let parts = assets.image(window::SHEET)?;
             let band = self.tinted(&parts, window::BAND, rgb);
             let part = (0, 0, band.width, band.height);
-            canvas.draw_part(&band, part, 0, window::TOP, false, alpha);
-            canvas.draw_part(&parts, window::PATTERN, 0, window::TOP, false, 255);
+            canvas.draw_part(&band, part, 0, window::TOP + shift, false, alpha);
+            canvas.draw_part(&parts, window::PATTERN, 0, window::TOP + shift, false, 255);
             if let (true, Some((body, face))) = (scene.portrait_visible, &scene.portrait) {
                 let img = self.character(assets, body, face.as_deref())?;
                 let img =
                     crate::games::apeiria::holo::cut(&img, window::portrait_window(body), 255);
                 let (x, y) = window::PORTRAIT_AT;
-                canvas.draw_scaled(&img, x, y, window::PORTRAIT_SCALE);
+                canvas.draw_scaled(&img, x, y + shift as f32, window::PORTRAIT_SCALE);
             }
             if text {
-                self.draw_text_at(&mut canvas, scene, None, (0, 0));
+                self.draw_text_at(&mut canvas, scene, None, (0, shift));
             }
             if let (Some(name), Some(tr)) = (&scene.speaker_name, &self.text) {
                 let size = self.text_layout.size;
@@ -1394,7 +1395,7 @@ impl Renderer {
                     &mut canvas,
                     name,
                     window::NAME_LEFT,
-                    window::NAME_BASELINE,
+                    window::NAME_BASELINE + shift as f32,
                     size,
                 );
             }

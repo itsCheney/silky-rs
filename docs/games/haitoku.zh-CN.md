@@ -13,8 +13,8 @@ Silky's SAKURA，2020 年，日文版。运行时通过目录中的 `haitoku.exe
 - 全部 299 个脚本和 1,192 张 AKB 图像均可正常解码（`silky-tool check` 通过）。
 - 标题菜单（`Game.18`，`Title_p.akb` 与 `title.area`）及鉴赏子菜单（`Title_select_BG.akb`、`Title_select_p.akb`、`title2.area`），已与 Wine 原版截图逐像素对照。
 - 剧情文字、背景、立绘（`Game.13`）、头像（`Game.12`，`MesFace` 按角色裁剪偏移于 `(0, 440)` 0.5 倍缩放）、说话人姓名（`Game.15`）、语音和音乐。
-- 消息窗口（`message_p.akb`、`mes.area`）、说话人位置、文字排版、带悬停/按下/激活态与提示文字的 14 个交互按钮、录制指示灯和初始默认设置，已与 Wine 截图对照。
-- 专属系统与声音设置画面（`CONFIG1.AREA`/`CONFIG2.AREA`、`System_BG/p`、`Sound_BG/p`，含 4 组角色语音滑条）、专属存档/读档画面（`SAVE_LOAD_00.AREA`、`Save_BG/p`、`Load_BG/p`，13 页 × 10 槽）、专属回想画面（`BACKLOG.AREA`、`LOG_BG/p`，4 行语音回放与跳转），以及自动存档（`Game.17`）和 `Save` 脚本记录。
+- 消息窗口（`message_p.akb`、`mes.area`）、说话人位置、文字排版、`/Config/MesWnd/IsMove` 开启时的纵向拖动、带悬停/按下/激活态与提示文字的 14 个交互按钮、录制指示灯和初始默认设置，已与 Wine 截图对照。
+- 专属系统与声音设置画面（`CONFIG1.AREA`/`CONFIG2.AREA`、`System_BG/p`、`Sound_BG/p`，含 4 组角色语音滑条与百分比数字显示）、专属存档/读档画面（`SAVE_LOAD_00.AREA`、`Save_BG/p`、`Load_BG/p`，13 页 × 10 槽）、专属回想画面（`BACKLOG.AREA`、`LOG_BG/p`，4 行语音回放与跳转），以及自动存档（`Game.17`）和 `Save` 脚本记录。
 - 鉴赏四页（`Game.30` 至 `33`）：CG 模式（87 组、669 张，并在 `Game.14` 展示 CG 时自动解锁）、场景模式（73 个场景）、音乐模式（9 首，含音量滑条）和场景收藏（`CRecSceneMode`，80 槽位，由消息栏按钮与 `Game.24` 录制），含完整 `*_p.akb` 标签/页码/未解锁遮罩、顶部切换与全屏 CG 浏览。
 - 片尾制作人员名单（`Game.34`，`staff_p.akb`，85 秒滚动并叠加背景幻灯片淡入淡出，支持 Esc 或右键跳过）。
 - 从可执行文件读取的舞台特效：闪白、重影晃动、缩放切入与画面抖动（`Game.22`）、卷屏（`Game.23`）、信件图层（`Game.50`）、`.brt` 呼吸动画（`Game.810`）、图层 5 移动（`Game.812`）、马赛克过渡（`Game.2011`、`2012`）与 CG 缩放（`Game.2013`）。
@@ -27,7 +27,6 @@ Silky's SAKURA，2020 年，日文版。运行时通过目录中的 `haitoku.exe
 
 ## 尚未完成
 
-- `/Config/MesWnd/IsMove` 开启时的消息窗口纵向拖动。
 - 存档槽位备注编辑弹窗（`SAVENOTE.AREA` / `LOADNOTE.AREA`）以及后期全部舞台特效的 Wine 逐帧对照。
 
 ## 可执行文件中的位置

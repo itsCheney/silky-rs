@@ -309,6 +309,7 @@ impl Session {
         s.restart()?;
         s.kanoseka_window_sync();
         s.shinsou_window_sync();
+        s.haitoku_window_sync();
         Ok(s)
     }
 
@@ -342,6 +343,7 @@ impl Session {
         self.k1_saves_set();
         self.kanoseka_window_sync();
         self.shinsou_window_sync();
+        self.haitoku_window_sync();
     }
 
     /// Records frames for a GPU compositor ([`crate::canvas::Op`]) instead
@@ -382,6 +384,7 @@ impl Session {
         self.renderer.window = (st.window_color, st.window_opacity);
         self.kanoseka_window_sync();
         self.shinsou_window_sync();
+        self.haitoku_window_sync();
         if let Some(language) = st.language.filter(|l| Some(*l) != old.language) {
             self.change_language(language);
         }
@@ -1349,7 +1352,11 @@ impl Session {
     /// Pointer moved to (x, y) in screen pixels.
     pub fn pointer_move(&mut self, x: i32, y: i32) {
         self.ui.pointer = (x, y);
-        if self.nanairo_pointer_move(x, y) || self.kanoseka_drag(y) || self.shinsou_drag(y) {
+        if self.nanairo_pointer_move(x, y)
+            || self.kanoseka_drag(y)
+            || self.shinsou_drag(y)
+            || self.haitoku_drag(y)
+        {
             return;
         }
         // A bar of the music mode follows the pointer while held.
@@ -1527,6 +1534,7 @@ impl Session {
         }
         self.kanoseka_drag_start(x, y);
         self.shinsou_drag_start(x, y);
+        self.haitoku_drag_start(x, y);
         self.press_down(x, y);
         Ok(())
     }
@@ -1722,7 +1730,10 @@ impl Session {
             }
             return Ok(());
         }
-        if std::mem::take(&mut self.press_done) | self.kanoseka_drag_end() | self.shinsou_drag_end()
+        if std::mem::take(&mut self.press_done)
+            | self.kanoseka_drag_end()
+            | self.shinsou_drag_end()
+            | self.haitoku_drag_end()
         {
             self.ui.pressed = None;
             return Ok(());
@@ -4515,6 +4526,7 @@ impl Session {
             self.frame = None;
         }
         self.shinsou_window_sync();
+        self.haitoku_window_sync();
         self.tick_menu_anim();
         self.tick_screen_fx();
         self.tick_window_fx();

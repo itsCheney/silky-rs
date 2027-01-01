@@ -101,9 +101,10 @@ impl Bar {
     }
 
     pub fn hit(&self, ui: &Ui, x: i32, y: i32) -> Option<Button> {
+        let wy = y - ui.window.shift;
         self.buttons
             .iter()
-            .find(|(id, a, ..)| a.contains(x, y) && ui.enabled(Button::Bar(*id)))
+            .find(|(id, a, ..)| a.contains(x, wy) && ui.enabled(Button::Bar(*id)))
             .map(|&(id, ..)| Button::Bar(id))
     }
 
@@ -115,6 +116,7 @@ impl Bar {
         help: Option<(&TextRenderer, Language)>,
     ) -> Result<()> {
         let sheet = assets.image(SHEET)?;
+        let shift = ui.window.shift;
         for &(id, _, (dx, dy), (sx, sy, w, h)) in &self.buttons {
             let b = Button::Bar(id);
             let active = match id {
@@ -128,9 +130,9 @@ impl Bar {
             let state = ui.state(b, ui.enabled(b), active) as u32;
             let row_y = sy + h * state.min(3);
             if row_y + h <= sheet.height {
-                canvas.draw_part(&sheet, (sx, row_y, w, h), dx, dy, false, 255);
+                canvas.draw_part(&sheet, (sx, row_y, w, h), dx, dy + shift, false, 255);
             } else {
-                canvas.draw_part(&sheet, (sx, sy, w, h), dx, dy, false, 255);
+                canvas.draw_part(&sheet, (sx, sy, w, h), dx, dy + shift, false, 255);
             }
         }
         if ui.rec_active {
@@ -138,16 +140,37 @@ impl Bar {
             let (sx, sy, w, h) = REC_CELL;
             let fy = sy + h * frame;
             if fy + h <= sheet.height {
-                canvas.draw_part(&sheet, (sx, fy, w, h), REC_AT.0, REC_AT.1, false, 255);
+                canvas.draw_part(
+                    &sheet,
+                    (sx, fy, w, h),
+                    REC_AT.0,
+                    REC_AT.1 + shift,
+                    false,
+                    255,
+                );
             }
         }
         if let (Some((tr, language)), Some(Button::Bar(id))) = (help, ui.hover) {
-            if let Some(&(_, a, ..)) = self.buttons.iter().find(|(i, ..)| *i == id) {
+            if let Some(&(_, mut a, ..)) = self.buttons.iter().find(|(i, ..)| *i == id) {
+                a.top += shift;
+                a.bottom += shift;
                 draw_tooltip(canvas, ui, tr, language, self.help.as_ref(), (id, a));
             }
         }
         Ok(())
     }
+}
+
+/// Vertical shift from [`TOP`] after dragging from `press_y` (starting at
+/// `from`) to `y`, keeping the window between `y = 10` and `TOP`.
+pub fn dragged(press_y: i32, from: i32, y: i32) -> i32 {
+    (from + y - press_y).clamp(10 - TOP, 0)
+}
+
+/// Whether `(x, y)` lies on the message window band (at its current shifted y).
+pub fn on_window(ui: &Ui, x: i32, y: i32) -> bool {
+    let top = TOP + ui.window.shift;
+    (0..crate::SCREEN_WIDTH as i32).contains(&x) && y >= top && y < top + 220
 }
 
 /// Text layout read from `haitoku.exe` (`CMesWnd`): window top `y = 500`,
@@ -200,6 +223,13 @@ mod tests {
         assert!((s.effects - 395.0 / 435.0).abs() < 1e-6);
         assert!((s.text_speed - 158.0 / 226.0).abs() < 1e-6);
         assert!(!s.fixed_window);
+    }
+
+    #[test]
+    fn dragged_clamps_between_top_and_default() {
+        assert_eq!(dragged(600, 0, 500), -100);
+        assert_eq!(dragged(600, 0, 700), 0);
+        assert_eq!(dragged(600, 0, -900), 10 - TOP);
     }
 
     #[test]

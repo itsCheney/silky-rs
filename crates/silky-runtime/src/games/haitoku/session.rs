@@ -16,6 +16,77 @@ use crate::ui::Button;
 use crate::Result;
 
 impl Session {
+    /// Syncs the message window vertical shift from `/Config/MesWnd/Pos`.
+    pub(crate) fn haitoku_window_sync(&mut self) {
+        if self.rt.assets.game().title != silky_format::game::Title::Haitoku {
+            return;
+        }
+        let top = super::window::TOP;
+        let shift = self
+            .rt
+            .system
+            .settings
+            .window_top
+            .map_or(0, |t| t.clamp(10, top) - top);
+        if self.ui.window.shift != shift || self.renderer.kanoseka_shift != shift {
+            self.ui.window.shift = shift;
+            self.renderer.kanoseka_shift = shift;
+            self.base = None;
+            self.frame = None;
+        }
+    }
+
+    /// Starts dragging the message window when `/Config/MesWnd/IsMove` is enabled.
+    pub(crate) fn haitoku_drag_start(&mut self, x: i32, y: i32) {
+        if self.rt.assets.game().title != silky_format::game::Title::Haitoku
+            || self.rt.system.settings.fixed_window
+            || self.ui.window_hidden
+            || self.play.screen.is_some()
+            || self.play.dialog.is_some()
+            || self.state != crate::session::State::Text
+        {
+            return;
+        }
+        if super::window::on_window(&self.ui, x, y)
+            && !matches!(self.hit(x, y), Some(Button::Bar(_)))
+        {
+            self.ui.window.drag = Some((y, self.ui.window.shift, false));
+        }
+    }
+
+    /// Moves the message window while held; returns whether it is dragging.
+    pub(crate) fn haitoku_drag(&mut self, y: i32) -> bool {
+        if self.rt.assets.game().title != silky_format::game::Title::Haitoku {
+            return false;
+        }
+        let Some((press_y, from, moved)) = self.ui.window.drag else {
+            return false;
+        };
+        let shift = super::window::dragged(press_y, from, y);
+        if shift != self.ui.window.shift {
+            self.ui.window.drag = Some((press_y, from, true));
+            self.rt.system.settings.window_top = Some(super::window::TOP + shift);
+            self.haitoku_window_sync();
+            return true;
+        }
+        moved
+    }
+
+    /// Finishes dragging the message window and persists its position if moved.
+    pub(crate) fn haitoku_drag_end(&mut self) -> bool {
+        if self.rt.assets.game().title != silky_format::game::Title::Haitoku {
+            return false;
+        }
+        let Some((_, _, moved)) = self.ui.window.drag.take() else {
+            return false;
+        };
+        if moved {
+            self.rt.system_changed = true;
+            self.flush_system();
+        }
+        moved
+    }
+
     /// Toggles `CRecSceneMode` recording when the player presses シーン保存 on
     /// the message bar.
     pub(crate) fn toggle_haitoku_rec(&mut self) {

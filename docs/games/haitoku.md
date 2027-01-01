@@ -13,8 +13,8 @@ What a bullet does not call compared has not been compared with the original.
 - All 299 scripts and 1,192 AKB images decode (`silky-tool check` passes cleanly).
 - Title menu (`Game.18`, `Title_p.akb` and `title.area`) and extras sub-menu (`Title_select_BG.akb`, `Title_select_p.akb`, `title2.area`), compared pixel by pixel with a Wine screenshot.
 - Story text, backgrounds, standing characters (`Game.13`), portraits (`Game.12`, `MesFace` per-character crop at `(0, 440)` 0.5× scale), speaker names (`Game.15`), voice and music.
-- Message window (`message_p.akb`, `mes.area`), speaker name, text placement, interactive fourteen-button bar with hover/pressed/active states and tooltips, recording indicator, and fresh-install defaults, compared with Wine screenshots.
-- Dedicated System and Sound settings (`CONFIG1.AREA`/`CONFIG2.AREA`, `System_BG.akb`/`System_p.akb`, `Sound_BG.akb`/`Sound_p.akb`, including 4 character voice sliders), Save/Load (`SAVE_LOAD_00.AREA`, `Save_BG/p`, `Load_BG/p`, 13 pages × 10 slots), Backlog (`BACKLOG.AREA`, `LOG_BG/p`, 4 rows with voice replay and jump), plus auto save (`Game.17`) and `Save` script records.
+- Message window (`message_p.akb`, `mes.area`), speaker name, text placement, vertical window dragging when `/Config/MesWnd/IsMove` is enabled, interactive fourteen-button bar with hover/pressed/active states and tooltips, recording indicator, and fresh-install defaults, compared with Wine screenshots.
+- Dedicated System and Sound settings (`CONFIG1.AREA`/`CONFIG2.AREA`, `System_BG.akb`/`System_p.akb`, `Sound_BG.akb`/`Sound_p.akb`, including 4 character voice sliders and percentage readouts), Save/Load (`SAVE_LOAD_00.AREA`, `Save_BG/p`, `Load_BG/p`, 13 pages × 10 slots), Backlog (`BACKLOG.AREA`, `LOG_BG/p`, 4 rows with voice replay and jump), plus auto save (`Game.17`) and `Save` script records.
 - Extras (`Game.30` to `33`): CG mode (87 groups, 669 pictures with automatic CG unlock in `Game.14`), scene mode (73 scenes), music mode (9 tracks with volume slider), and saved-scene collection (`CRecSceneMode`, 80 slots recorded via the bar button and `Game.24`), with full `*_p.akb` tab/page/lock chrome, tab switching, and full-screen CG viewing.
 - Ending staff roll (`Game.34`, `staff_p.akb`, 85 s scroll over cross-fading stage background slideshow, skip with Escape or right click).
 - Stage effects read from the executable: flash, double-vision sway, zoom reveals and screen shake (`Game.22`), pans (`Game.23`), letter overlays (`Game.50`), `.brt` breath animations (`Game.810`), layer-5 moves (`Game.812`), mosaic transitions (`Game.2011`, `2012`) and CG zoom (`Game.2013`).
@@ -27,7 +27,6 @@ What a bullet does not call compared has not been compared with the original.
 
 ## Not done yet
 
-- Vertical dragging of the message window when `/Config/MesWnd/IsMove` is enabled.
 - Save-slot comment editing modal (`SAVENOTE.AREA` / `LOADNOTE.AREA`) and side-by-side Wine comparison of all late-game stage effects.
 
 ## Where things are in the executable
