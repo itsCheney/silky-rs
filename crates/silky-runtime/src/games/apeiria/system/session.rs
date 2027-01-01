@@ -17,6 +17,7 @@ use super::{
 use crate::assets::Assets;
 use crate::canvas::Canvas;
 use crate::games::butterflyseeker::system as bs;
+use crate::games::kimaten1::system as k1;
 use crate::screens::{Action, Mode, Screen};
 use crate::session::{Session, State};
 use crate::system::Settings;
@@ -32,6 +33,9 @@ impl Session {
     }
 
     pub(crate) fn family_gate(&self, from_title: bool) -> menu::Gate {
+        if self.family_kimaten() {
+            return self.k1_gate(from_title);
+        }
         let locked = self.rt.assets.game().title.is_butterfly() && self.bs_replay_locked();
         menu::Gate {
             can_save: !locked && self.can_save_here() && self.saves.is_some(),
@@ -48,6 +52,11 @@ impl Session {
         self.ap_system.as_ref().is_some_and(|s| s.tables.strip())
     }
 
+    /// Whether the game has the screens of きまぐれテンプテーション.
+    pub(crate) fn family_kimaten(&self) -> bool {
+        self.ap_system.as_ref().is_some_and(|s| s.tables.kimaten())
+    }
+
     fn family_hidden_voice_shown(&self) -> bool {
         match self.ap_system.as_ref().and_then(|s| s.tables.hidden_voice) {
             Some((flag, _)) => self.vm.var_b(flag) == 1,
@@ -57,7 +66,12 @@ impl Session {
 
     /// The settings button: the page left last.
     pub(crate) fn family_settings(&mut self) {
-        let page = match self.rt.system.settings.sound_page {
+        // きまぐれテンプテーション keeps the page in its own settings file.
+        let sound = match self.family_kimaten() {
+            true => self.rt.k1_top_page_sound(),
+            false => self.rt.system.settings.sound_page,
+        };
+        let page = match sound {
             true => Page::Sound,
             false => Page::Config,
         };
@@ -145,7 +159,8 @@ impl Session {
             return;
         };
         if m.page.settings() {
-            self.rt.system.settings.sound_page = m.page == Page::Sound;
+            let sound = m.page == Page::Sound;
+            self.rt.system.settings.sound_page = sound;
             self.rt.system_changed = true;
             self.flush_system();
         }
@@ -164,11 +179,16 @@ impl Session {
         if m.delete_mode {
             m.delete_mode = false;
         } else if m.anim.is_none() {
+            let sound = m.page == Page::Sound;
+            let settings = m.page.settings();
             m.anim = Some(Anim {
                 kind: AnimKind::Close,
                 start: clock,
             });
             self.family_leave_page();
+            if settings {
+                self.k1_keep_settings_page(sound);
+            }
         }
         self.ui.hover = None;
         self.frame = None;
@@ -179,8 +199,14 @@ impl Session {
         if self.kanoseka_screens() {
             return self.kn_open(Page::Log);
         }
-        // Over a message, or a deduction screen of バタフライシーカー.
-        let over = self.state == State::Text || self.bs_deduction_up();
+        // Over a message, a deduction screen of バタフライシーカー or a
+        // selection screen of きまぐれテンプテーション, which has no window
+        // backlog.
+        let kimaten = self.family_kimaten();
+        let over = self.state == State::Text
+            || self.bs_deduction_up()
+            || (kimaten && self.ui.k1.is_some());
+        let window = window && !kimaten;
         if self.log.is_empty() || !over {
             return;
         }
@@ -251,7 +277,11 @@ impl Session {
                         }
                         Page::Save | Page::Load => {
                             let v = view(m);
-                            (a.contains(x, y) && saveload::enabled(v, &m.records, id)).then_some(id)
+                            let enabled = match sys.tables.kimaten() {
+                                true => k1::saveload::enabled,
+                                false => saveload::enabled,
+                            };
+                            (a.contains(x, y) && enabled(v, &m.records, id)).then_some(id)
                         }
                         Page::Log => None,
                     }
@@ -263,12 +293,17 @@ impl Session {
                     false => &sys.backlog,
                 };
                 let gate = self.family_gate(false);
+                let bar = l.strip || sys.tables.kimaten();
                 areas
                     .iter()
                     .find(|a| {
                         a.contains(x, y)
-                            && match l.strip && a.id >= menu_ids::CONFIG {
-                                true => gate.enabled(a.id),
+                            && match bar && a.id >= menu_ids::CONFIG {
+                                // This game's reset button is not on the backlog.
+                                true => {
+                                    let reset = a.id == menu_ids::RESET && sys.tables.kimaten();
+                                    !reset && gate.enabled(a.id)
+                                }
                                 false => backlog::enabled(l, &self.log, a.id),
                             }
                     })
@@ -286,10 +321,11 @@ impl Session {
         }
         self.frame = None;
         self.play.strip_held = Some(id);
+        let kimaten = self.family_kimaten();
         match &self.play.screen {
             // The strip's buttons are on the backlog too.
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l))))
-                if l.strip && id >= menu_ids::CONFIG => {}
+                if (l.strip || kimaten) && id >= menu_ids::CONFIG => {}
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(_)))) => {
                 return self.family_log_press(id)
             }
@@ -342,7 +378,11 @@ impl Session {
                     skip: self.ui.skip,
                     auto: self.ui.auto,
                 };
-                if config::apply(&mut self.rt.system.settings, &mut modes, id) {
+                let apply = match kimaten {
+                    true => k1::config::apply,
+                    false => config::apply,
+                };
+                if apply(&mut self.rt.system.settings, &mut modes, id) {
                     self.ui.skip = modes.skip;
                     self.ui.auto = modes.auto;
                     self.settings_changed(old);
@@ -366,6 +406,13 @@ impl Session {
                         self.save(crate::save::QUICK)?;
                         self.family_refresh();
                     }
+                    // This game's quick and auto boxes load without asking.
+                    saveload::Click::Ask(action @ Action::Load(_))
+                        if kimaten
+                            && matches!(id, saveload::ids::QUICK_BOX | saveload::ids::AUTO_BOX) =>
+                    {
+                        self.carry_out(action)?
+                    }
                     saveload::Click::Ask(action) => self.ask(action)?,
                 }
             }
@@ -384,7 +431,10 @@ impl Session {
         let new = Settings::for_title(self.rt.assets.game().title);
         match page {
             Page::Config => {
-                config::reset(&mut self.rt.system.settings, &new);
+                match self.family_kimaten() {
+                    true => k1::config::reset(&mut self.rt.system.settings, &new),
+                    false => config::reset(&mut self.rt.system.settings, &new),
+                }
                 // Neither mode is on in a new install.
                 self.ui.skip = false;
                 self.ui.auto = false;
@@ -434,6 +484,7 @@ impl Session {
     /// Starts holding a slider or a scroll track.
     pub(crate) fn family_grab(&mut self, id: i32, x: i32, y: i32) {
         let strip = self.family_strip();
+        let kimaten = self.family_kimaten();
         if self.kanoseka_screens() {
             return self.kn_grab(id, x, y);
         }
@@ -452,9 +503,10 @@ impl Session {
                     return;
                 }
                 m.dragging = Some(id);
-                m.grip = match strip && id == saveload::ids::TRACK {
-                    true => bs::saveload::grip(view(m), y),
-                    false => 0,
+                m.grip = match id == saveload::ids::TRACK {
+                    true if strip => bs::saveload::grip(view(m), y),
+                    true if kimaten => k1::saveload::grip(view(m), y),
+                    _ => 0,
                 };
             }
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) => {
@@ -483,9 +535,11 @@ impl Session {
             return false;
         };
         let strip = sys.tables.strip();
+        let kimaten = sys.tables.kimaten();
         match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) if l.dragging => {
                 l.back = match sys.tables.column() {
+                    None if kimaten => k1::backlog::back_at(y, l.max_back(len)),
                     None => bs::backlog::back_at(y),
                     Some(art) => {
                         let low = match l.window {
@@ -521,6 +575,7 @@ impl Session {
                         };
                         let v = match strip {
                             true => bs::config::slider_value(&a, x),
+                            false if kimaten => k1::config::slider_value(&a, id, x),
                             false => config::slider_value(&a, x),
                         };
                         if config::set_slider(&mut self.rt.system.settings, modes, id, v) {
@@ -533,6 +588,7 @@ impl Session {
                             if sound::enabled(&old, c) {
                                 let v = match strip {
                                     true => bs::sound::bar_value(&a, c, x),
+                                    false if kimaten => k1::sound::bar_value(&a, c, x),
                                     false => sound::bar_value(&a, x),
                                 };
                                 sound::set_volume(&mut self.rt.system.settings, c, v);
@@ -546,6 +602,7 @@ impl Session {
                     Page::Save | Page::Load => {
                         m.top = match strip {
                             true => bs::saveload::top_at(view(m), y - m.grip),
+                            false if kimaten => k1::saveload::top_at(view(m), y - m.grip),
                             false => saveload::top_at(m.grid, y, m.page == Page::Save),
                         };
                     }
@@ -587,11 +644,11 @@ impl Session {
             return self.kn_wheel(up);
         }
         let d: i32 = if up { -1 } else { 1 };
-        let strip = self.family_strip();
+        // Their settings pages do not scroll.
+        let fixed = self.family_strip() || self.family_kimaten();
         match &mut self.play.screen {
-            // Its settings pages do not scroll.
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m))))
-                if strip && m.page.settings() => {}
+                if fixed && m.page.settings() => {}
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) if m.anim.is_none() => {
                 match m.page {
                     Page::Config => {
@@ -698,6 +755,10 @@ impl Session {
                     let Some(i) = at(id - TO_WINDOW) else {
                         return Ok(());
                     };
+                    // きまぐれテンプテーション goes back to the message.
+                    if self.family_kimaten() {
+                        return self.ask(Action::Jump(i));
+                    }
                     self.family_backlog(true);
                     if let Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) =
                         &mut self.play.screen
@@ -751,6 +812,7 @@ impl Session {
         }
         let clock = self.ui.clock;
         let strip = self.family_strip();
+        let kimaten = self.family_kimaten();
         match &mut self.play.screen {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
                 if let Some(anim) = m.anim {
@@ -782,6 +844,9 @@ impl Session {
                         let ms = t - m.opened.min(t);
                         match strip {
                             true => bs::config::sample_width(st.text_speed, ms) as usize,
+                            false if kimaten => {
+                                k1::config::sample_width(st.text_speed, ms) as usize
+                            }
                             false => config::sample_chars(st.text_speed, ms),
                         }
                     };
@@ -808,6 +873,20 @@ impl Session {
         Ok(())
     }
 
+    /// The message whose voice is heard, when the marked ones play in turn.
+    pub(crate) fn family_log_playing(&self, l: &LogScreen) -> Option<usize> {
+        if !self.play.playing_marked {
+            return l.playing;
+        }
+        let marked: Vec<usize> = (0..self.log.len())
+            .filter(|&i| self.log[i].marked && self.log[i].voice.is_some())
+            .collect();
+        marked
+            .len()
+            .checked_sub(self.play.voice_queue.len() + 1)
+            .map(|k| marked[k])
+    }
+
     /// The frame of a page or of the backlog.
     pub(crate) fn family_frame(&mut self) -> Result<Canvas> {
         if self.kanoseka_screens() {
@@ -815,6 +894,9 @@ impl Session {
         }
         if self.family_strip() {
             return self.strip_frame();
+        }
+        if self.family_kimaten() {
+            return self.k1_family_frame();
         }
         // The backlog lies over the game picture without its message
         // window (the full screen's own background lets it through).
@@ -845,6 +927,13 @@ impl Session {
             ui.pressed = None;
         }
         let voice_playing = self.rt.voice_playing();
+        // The message whose voice is heard.
+        let heard = match &self.play.screen {
+            Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) => {
+                self.family_log_playing(l)
+            }
+            _ => None,
+        };
         let text = self.renderer.text();
         let assets = &mut self.rt.assets;
         let st = &self.rt.system.settings;
@@ -905,20 +994,10 @@ impl Session {
             }
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Log(l)))) => {
                 let marked_playing = self.play.playing_marked;
-                // The message whose voice is heard.
-                let playing = match marked_playing {
-                    true => {
-                        let marked: Vec<usize> = (0..self.log.len())
-                            .filter(|&i| self.log[i].marked && self.log[i].voice.is_some())
-                            .collect();
-                        marked
-                            .len()
-                            .checked_sub(self.play.voice_queue.len() + 1)
-                            .map(|k| marked[k])
-                    }
-                    false => l.playing,
+                let shown_screen = LogScreen {
+                    playing: heard,
+                    ..*l
                 };
-                let shown_screen = LogScreen { playing, ..*l };
                 let draw = backlog::Draw {
                     geometry: &art.log,
                     areas: match l.window {

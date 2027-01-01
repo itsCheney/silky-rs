@@ -133,6 +133,8 @@ pub struct Settings {
     /// Animated E-mote characters (きまぐれテンプテーション2); kept for the
     /// settings screen, E-mote is not drawn yet.
     pub emote_animation: bool,
+    /// きまぐれテンプテーション: E-mote event pictures move.
+    pub emote_cg_animation: bool,
     /// 同級生 Remake: classic rather than easy mode; kept for the settings
     /// screen.
     pub classic_mode: bool,
@@ -195,6 +197,7 @@ impl Default for Settings {
             voice_group: [1.0; VOICE_GROUP_SLOTS],
             cut_voice: true,
             emote_animation: true,
+            emote_cg_animation: true,
             classic_mode: false,
             map_speed: 1,
             confirm_event: true,

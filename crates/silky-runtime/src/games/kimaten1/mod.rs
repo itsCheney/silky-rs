@@ -27,6 +27,7 @@ pub mod replay;
 pub mod screen;
 pub(crate) mod session;
 pub mod staff;
+pub mod system;
 pub mod title;
 pub mod viewer;
 pub mod vo;
@@ -40,14 +41,14 @@ pub use screen::{Click, Look, Screen};
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
-    defaults: crate::games::plain_defaults,
+    defaults: |s| system::TABLES.defaults(s),
     voice_group: crate::system::Settings::voice_group_of,
     global_bytes: &[],
     save_records: false,
     after_load: |_, _| {},
     layout: load_layout,
     star_thumbs: false,
-    savenote: false,
+    savenote: true,
     screens: crate::games::ScreensLook::Common,
     nothing_to_do: commands::nothing_to_do,
 };

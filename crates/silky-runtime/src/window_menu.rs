@@ -592,6 +592,10 @@ mod tests {
         s.window_menu_command(SETTINGS).unwrap();
         assert!(s.play.screen.is_some());
         s.frame().unwrap();
+        // The first game's page takes input once it has come in.
+        for _ in 0..20 {
+            s.tick(16).unwrap();
+        }
         s.secondary_click().unwrap();
         for _ in 0..200 {
             if s.play.screen.is_none() {

@@ -175,6 +175,8 @@ pub struct LogScreen {
 
 impl LogScreen {
     pub fn new(window: bool, strip: bool, clock: u64) -> Self {
+        // きまぐれテンプテーション's full screen has three rows like the
+        // column layout's.
         let rows = match (window, strip) {
             (true, _) => 1,
             (false, true) => 4,
@@ -220,6 +222,9 @@ impl System {
         let tables = Tables::of(assets.game().title)?;
         if tables.strip() {
             return Some(crate::games::butterflyseeker::system::load(assets, tables));
+        }
+        if tables.kimaten() {
+            return Some(crate::games::kimaten1::system::load(assets, tables));
         }
         let config = area_file(assets, "config00.area");
         let sound = area_file(assets, "config01.area");

@@ -36,7 +36,7 @@ const OPTIONS: i32 = 45;
 const ITEM: i32 = 46;
 /// Bytes: the notebook is unlocked, the skip button is unlocked, and its
 /// tutorial has been seen.
-const NOTEBOOK_UNLOCKED: usize = 899;
+pub(crate) const NOTEBOOK_UNLOCKED: usize = 899;
 const TUTORIAL_UNLOCKED: usize = 0xbbf;
 const TUTORIAL_SEEN: usize = 0xbc0;
 /// Voice channels of `Game.961`, apart from the message voices.

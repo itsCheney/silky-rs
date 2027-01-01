@@ -184,6 +184,9 @@ impl Session {
     /// The notebook button: the notebook opens over the message or a deduction
     /// screen, which is there again when it closes.
     pub(crate) fn family_notebook(&mut self) {
+        if self.family_kimaten() {
+            return self.k1_family_notebook();
+        }
         if !(self.state == State::Text || self.bs_deduction_up())
             || !self.family_gate(false).notebook
         {

@@ -67,7 +67,7 @@ fn strip_id(id: i32) -> i32 {
 
 /// The same for the sound page: its third row is SE and its fourth the
 /// voices, and there is no fifth.
-fn sound_id(id: i32) -> i32 {
+pub(crate) fn sound_id(id: i32) -> i32 {
     use family_sound::ids::{CHARACTER, CHARACTER_BAR, CUT_VOICE};
     match id {
         512 | 513 => id + 256,

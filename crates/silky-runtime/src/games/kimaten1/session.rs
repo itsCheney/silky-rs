@@ -2,7 +2,7 @@
 
 use crate::games::apeiria::REPLAY_VAR;
 use crate::games::kimaten1::replay::{self, ReplayConfirm};
-use crate::screens::Screen;
+use crate::screens::question;
 use crate::session::{Session, State};
 
 use crate::ui::{bar, Button};
@@ -160,6 +160,22 @@ impl Session {
 
     /// Greys the system buttons of the screens that are up by what the
     /// engine knows now; true when a button changed.
+    /// Keeps the system screens' choices where this game's own parts read
+    /// them (`/Config/System`, `/Config/DisplayEffect/Speed`, the replay
+    /// question).
+    pub(crate) fn k1_settings_sync(&mut self) {
+        if !self.layout.is_kimaten1() {
+            return;
+        }
+        use crate::games::apeiria::system::config::RIGHT_CLICKS;
+        let st = &self.rt.system.settings;
+        let click = RIGHT_CLICKS.iter().position(|&c| c == st.right_click);
+        let (speed, asked) = (st.effect_speed, st.confirm[question::SCENE_SELECT]);
+        self.rt.xml_set("/Config/System", click.unwrap_or(0) as i32);
+        self.rt.xml_set("/Config/DisplayEffect/Speed", speed as i32);
+        self.rt.k1_set_dialog_asked(replay::DIALOG, asked);
+    }
+
     pub(crate) fn k1_grey_bars(&mut self) -> bool {
         let facts = crate::games::kimaten1::BarFacts {
             replay: self.ui.k1_replay,
@@ -221,6 +237,8 @@ impl Session {
             self.frame = None;
             if let Some(asked) = replay_asked {
                 self.rt.k1_set_dialog_asked(replay::DIALOG, asked);
+                self.rt.system.settings.confirm[question::SCENE_SELECT] = asked;
+                self.rt.system_changed = true;
                 if click == Click::Result(replay::ANSWER_YES) {
                     self.ui.k1_menu = None;
                     self.ui.k1_since = self.ui.k1_under_since;
@@ -522,7 +540,14 @@ impl Session {
         if !self.layout.is_kimaten1() {
             return;
         }
+        use crate::games::apeiria::system::menu_ids;
         let file = match b {
+            // The system screens and their boxes; leaving one sounds
+            // different.
+            Button::Screen(menu_ids::BACK) | Button::Dialog(crate::screens::dialog_ids::NO) => {
+                "ses_002.wav"
+            }
+            Button::Screen(_) | Button::Dialog(_) => crate::games::kimaten1::chrome::OK_SOUND,
             // A running jump takes no press on skip all (the jump goes on).
             Button::Bar(crate::ui::bar::SKIP_ALL) if self.ui.skip && self.play.skip_to_choice => {
                 return
@@ -534,28 +559,15 @@ impl Session {
         let _ = self.rt.play_sound(file);
     }
 
-    /// The settings just opened: they show the page they were last left
-    /// on, or `page` (true: the sound page) when given.
-    pub(crate) fn k1_settings_opened(&mut self, page: Option<bool>) {
-        if !self.layout.is_kimaten1() {
-            return;
-        }
-        let sound = page.unwrap_or_else(|| self.rt.k1_top_page_sound());
-        if let Some(Screen::Settings(s)) = &mut self.play.screen {
-            s.page = if sound {
-                crate::menus::Page::Sound
-            } else {
-                crate::menus::Page::System
-            };
-        }
-        self.rt.k1_set_top_page(sound);
-    }
-
     /// The settings or sound button of a screen's bar: the settings open
     /// on that page.
     pub(crate) fn k1_open_settings(&mut self, sound: bool) {
-        self.open_system(crate::games::doukyuusei::room::Sys::Settings);
-        self.k1_settings_opened(Some(sound));
+        use crate::games::apeiria::system::Page;
+        self.family_open(match sound {
+            true => Page::Sound,
+            false => Page::Config,
+        });
+        self.ui.skip = false;
     }
 
     /// The settings turned to another page; it is the one they open on

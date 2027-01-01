@@ -111,6 +111,9 @@ pub enum Layout {
     /// 缶詰少女ノ終末世界: a bar along the bottom, the backlog a page like the
     /// others, drawn by [`crate::games::kanoseka::system`].
     Bar,
+    /// きまぐれテンプテーション: buttons along the bottom drawn from each
+    /// page's own sheet, by [`crate::games::kimaten1::system`].
+    Kimaten,
 }
 
 /// Sheets, cells and places of the column layout.
@@ -154,6 +157,7 @@ impl Tables {
             Title::ButterflySeeker => Some(&BUTTERFLYSEEKER),
             Title::ChaosNightmare => Some(&CHAOSNIGHTMARE),
             Title::Kanoseka => Some(&crate::games::kanoseka::system::TABLES),
+            Title::Kimaten1 => Some(&crate::games::kimaten1::system::TABLES),
             _ => None,
         }
     }
@@ -162,7 +166,7 @@ impl Tables {
     pub fn column(&self) -> Option<&ColumnArt> {
         match &self.layout {
             Layout::Column(art) => Some(art),
-            Layout::Strip | Layout::Bar => None,
+            Layout::Strip | Layout::Bar | Layout::Kimaten => None,
         }
     }
 
@@ -170,8 +174,21 @@ impl Tables {
         matches!(self.layout, Layout::Strip)
     }
 
+    pub fn kimaten(&self) -> bool {
+        matches!(self.layout, Layout::Kimaten)
+    }
+
+    /// Whether the pages have their buttons along the bottom: nothing on
+    /// the settings pages scrolls.
+    pub fn bottom_bar(&self) -> bool {
+        self.strip() || self.kimaten()
+    }
+
     /// Size of a save's thumbnail.
     pub fn thumb(&self) -> (u32, u32) {
+        if self.kimaten() {
+            return crate::games::kimaten1::system::saveload::THUMB;
+        }
         match self.strip() {
             true => crate::games::butterflyseeker::system::saveload::THUMB,
             false => super::saveload::THUMB,
@@ -189,7 +206,7 @@ impl Tables {
 
     /// Rows and columns of the save list on screen.
     pub fn grid(&self) -> super::saveload::Grid {
-        match self.strip() {
+        match self.bottom_bar() {
             true => super::saveload::Grid {
                 rows: 4,
                 columns: 2,
@@ -221,6 +238,10 @@ impl Tables {
         s.auto_speed = 0.5;
         // 缶詰少女ノ終末世界 ships with the wait at punctuation on.
         s.punctuation_pause = self.title == Title::Kanoseka;
+        if self.title == Title::Kimaten1 {
+            s.effects = 0.85;
+            s.heffects = 0.85;
+        }
     }
 
     /// Where a voice file's name has the speaker's letter: after `ko_`,

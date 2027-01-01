@@ -85,7 +85,7 @@ pub struct Session {
     pub(crate) saves: Option<Saves>,
     /// Rule masks by number.
     rules: HashMap<u32, Option<Arc<Vec<u8>>>>,
-    screens: Screens,
+    pub(crate) screens: Screens,
     /// Shown messages, oldest first.
     pub(crate) log: Vec<LogEntry>,
     pub(crate) menus: Menus,
@@ -401,6 +401,7 @@ impl Session {
         self.shinsou_window_sync();
         self.haitoku_window_sync();
         self.bs_window_sync();
+        self.k1_settings_sync();
         if let Some(language) = st.language.filter(|l| Some(*l) != old.language) {
             self.change_language(language);
         }
@@ -479,7 +480,7 @@ impl Session {
         // with the bar and the window as they show.
         // The family's saves made from the game show all of the screen; those
         // made after another page only the picture.
-        let family = self.ap_system.is_some();
+        let family = self.ap_system.is_some() && !self.layout.is_kimaten1();
         let canvas = if self.k1_selection_up() || (family && self.play.screen.is_none()) {
             // Without the pointer's button, so no tooltip is in the picture.
             let hover = self.ui.hover.take();
@@ -2899,7 +2900,6 @@ impl Session {
             opened: self.ui.clock,
             ..SettingsScreen::new()
         }));
-        self.k1_settings_opened(None);
         self.ui.skip = false;
         self.ui.hover = None;
         self.frame = None;
@@ -3590,7 +3590,9 @@ impl Session {
                     // ticked, whatever the answer.
                     if matches!(
                         self.rt.assets.game().title,
-                        silky_format::game::Title::Doukyuusei | silky_format::game::Title::Nanairo
+                        silky_format::game::Title::Doukyuusei
+                            | silky_format::game::Title::Nanairo
+                            | silky_format::game::Title::Kimaten1
                     ) {
                         let s = &mut self.rt.system.settings;
                         if d.action == Action::FlagJump {
@@ -3607,7 +3609,7 @@ impl Session {
         Ok(())
     }
 
-    fn carry_out(&mut self, action: Action) -> Result<()> {
+    pub(crate) fn carry_out(&mut self, action: Action) -> Result<()> {
         self.frame = None;
         match action {
             Action::Save(slot) => {
@@ -3868,8 +3870,6 @@ impl Session {
                     Page::Sound
                 };
                 s.scroll = 0;
-                let sound = s.page == Page::Sound;
-                self.k1_keep_settings_page(sound);
             }
             set_ids::RESET => {
                 let page = s.page;

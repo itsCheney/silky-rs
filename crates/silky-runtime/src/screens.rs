@@ -1431,6 +1431,9 @@ impl Screens {
                 Layout::Bar => {
                     crate::games::kanoseka::system::dialog::draw(canvas, &sheet, ui, d, areas, text)
                 }
+                Layout::Kimaten => {
+                    crate::games::kimaten1::system::dialog::draw(canvas, &sheet, ui, d, areas, text)
+                }
             }
             return Ok(());
         }
