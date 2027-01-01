@@ -253,7 +253,7 @@ impl Session {
             && !self.nanairo_mode_up()
     }
 
-    fn nanairo_sound(&mut self, file: &str) {
+    pub(crate) fn nanairo_sound(&mut self, file: &str) {
         let _ = self.rt.play(
             crate::audio::Bus::Effect,
             silky_format::game::Kind::Effect,

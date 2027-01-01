@@ -22,6 +22,7 @@ pub mod program;
 pub(crate) mod records;
 pub mod scene;
 pub(crate) mod session;
+pub mod settings;
 pub(crate) mod stage;
 pub mod toolbar;
 mod ui;
@@ -73,6 +74,12 @@ pub(crate) fn defaults(s: &mut crate::system::Settings) {
     // not set).
     s.fixed_window = true;
     s.tooltips = true;
+    // The speeds of a new install, each of 205, and a click does not
+    // cut the voice (`/Config/Voice/CickEnd` reads 0).
+    s.text_speed = 102.0 / 205.0;
+    s.auto_speed = 100.0 / 205.0;
+    s.skip_speed = 200.0 / 205.0;
+    s.cut_voice = false;
 }
 
 /// The game's title menu sheet and message window buttons.

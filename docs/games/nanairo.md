@@ -21,6 +21,7 @@ It plays from the title to the ending. What could not be compared with the origi
 - Staff roll and ending overlay (staff roll compared with a whole recording; overlay read).
 - Saves, loads, quick saves and auto saves; the quit box (read).
 - Window menu, window title and close button (read).
+- The game's own system settings and sound settings screens (read).
 
 A trace of the first route agrees with the original's engine calls up to past the first calendar; later scenes were compared through the extras' scene replay.
 
@@ -104,8 +105,9 @@ The original's save holds only the script variables and the save store. Scripts 
 
 - No route has been traced against the original from start to end.
 - The window menu has not been tried on Windows or macOS.
-- The game's own settings and sound screens are not ported; the shared settings pages stand in, and their speaker rows have not been matched to these speakers.
-- `13.9` zooms at once. The fade time of `14.5` and `14.7` is not kept.
+- Settings and sound screens: the text speed sample, the help line, the slides, the pressed look of a held button, the lit switch over a switched-off slider and arrow-key pointer moves are not done. The save tab is greyed at a selection, where the original can offer it. Neither screen has been compared with the original running.
+- `13.9` zooms at once. The original grows a figure about 1% per 16 ms step; the five calls in the scripts only go between 100 and 110%.
+- The `14.5` and `14.7` fades can be cut by a click or skip; the original plays them out.
 - The meaning of the BGM fade that the scenes' skip setting starts is not known.
 - Scene skip ending at unread text was not recorded.
 - Scene mode: which of the original's script variables match 16 to 19 on a tab press is a reading, not confirmed.
@@ -229,6 +231,8 @@ Addresses in `nanairo.exe` as linked (image base 0x400000). The code itself does
 | Volumes in 1/100 dB: music, effect, `HEffect`, voice | 0x474340, 0x4743e0, 0x474480, 0x474500 |
 | Voice file to speaker; chorus name; speaker volumes' defaults | 0x474f80; 0x474d50, 0x474e30; 0x475810 |
 | Settings screen (`CConfig`) and sound screen (`CSoundConfig`) vtables; sound screen's constructor and press handler | 0x506e0c, 0x5088f4; 0x467100, 0x467810 |
+| Settings screens: common buttons, which tabs are enabled; press, sliders and sample (`CConfig`, `CSoundConfig`); defaults | 0x46c550, 0x46c590, 0x46bf30; 0x445dd0, 0x447c10, 0x4477e0, 0x467810, 0x468ba0, 0x469040, 0x468920; 0x475920, 0x475a70 |
+| CG registry: fade in of the composed picture (`14.5` 16 frames, `14.7` given) | 0x46f3a0, 0x45fd60, 0x460120 |
 | Held Ctrl: message window loop (input 0x103 from VK 0xa2 and 0xa3), its handler; text drawn at once; voice not started | 0x429290, 0x457ee0; 0x490950; 0x453b02, 0x4575c6 |
 | Timeline: start, key start (first step on the start frame), per-frame step; the task tick that runs it | 0x49da10, 0x49fad0, 0x49df60; 0x4767e0 |
 | Frame of the three modes: the four layers are made once (planes 5, 3, 5, 3 in the order made) | 0x45f170 to 0x45f24a |

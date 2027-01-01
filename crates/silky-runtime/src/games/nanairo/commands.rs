@@ -10,7 +10,7 @@ use super::{figures, stage, toolbar};
 use crate::audio::Bus;
 use crate::games::kimaten1::Screen;
 use crate::games::Call;
-use crate::host::{Jolt, Pause, Runtime};
+use crate::host::{frames_ms, Jolt, Pause, Runtime, Transition};
 use crate::scene::Character;
 
 /// Quit: asks, and ends the game on yes.
@@ -19,6 +19,8 @@ const QUIT: i32 = 3;
 const CHARACTER: i32 = 13;
 /// CG registry.
 const CG: i32 = 14;
+/// The frames `14.5` fades the composed picture in over.
+const CG_FADE_FRAMES: i32 = 16;
 /// Speaker name: `15(name)`.
 const SPEAKER: i32 = 15;
 /// Message window portrait.
@@ -149,7 +151,9 @@ impl Runtime {
     /// the configuration (it is on in a new install). Also asked for by
     /// `Game.17` and the start of the calendar.
     pub(crate) fn nanairo_auto_save(&mut self) {
-        if self.config_value("/Config/AutoSave/Enable", 1) != 0 {
+        if self.config_value("/Config/AutoSave/Enable", 1) != 0
+            && self.system.settings.auto_save_at_choices
+        {
             self.play.auto_save = true;
         }
     }
@@ -511,6 +515,7 @@ impl Runtime {
 
     /// The CG registry.
     fn nanairo_cg(&mut self, c: &Call, vm: &mut Vm) -> Option<silky_vm::Result<Flow>> {
+        let skip = self.scene_skip();
         let cg = &mut self.scene.cg;
         match (c.sub, c.args.len()) {
             (10, 1) => cg.start(&c.str(0)?),
@@ -523,11 +528,28 @@ impl Runtime {
             // Register the combination.
             (11, 0) => cg.register(vm),
             // Copy the background onto the screen, draw the pictures of
-            // the tables over it and register the combination; 5 and 7
-            // also fade, a time that is not kept.
-            (4 | 5, 0) | (7, 1) => {
+            // the tables over it and register the combination. Scene skip
+            // registers nothing; the picture is still kept up to date.
+            (4, 0) => {
                 cg.compose();
-                cg.register(vm);
+                if !skip {
+                    cg.register(vm);
+                }
+            }
+            // The same with a fade the script waits for: 16 frames, or
+            // the time given. Scene skip shows it at once.
+            (5, 0) | (7, 1) => {
+                let frames = if c.sub == 5 { CG_FADE_FRAMES } else { c.int(0) };
+                cg.compose();
+                if !skip {
+                    cg.register(vm);
+                    return self.wait_for(Pause::Transition(Transition {
+                        ms: frames_ms(frames.max(1)),
+                        rule: None,
+                        spin: None,
+                        live: false,
+                    }));
+                }
             }
             // Frees a place of the first or second table.
             (2, 1) => cg.clear_picture(0, c.int(0)),

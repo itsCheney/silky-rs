@@ -7,7 +7,7 @@
 use crate::system::Settings;
 
 /// The speakers' letters, in the order of their settings.
-const LETTERS: &[u8; 10] = b"aedfgbchkm";
+pub(crate) const LETTERS: &[u8; 10] = b"aedfgbchkm";
 /// Where the speaker's letter is in a voice file's name.
 const LETTER_AT: usize = 3;
 /// Where a line spoken together lists its speakers.

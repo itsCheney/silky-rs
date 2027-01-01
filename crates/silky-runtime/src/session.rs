@@ -2837,6 +2837,10 @@ impl Session {
             self.open_haitoku_config(tab);
             return;
         }
+        if self.is_nanairo() {
+            self.open_nanairo_settings(crate::games::nanairo::settings::Page::System);
+            return;
+        }
         if self.ap_system.is_some() {
             self.family_settings();
             return;
