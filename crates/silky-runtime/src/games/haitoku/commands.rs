@@ -252,7 +252,7 @@ impl Runtime {
     }
 
     /// `Game.14`: background and event picture layers.
-    fn haitoku_picture(&mut self, _vm: &mut Vm, args: &[Value]) -> Option<silky_vm::Result<Flow>> {
+    fn haitoku_picture(&mut self, vm: &mut Vm, args: &[Value]) -> Option<silky_vm::Result<Flow>> {
         let (&Value::Int(sub), rest) = args.split_last()? else {
             return None;
         };
@@ -262,12 +262,14 @@ impl Runtime {
             // Set base picture / background.
             (10, 1) => {
                 let name = str_at(0)?;
+                unlock_cg(vm, &name);
                 self.scene.background = Some(name);
                 self.scene.overlays.clear();
             }
             // Preload / record base picture name before sub 10.
             (14, 1) => {
                 let name = str_at(0)?;
+                unlock_cg(vm, &name);
                 self.scene.background = Some(name);
             }
             // Overlay layers (table 0 and table 1).
@@ -285,6 +287,25 @@ impl Runtime {
             _ => return None,
         }
         self.done()
+    }
+}
+
+/// Marks a CG as seen in the global byte bitset (`3300..`) when `name` matches
+/// an entry of [`super::tables::CG_FILES`].
+pub(crate) fn unlock_cg(vm: &mut Vm, name: &str) {
+    let bare = name
+        .strip_suffix(".akb")
+        .or_else(|| name.strip_suffix(".AKB"))
+        .unwrap_or(name);
+    if let Some(id) = super::tables::CG_FILES.iter().position(|f| {
+        let fb = f.strip_suffix(".akb").unwrap_or(f);
+        fb.eq_ignore_ascii_case(bare)
+    }) {
+        let idx = 3300 + (id >> 3);
+        let byte = vm.var_b(idx) | (1u8 << (id & 7));
+        vm.set_var_b(idx, byte);
+        vm.set_var_b(3001, 1);
+        vm.set_var_b(3002, 1);
     }
 }
 

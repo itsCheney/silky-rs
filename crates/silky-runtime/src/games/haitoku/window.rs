@@ -50,7 +50,7 @@ pub(crate) fn portrait_window(body: &str) -> (u32, u32, u32, u32) {
 const BUTTONS: &[(i32, i32, i32, i32, u32, u32, u32, u32)] = &[
     (0, bar::SKIP_ALL, 1088, 30, 258, 728, 86, 30),
     (1, bar::SKIP, 1088, 63, 86, 728, 86, 30),
-    (2, bar::QUICK_SAVE, 1088, 154, 602, 728, 86, 30),
+    (2, bar::REC_SCENE, 1088, 154, 602, 728, 86, 30),
     (3, bar::CONFIG, 1088, 187, 0, 728, 86, 30),
     (4, bar::NEXT_CHOICE, 1177, 30, 344, 728, 86, 30),
     (5, bar::AUTO, 1177, 63, 430, 728, 86, 30),
@@ -112,7 +112,6 @@ impl Bar {
         canvas: &mut Canvas,
         assets: &mut Assets,
         ui: &Ui,
-        rec_active: bool,
         help: Option<(&TextRenderer, Language)>,
     ) -> Result<()> {
         let sheet = assets.image(SHEET)?;
@@ -123,6 +122,7 @@ impl Bar {
                 bar::SKIP => ui.skip && !ui.skip_all,
                 bar::SKIP_ALL => ui.skip && ui.skip_all,
                 bar::LOOP_VOICE => ui.loop_voice,
+                bar::REC_SCENE => ui.rec_active,
                 _ => false,
             };
             let state = ui.state(b, ui.enabled(b), active) as u32;
@@ -133,7 +133,7 @@ impl Bar {
                 canvas.draw_part(&sheet, (sx, sy, w, h), dx, dy, false, 255);
             }
         }
-        if rec_active {
+        if ui.rec_active {
             let frame = (ui.clock / 250 % 3) as u32;
             let (sx, sy, w, h) = REC_CELL;
             let fy = sy + h * frame;

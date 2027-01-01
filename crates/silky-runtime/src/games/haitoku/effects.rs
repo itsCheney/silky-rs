@@ -16,7 +16,7 @@ const ZOOM: u32 = 2013;
 const BRT_BASE: u32 = 100_000;
 
 /// Per-play state for 背徳と欲望の間で stage effects (reset on load / new game).
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct State {
     pub brt_next: i32,
     /// Last picture loaded onto sprite 5 via `Sprite.1` (used by `CLetter` and `Game.812`).
@@ -25,6 +25,22 @@ pub struct State {
     pub zoom: Option<(i32, i32, i32)>,
     /// Whether `Game.24` RecScene recording is currently active.
     pub rec_active: bool,
+    /// Captured starting state and thumbnail when the player pressed シーン保存.
+    pub rec_start: Option<(crate::SaveState, Option<silky_format::akb::Image>)>,
+    /// Slot index (`0..80`) queued for writing when `Game.24` ends a recording.
+    pub rec_commit: Option<usize>,
+}
+
+impl std::fmt::Debug for State {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("State")
+            .field("brt_next", &self.brt_next)
+            .field("sheet_store", &self.sheet_store)
+            .field("zoom", &self.zoom)
+            .field("rec_active", &self.rec_active)
+            .field("rec_commit", &self.rec_commit)
+            .finish()
+    }
 }
 
 fn spawn(rt: &mut Runtime, owner: u32, z: i32, look: Look, keys: Vec<Key>, wait: bool) {
@@ -206,9 +222,12 @@ impl Runtime {
     /// `Game.24`: RecScene recording end (`rec_end`).
     pub(crate) fn haitoku_rec_end(&mut self, vm: &mut Vm) -> Option<silky_vm::Result<Flow>> {
         if self.play.haitoku_fx.rec_active {
-            let count = vm.var_b(3006).saturating_add(1).min(80);
-            vm.set_var_b(3006, count);
+            let cur = vm.var_b(3006) as usize;
+            let slot_idx = cur.min(79);
+            let next = (cur + 1).min(80) as u8;
+            vm.set_var_b(3006, next);
             self.play.haitoku_fx.rec_active = false;
+            self.play.haitoku_fx.rec_commit = Some(slot_idx);
         }
         self.done()
     }

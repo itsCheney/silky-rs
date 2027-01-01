@@ -1,5 +1,5 @@
 //! Session integration for 背徳と欲望の間で's own pauses and screens
-//! (Settings, Save/Load, Backlog, Extras, and Staff Roll).
+//! (Settings, Save/Load, Backlog, Extras, RecScene, and Staff Roll).
 
 use super::backlog::{Backlog, BacklogAction};
 use super::config::{Config, ConfigAction, NavTab, Tab};
@@ -16,6 +16,37 @@ use crate::ui::Button;
 use crate::Result;
 
 impl Session {
+    /// Toggles `CRecSceneMode` recording when the player presses シーン保存 on
+    /// the message bar.
+    pub(crate) fn toggle_haitoku_rec(&mut self) {
+        if self.rt.play.haitoku_fx.rec_active {
+            self.rt.play.haitoku_fx.rec_active = false;
+            self.rt.play.haitoku_fx.rec_start = None;
+        } else {
+            let state = self.rt.save_state(&self.vm);
+            let thumb = self.scene_thumb().ok();
+            self.rt.play.haitoku_fx.rec_start = Some((state, thumb));
+            self.rt.play.haitoku_fx.rec_active = true;
+        }
+        self.ui.rec_active = self.rt.play.haitoku_fx.rec_active;
+        self.frame = None;
+    }
+
+    /// Commits a finished RecScene recording (`Game.24`) to `rec001..rec080`
+    /// and keeps `ui.rec_active` in sync.
+    pub(crate) fn sync_haitoku_rec(&mut self) {
+        if let Some(slot_idx) = self.rt.play.haitoku_fx.rec_commit.take() {
+            if let (Some(store), Some((state, thumb))) = (
+                self.saves.as_ref(),
+                self.rt.play.haitoku_fx.rec_start.take(),
+            ) {
+                let slot = Omake::rec_slot_name(slot_idx);
+                let _ = store.write(&slot, state, thumb.as_ref());
+            }
+        }
+        self.ui.rec_active = self.rt.play.haitoku_fx.rec_active;
+    }
+
     fn finish_haitoku_pause(&mut self, value: i32) -> Result<()> {
         if let Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) = &self.play.screen
         {
@@ -76,11 +107,16 @@ impl Session {
     }
 
     pub(crate) fn haitoku_screen_refresh(&mut self) {
-        if let Some(TopScreen::Game(GameScreen::Haitoku(Screen::SaveLoad(sl)))) =
-            &mut self.play.screen
-        {
-            sl.refresh(self.saves.as_ref());
-            self.frame = None;
+        match &mut self.play.screen {
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::SaveLoad(sl)))) => {
+                sl.refresh(self.saves.as_ref());
+                self.frame = None;
+            }
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => {
+                omake.refresh_rec(self.saves.as_ref());
+                self.frame = None;
+            }
+            _ => {}
         }
     }
 
@@ -88,7 +124,9 @@ impl Session {
         match pause {
             Pause::Omake(mode) => {
                 let vm = &self.vm;
-                if let Ok(omake) = Omake::open(&self.rt.assets, mode, |i| vm.var_b(i)) {
+                if let Ok(omake) =
+                    Omake::open(&self.rt.assets, mode, self.saves.as_ref(), |i| vm.var_b(i))
+                {
                     self.play.screen =
                         Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake))));
                     self.frame = None;
@@ -97,7 +135,16 @@ impl Session {
                 }
             }
             Pause::Staff => {
-                let staff = Staff::open(self.ui.clock);
+                let mut slides = Vec::new();
+                if let Some(bg) = &self.rt.scene.background {
+                    slides.push(bg.clone());
+                }
+                for name in self.rt.scene.overlays.values() {
+                    if !slides.contains(name) {
+                        slides.push(name.clone());
+                    }
+                }
+                let staff = Staff::open(self.ui.clock, slides);
                 self.play.screen = Some(TopScreen::Game(GameScreen::Haitoku(Screen::Staff(staff))));
                 self.frame = None;
             }
@@ -131,6 +178,18 @@ impl Session {
                         false
                     }
                 }
+                Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => {
+                    if let Some(Button::Screen(id)) = omake.hit(x, y) {
+                        if let Some(v) = omake.press_down(id, x) {
+                            rt.system.settings.music = v as f32 / 351.0;
+                            true
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                }
                 _ => false,
             }
         };
@@ -158,6 +217,14 @@ impl Session {
                 Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(bl)))) => {
                     bl.drag(y, log_len)
                 }
+                Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => {
+                    if let Some(v) = omake.drag(x) {
+                        rt.system.settings.music = v as f32 / 351.0;
+                        true
+                    } else {
+                        false
+                    }
+                }
                 _ => false,
             }
         };
@@ -174,6 +241,7 @@ impl Session {
         let released = match &mut self.play.screen {
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Config(cfg)))) => cfg.release(),
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(bl)))) => bl.release(),
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => omake.release(),
             _ => false,
         };
         if released {
@@ -207,7 +275,11 @@ impl Session {
                 self.frame = None;
             }
             Action::Return(v) => self.finish_haitoku_pause(v)?,
-            Action::PlayMusic(_) | Action::StopMusic => {}
+            Action::PlayMusic(_)
+            | Action::StopMusic
+            | Action::SetVolume(_)
+            | Action::LoadRec(_)
+            | Action::DeleteRec(_) => {}
         }
         Ok(())
     }
@@ -216,7 +288,9 @@ impl Session {
         let saves = self.saves.as_ref();
         let log_len = self.log.len();
         let changed = match &mut self.play.screen {
-            Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => omake.wheel(up),
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => {
+                omake.wheel(up, saves)
+            }
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::SaveLoad(sl)))) => sl.wheel(up, saves),
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(bl)))) => {
                 bl.wheel(up, log_len)
@@ -243,12 +317,13 @@ impl Session {
             _ => {}
         }
         let action = {
+            let saves = self.saves.as_ref();
             let Some(TopScreen::Game(GameScreen::Haitoku(screen))) = &mut self.play.screen else {
                 return Ok(());
             };
             match screen {
                 Screen::Config(_) | Screen::SaveLoad(_) | Screen::Backlog(_) => unreachable!(),
-                Screen::Omake(omake) => omake.press(&self.rt.assets, id),
+                Screen::Omake(omake) => omake.press(&self.rt.assets, id, x, saves),
                 Screen::Staff(_) => Action::Stay,
             }
         };
@@ -263,6 +338,20 @@ impl Session {
             Action::StopMusic => {
                 self.rt.stop_music();
                 self.frame = None;
+            }
+            Action::SetVolume(v) => {
+                let old = self.rt.system.settings.clone();
+                self.rt.system.settings.music = v as f32 / 351.0;
+                if self.rt.system.settings != old {
+                    self.settings_changed(old);
+                }
+                self.frame = None;
+            }
+            Action::LoadRec(slot) => {
+                self.ask(ConfirmAction::Load(slot))?;
+            }
+            Action::DeleteRec(slot) => {
+                self.ask(ConfirmAction::Delete(slot))?;
             }
             Action::Return(v) => self.finish_haitoku_pause(v)?,
         }
@@ -427,7 +516,7 @@ impl Session {
             _ => false,
         };
         if done {
-            self.finish_haitoku_pause(1)?;
+            self.finish_haitoku_pause(0)?;
         }
         Ok(())
     }
@@ -458,7 +547,12 @@ impl Session {
                     |entry| entry.speaker_name.clone(),
                     text,
                 )?,
-                Screen::Omake(omake) => omake.draw(&mut canvas, &mut self.rt.assets)?,
+                Screen::Omake(omake) => omake.draw(
+                    &mut canvas,
+                    &mut self.rt.assets,
+                    &self.ui,
+                    self.rt.system.settings.music,
+                )?,
                 Screen::Staff(staff) => staff.draw(&mut canvas, &mut self.rt.assets)?,
             }
         }

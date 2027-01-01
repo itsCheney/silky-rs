@@ -156,6 +156,8 @@ pub mod bar {
     /// page.
     pub const K1_SYSTEM: i32 = 28;
     pub const K1_SOUND: i32 = 29;
+    /// 背徳と欲望の間で only: toggle scene recording (`シーン保存`).
+    pub const REC_SCENE: i32 = 30;
 }
 
 /// Interface state kept by the frontend.
@@ -164,6 +166,8 @@ pub struct Ui {
     /// 同級生 Remake: the classic game mode is set (the easy mode adds the
     /// badges on the selection bars and the flag list button).
     pub classic: bool,
+    /// 背徳と欲望の間で: scene recording (`シーン保存`) is active.
+    pub rec_active: bool,
     /// The title menu is up; `true` shows the extras page.
     pub title: Option<bool>,
     /// リルカは幾重に夜を彩る: the chapter page is up, with this many
@@ -2855,7 +2859,7 @@ impl Layout {
         }
         if let Some(h) = &self.haitoku {
             let help = text.filter(|_| ui.tooltips).map(|t| (t, self.language));
-            return h.draw(canvas, assets, ui, false, help);
+            return h.draw(canvas, assets, ui, help);
         }
         if self.shinsou {
             let name = crate::games::shinsounoise::window::sheet_name(ui.shinsou_sheet);

@@ -689,6 +689,7 @@ impl Session {
                         {
                             self.auto_save();
                         }
+                        self.sync_haitoku_rec();
                         self.state = State::Text;
                         self.ui.waiting = true;
                         self.play.shown_ms = 0;
@@ -4267,6 +4268,7 @@ impl Session {
                     self.rt.play.jump_scene_skip = self.jump_running();
                 }
                 bar::CONFIG => self.room_system(room::Sys::Settings),
+                bar::REC_SCENE => self.toggle_haitoku_rec(),
                 bar::K1_SYSTEM | bar::K1_SOUND => self.k1_open_settings(id == bar::K1_SOUND),
                 bar::COSTUME => self.open_costume(),
                 bar::PIN => {
