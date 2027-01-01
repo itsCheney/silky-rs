@@ -50,6 +50,7 @@ fn load_layout(
 ) -> crate::Result<()> {
     layout.load_common_bar(assets)?;
     layout.sheet_title = Some(title::load(assets)?);
+    layout.haitoku = Some(window::Bar::load(assets)?);
     Ok(())
 }
 

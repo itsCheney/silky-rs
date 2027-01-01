@@ -1377,7 +1377,13 @@ impl Renderer {
             let part = (0, 0, band.width, band.height);
             canvas.draw_part(&band, part, 0, window::TOP, false, alpha);
             canvas.draw_part(&parts, window::PATTERN, 0, window::TOP, false, 255);
-            window::draw_buttons(&mut canvas, &parts);
+            if let (true, Some((body, face))) = (scene.portrait_visible, &scene.portrait) {
+                let img = self.character(assets, body, face.as_deref())?;
+                let img =
+                    crate::games::apeiria::holo::cut(&img, window::portrait_window(body), 255);
+                let (x, y) = window::PORTRAIT_AT;
+                canvas.draw_scaled(&img, x, y, window::PORTRAIT_SCALE);
+            }
             if text {
                 self.draw_text_at(&mut canvas, scene, None, (0, 0));
             }

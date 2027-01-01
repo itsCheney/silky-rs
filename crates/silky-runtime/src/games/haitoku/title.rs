@@ -127,3 +127,33 @@ pub(crate) fn load(assets: &Assets) -> Result<SheetTitle> {
         fade_ms: 0,
     })
 }
+
+/// Draws the title's extras sub-menu using `Title_select_BG.akb` and
+/// `Title_select_p.akb` (separate from the main menu's `Title_p.akb`).
+pub(crate) fn draw_extras(
+    canvas: &mut crate::canvas::Canvas,
+    assets: &mut Assets,
+    ui: &crate::ui::Ui,
+    title_sheet: &SheetTitle,
+) -> Result<()> {
+    if let Ok(bg) = assets.image("Title_select_BG.akb") {
+        canvas.draw(&bg, 0, 0, false);
+    }
+    let sheet = assets.image("Title_select_p.akb")?;
+    for c in &title_sheet.extras {
+        let state = match c.entry {
+            Some(e) => {
+                let b = crate::ui::Button::Title(e);
+                match ui.state(b, ui.enabled(b), false) as u32 {
+                    0 => c.idle,
+                    s => s,
+                }
+            }
+            None => 3,
+        };
+        let (sx, sy) = c.src;
+        let part = (sx, sy + c.row * state, c.size.0, c.size.1);
+        canvas.draw_part(&sheet, part, c.dst.0, c.dst.1, false, 255);
+    }
+    Ok(())
+}

@@ -1057,6 +1057,8 @@ pub struct Layout {
     /// Set for シンソウノイズ ～受信探偵の事件簿～, which has its own title
     /// menu.
     pub(crate) shinsou: bool,
+    /// 背徳と欲望の間で's message window buttons.
+    pub(crate) haitoku: Option<crate::games::haitoku::window::Bar>,
 }
 
 /// Message window buttons of 景の海のアペイリア, from the executable: the
@@ -2302,6 +2304,7 @@ impl Layout {
             riruka: None,
             bs: None,
             shinsou: false,
+            haitoku: None,
         };
         (crate::games::spec(assets.game().title).layout)(assets, &mut layout)?;
         Ok(layout)
@@ -2499,6 +2502,9 @@ impl Layout {
         }
         if let Some(r) = &self.riruka {
             return r.hit(ui, x, y);
+        }
+        if let Some(h) = &self.haitoku {
+            return h.hit(ui, x, y);
         }
         if let Some(b) = &self.bs {
             return b.hit(ui, x, y);
@@ -2777,6 +2783,9 @@ impl Layout {
             return menu.draw(canvas, assets, ui, false, self.language);
         }
         if let (Some(extras), Some(t)) = (ui.title, &self.sheet_title) {
+            if extras && assets.game().title == silky_format::game::Title::Haitoku {
+                return crate::games::haitoku::title::draw_extras(canvas, assets, ui, t);
+            }
             return t.draw(canvas, assets, ui, extras, self.language);
         }
         if let Some(extras) = ui
@@ -2843,6 +2852,10 @@ impl Layout {
         if let Some(r) = &self.riruka {
             let help = text.filter(|_| ui.tooltips).map(|t| (t, self.language));
             return r.draw(canvas, assets, ui, help);
+        }
+        if let Some(h) = &self.haitoku {
+            let help = text.filter(|_| ui.tooltips).map(|t| (t, self.language));
+            return h.draw(canvas, assets, ui, false, help);
         }
         if self.shinsou {
             let name = crate::games::shinsounoise::window::sheet_name(ui.shinsou_sheet);
