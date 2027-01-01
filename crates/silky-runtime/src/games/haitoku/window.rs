@@ -1,8 +1,42 @@
-//! Message window layout and default settings for 背徳と欲望の間で.
+//! Message window layout, buttons, and default settings for 背徳と欲望の間で.
 
 use crate::assets::Language;
+use crate::canvas::Canvas;
 use crate::render::{TextEdge, TextLayout};
 use crate::system::Settings;
+use silky_format::akb::Image;
+
+pub const SHEET: &str = "message_p.akb";
+pub const TOP: i32 = 500;
+pub const BAND: (u32, u32, u32, u32) = (0, 0, 1280, 250);
+pub const PATTERN: (u32, u32, u32, u32) = (0, 250, 1280, 250);
+pub const NAME_LEFT: f32 = 192.0;
+pub const NAME_BASELINE: f32 = 558.0;
+
+/// Window buttons in `message_p.akb`: `(dst_x, dst_y_rel, src_x, src_y, w, h)`.
+const BUTTONS: &[(i32, i32, u32, u32, u32, u32)] = &[
+    (1088, 30, 258, 728, 86, 30),  // All Skip
+    (1088, 63, 86, 728, 86, 30),   // Skip
+    (1088, 154, 602, 728, 86, 30), // RecScene
+    (1088, 187, 0, 728, 86, 30),   // System
+    (1177, 30, 344, 728, 86, 30),  // Jump
+    (1177, 63, 430, 728, 86, 30),  // Auto
+    (1177, 154, 172, 728, 86, 30), // Log
+    (1177, 187, 516, 728, 86, 30), // Loop Voice
+    (631, 201, 679, 500, 89, 16),  // SAVE
+    (722, 201, 768, 500, 89, 16),  // Q_SAVE
+    (814, 201, 857, 500, 89, 16),  // LOAD
+    (905, 201, 946, 500, 89, 16),  // Q_LOAD
+    (1146, 95, 811, 564, 58, 58),  // Voice Replay
+    (1030, 32, 927, 564, 37, 37),  // Hide Window
+];
+
+/// Draws the message window's buttons in their idle state onto `canvas`.
+pub(crate) fn draw_buttons(canvas: &mut Canvas, parts: &std::sync::Arc<Image>) {
+    for &(dx, dy, sx, sy, w, h) in BUTTONS {
+        canvas.draw_part(parts, (sx, sy, w, h), dx, TOP + dy, false, 255);
+    }
+}
 
 /// Text layout read from `haitoku.exe` (`CMesWnd`): window top `y = 500`,
 /// text rect `x = 192..1032` (`w = 840`), `y = 570..666`, font 28 (glyph 24),

@@ -58,6 +58,7 @@
 | `kotonatsu.exe`（更新 1.0.1.0） | 1.0.1.0 | 2018-12-11 04:48:07 | `16ceb65bcb5e04f63d9d9f83a79234a25c4aab7c6f15b6394db7f2670c7a4cfc` |
 | `kanoseka.exe`（缶詰少女ノ終末世界） | 1.0.0.0 | 2019-04-14 20:41:37 | `326974a0ae9d52dc1ff624d0ffeb36f6dccd7ee34932b1c306fb9007bd5b41ff` |
 | `shinsounoise.exe`（シンソウノイズ ～受信探偵の事件簿～） | 1.0.0.0 | 2016-12-27 03:42:07 | `0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276` |
+| `haitoku.exe`（背徳と欲望の間で ～罪悪に濡れるオンナ～） | 1.0.0.0 | 2020-01-30 08:46:58 | `cf99b72a0cf35eaabc9eddb1b7f2a21d75af21320722bca7dda14ca02318f986` |
 
 `casablanca.exe` 大小为 1,559,040 字节。它的引擎代码和 `apeiria.exe` 相同，所以下面的差异对两者都成立。trace 探针地址只给出 `apeiria.exe`、`casablanca.exe`、`nanairo.exe`、`kimaten.exe`、`ButterflySeeker.exe` 1.0.1.0、`ChaosNightmare.exe`、`kotonatsu.exe` 1.0.1.0 和 `kanoseka.exe` 的。
 

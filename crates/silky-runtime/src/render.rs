@@ -1367,6 +1367,31 @@ impl Renderer {
                     size,
                 );
             }
+        } else if scene.text.is_some() && window && self.title == Title::Haitoku {
+            use crate::games::haitoku::window;
+            let (color, opacity) = self.window;
+            let alpha = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
+            let rgb = color.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
+            let parts = assets.image(window::SHEET)?;
+            let band = self.tinted(&parts, window::BAND, rgb);
+            let part = (0, 0, band.width, band.height);
+            canvas.draw_part(&band, part, 0, window::TOP, false, alpha);
+            canvas.draw_part(&parts, window::PATTERN, 0, window::TOP, false, 255);
+            window::draw_buttons(&mut canvas, &parts);
+            if text {
+                self.draw_text_at(&mut canvas, scene, None, (0, 0));
+            }
+            if let (Some(name), Some(tr)) = (&scene.speaker_name, &self.text) {
+                let size = self.text_layout.size;
+                self.draw_edged(
+                    tr,
+                    &mut canvas,
+                    name,
+                    window::NAME_LEFT,
+                    window::NAME_BASELINE,
+                    size,
+                );
+            }
         } else if scene.text.is_some() && window && self.title == Title::Kimaten2 {
             self.kimaten2_window(&mut canvas, scene, assets)?;
             if text {
