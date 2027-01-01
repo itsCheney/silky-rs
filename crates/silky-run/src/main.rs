@@ -1809,6 +1809,12 @@ fn snap(
                     }
                     rt.answer_extras(vm, 0);
                 }
+                Some(Pause::Game(GamePause::Haitoku(
+                    silky_runtime::games::haitoku::Pause::Omake(_),
+                ))) => rt.answer_extras(vm, -1),
+                Some(Pause::Game(GamePause::Haitoku(
+                    silky_runtime::games::haitoku::Pause::Staff,
+                ))) => rt.answer_extras(vm, 0),
                 Some(Pause::Movie) => {
                     println!("movie {}", rt.play.movie.as_deref().unwrap_or("?"));
                     after_movie = rt.play.movie.clone();

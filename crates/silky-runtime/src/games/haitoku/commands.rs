@@ -2,7 +2,7 @@
 
 use silky_vm::{Flow, Value, Vm};
 
-use crate::host::{Extras, Pause, Runtime};
+use crate::host::{Pause, Runtime};
 use crate::scene::Character;
 
 /// Command numbers in `CFuncExec`.
@@ -113,13 +113,11 @@ impl Runtime {
                 vm.set_var_b(3001, 1);
                 vm.set_var_b(3002, 1);
             }
-            cmd::CG_MODE => return self.wait_for(Pause::Extras(Extras::Gallery)),
-            cmd::SCENE_MODE => return self.wait_for(Pause::Extras(Extras::Scenes)),
-            cmd::MUSIC_MODE => return self.wait_for(Pause::Extras(Extras::Music)),
-            cmd::REC_SCENE_MODE => return self.wait_for(Pause::Extras(Extras::Scenes)),
-            cmd::STAFF => {
-                vm.push(0);
-            }
+            cmd::CG_MODE => return self.wait_for(super::Pause::Omake(1)),
+            cmd::SCENE_MODE => return self.wait_for(super::Pause::Omake(0)),
+            cmd::MUSIC_MODE => return self.wait_for(super::Pause::Omake(2)),
+            cmd::REC_SCENE_MODE => return self.wait_for(super::Pause::Omake(3)),
+            cmd::STAFF => return self.wait_for(super::Pause::Staff),
             cmd::TRIAL => {}
             cmd::TRIAL_FADE => {
                 let sub = args.last().map(Value::int).unwrap_or(-1);

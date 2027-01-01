@@ -158,6 +158,7 @@ pub enum GamePause {
     /// [`Runtime::answer_action`].
     Doukyuusei,
     ShinsouNoise(shinsounoise::Pause),
+    Haitoku(haitoku::Pause),
 }
 
 impl From<GamePause> for Pause {
@@ -178,6 +179,12 @@ impl From<shinsounoise::Pause> for Pause {
     }
 }
 
+impl From<haitoku::Pause> for Pause {
+    fn from(p: haitoku::Pause) -> Self {
+        Pause::Game(GamePause::Haitoku(p))
+    }
+}
+
 impl Session {
     /// Puts up what a game's pause waits for.
     pub(crate) fn open_game_pause(&mut self, pause: GamePause) {
@@ -186,6 +193,7 @@ impl Session {
             GamePause::Kimaten2(p) => self.open_kimaten2_pause(p),
             GamePause::Doukyuusei => self.open_doukyuusei_panel(),
             GamePause::ShinsouNoise(p) => self.open_shinsou_pause(p),
+            GamePause::Haitoku(p) => self.open_haitoku_pause(p),
         }
     }
 }
@@ -198,6 +206,7 @@ pub enum GameScreen {
     Doukyuusei(doukyuusei::Screen),
     Family(apeiria::system::Screen),
     ShinsouNoise(shinsounoise::Screen),
+    Haitoku(haitoku::Screen),
 }
 
 #[derive(Clone, Copy)]
@@ -206,6 +215,7 @@ enum ScreenOf {
     Doukyuusei,
     Family,
     ShinsouNoise,
+    Haitoku,
 }
 
 impl Session {
@@ -217,6 +227,7 @@ impl Session {
                 GameScreen::Doukyuusei(_) => ScreenOf::Doukyuusei,
                 GameScreen::Family(_) => ScreenOf::Family,
                 GameScreen::ShinsouNoise(_) => ScreenOf::ShinsouNoise,
+                GameScreen::Haitoku(_) => ScreenOf::Haitoku,
             }),
             _ => None,
         }
@@ -244,7 +255,7 @@ impl Session {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_drag(x, y),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_drag(x),
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => false,
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family | ScreenOf::Haitoku) | None => false,
         }
     }
 
@@ -257,7 +268,7 @@ impl Session {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_press_down(x, y),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press_down(x),
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family | ScreenOf::Haitoku) | None => {}
         }
     }
 
@@ -266,7 +277,7 @@ impl Session {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_release(),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_release(),
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => false,
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family | ScreenOf::Haitoku) | None => false,
         }
     }
 
@@ -285,6 +296,7 @@ impl Session {
             Some(ScreenOf::Kimaten2) => self.kimaten2_screen_back()?,
             Some(ScreenOf::Family) if self.family_menu_up() => self.family_close(),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_back()?,
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_back()?,
             Some(ScreenOf::Doukyuusei | ScreenOf::Family) | None => self.close_screen(),
         }
         Ok(())
@@ -300,6 +312,7 @@ impl Session {
                 false
             }
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_wheel(up),
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_wheel(up),
             None => false,
         })
     }
@@ -310,7 +323,7 @@ impl Session {
             Some(ScreenOf::Kimaten2) => self.kimaten2_screen_closing(),
             Some(ScreenOf::Doukyuusei) => self.douk_screen_closing(),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_closing(),
-            Some(ScreenOf::Family) | None => {}
+            Some(ScreenOf::Family | ScreenOf::Haitoku) | None => {}
         }
     }
 
@@ -324,6 +337,7 @@ impl Session {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_press(id, x),
             Some(ScreenOf::Family) => self.family_press(id),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press(id, x, y),
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_press(id),
             None => Ok(()),
         }
     }
@@ -334,6 +348,7 @@ impl Session {
             ScreenOf::Doukyuusei => self.douk_screen_hit(x, y),
             ScreenOf::Family => self.family_hit(x, y),
             ScreenOf::ShinsouNoise => self.shinsou_screen_hit(x, y),
+            ScreenOf::Haitoku => self.haitoku_screen_hit(x, y),
         }
     }
 
@@ -346,6 +361,7 @@ impl Session {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_tick(before),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_tick()?,
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_tick()?,
             Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
         }
         Ok(())
@@ -358,6 +374,7 @@ impl Session {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_frame(),
             Some(ScreenOf::Family) => self.family_frame(),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_frame(),
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_frame(),
             None => Ok(self.renderer.canvas()),
         }
     }
