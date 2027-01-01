@@ -462,6 +462,15 @@ impl Stage {
             .retain(|g| !gone.contains(g) || self.sprites.iter().any(|s| s.group == *g));
     }
 
+    /// The sprites of an owner go on to the end of their keyframes and
+    /// stop there instead of jumping back.
+    pub fn stop_loops(&mut self, owner: u32) {
+        for s in self.sprites.iter_mut().filter(|s| s.owner == owner) {
+            s.keys.retain(|k| k.flags & flag::JUMP == 0);
+            s.next = s.next.min(s.keys.len());
+        }
+    }
+
     /// The background changed: what was to be drawn into the old one is
     /// not drawn.
     pub fn background_changed(&mut self) {

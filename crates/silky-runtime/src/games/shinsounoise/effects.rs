@@ -32,7 +32,12 @@ pub struct State {
     pub brt_next: i32,
     /// `Game.1008(0, 6)` is running.
     pub mask_on: bool,
-    pub sketch_kind: Option<i32>,
+    /// The user step of the sketch panel that is up.
+    pub sketch: Option<u32>,
+    /// The letter picture loaded into sprite 5.
+    pub letter_sheet: Option<String>,
+    /// The letter lines written so far.
+    pub letter_lines: Vec<crate::games::shinsounoise::letter::Line>,
 }
 
 impl State {
@@ -295,21 +300,6 @@ impl Runtime {
         }
     }
 
-    /// `Game.1001`: sketch-in panel sequence lifecycle.
-    pub(crate) fn shinsou_sketch(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
-        if self.scene_skip() || c.sub == 5 {
-            self.scene.effects.clear(SKETCH);
-            self.play.shinsou_fx.sketch_kind = None;
-            return self.done();
-        }
-        if c.sub != 0 {
-            return None;
-        }
-        self.scene.effects.clear(SKETCH);
-        self.play.shinsou_fx.sketch_kind = c.args.last().map(Value::int);
-        self.done()
-    }
-
     /// `Game.1004`: layer-6 slide or rule-19 wipe with 1.2x impact flash.
     pub(crate) fn shinsou_impact(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
         if self.scene_skip() {
@@ -390,7 +380,11 @@ impl Runtime {
                 let slot = c.int(0).max(0) as u32;
                 self.scene.effects.clear(BRT_BASE + slot);
             }
-            10 => {}
+            // No new round starts; the one under way plays to its end.
+            10 => {
+                let slot = c.int(0).max(0) as u32;
+                self.scene.effects.stop_loops(BRT_BASE + slot);
+            }
             11 => {
                 for slot in 0..self.play.shinsou_fx.brt_next.max(0) {
                     self.scene.effects.clear(BRT_BASE + slot as u32);
@@ -648,8 +642,9 @@ impl Runtime {
             let kind = int(&v, 0);
             self.screen_effect(kind);
         }
+        // A sketch panel: (kind, step).
         if let Some(v) = note(self, 0, 15) {
-            self.play.shinsou_fx.sketch_kind = Some(int(&v, 0));
+            self.restore_panel(int(&v, 0), int(&v, 1));
         }
         if let Some(name) = note(self, 0, 16).and_then(|v| text(&v)) {
             self.play.shinsou_fx.item_file = Some(name.clone());

@@ -1117,6 +1117,10 @@ impl Session {
             self.rt.scene.effects.settle();
             if busy.is_some_and(|b| b.cut) {
                 self.finish_panels();
+                // A click or the skip ends a wait for a voice as well.
+                if matches!(self.rt.play.then, Some(crate::host::FollowUp::ShinsouVoice)) {
+                    self.rt.play.then = None;
+                }
             }
             self.take_painted();
             self.run()?;
@@ -4673,6 +4677,13 @@ impl Session {
                 self.frame = None;
             }
         }
+        // The first reasoning board moves by itself, also while it waits.
+        if let Some(board) = &mut self.rt.play.shinsou_reasoning {
+            if board.advance(ms) {
+                self.base = None;
+                self.frame = None;
+            }
+        }
         if self.play.screen.is_some() || self.play.dialog.is_some() {
             return Ok(self.frame.is_none());
         }
@@ -5135,7 +5146,7 @@ impl Session {
                     .play
                     .shinsou_reasoning
                     .as_ref()
-                    .filter(|r| r.visible && r.chapter == 0)
+                    .filter(|r| r.visible && (r.chapter == 0 || r.solved_page))
                 {
                     let _ = crate::games::shinsounoise::reasoning::draw(
                         &mut under,

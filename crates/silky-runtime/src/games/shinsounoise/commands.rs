@@ -8,7 +8,6 @@ use crate::audio::Bus;
 use crate::games::Call;
 use crate::host::{Pause, Runtime};
 use crate::scene::Character;
-use silky_vm::native::GAME;
 
 /// シンソウノイズ's own commands.
 mod cmd {
@@ -133,14 +132,20 @@ impl Runtime {
                 2 => {
                     if let Some(st) = &mut self.play.shinsou_reasoning {
                         st.visible = true;
+                        st.reveal_all();
                     }
                 }
                 3 => {
                     if let Some(st) = &mut self.play.shinsou_reasoning {
+                        st.solved_page = false;
                         st.visible = false;
                     }
                 }
                 4 => {
+                    if let Some(st) = &mut self.play.shinsou_reasoning {
+                        st.reveal_all();
+                        st.solved_page = false;
+                    }
                     if self
                         .play
                         .shinsou_reasoning
@@ -150,9 +155,9 @@ impl Runtime {
                         return self.wait_for(super::Pause::Reasoning);
                     }
                 }
-                // The program has nothing for 5 to 9. 10 to 14 animate
-                // the board, which is not done, so they are reported.
+                // The program has nothing for 5 to 9.
                 5..=9 => {}
+                10..=14 => return self.shinsou_board_anim(c),
                 _ => return None,
             },
             cmd::PHONE_SELECT => {
@@ -319,20 +324,52 @@ impl Runtime {
             1006 => return self.shinsou_brt(vm, c),
             // Background and screen effect slots 0..=7 (`Game.1008`).
             1008 => return self.shinsou_fx_cmd(c),
-            // 960: a script helper for the extras; 1009 asks whether the
-            // window is skipping; 1003, 1010 and 1011 are engine-internal /
-            // init zero-file / unused helpers let pass.
-            // 960.1 and 960.4 give a result, which is not done: the
-            // script gets 0. 960.1 also gives 0 while a skip runs.
-            960 if matches!(c.sub, 1 | 4) => {
-                if !(c.sub == 1 && self.scene_skip()) {
-                    self.skip(format!("Game.960.{}", c.sub), vm, GAME, 960);
-                }
-                vm.push(0);
-            }
-            960 | 1003 | 1009..=1011 => {
+            // Handwritten letters (`Game.960`).
+            960 => return self.shinsou_letter(vm, c),
+            // 1009 asks whether the window is skipping; 1003, 1010 and 1011
+            // are engine-internal / init zero-file / unused helpers let pass.
+            1003 | 1009..=1011 => {
                 if c.command == 1009 {
                     vm.push(i32::from(self.scene_skip()));
+                }
+            }
+            _ => return None,
+        }
+        self.done()
+    }
+
+    /// `Game.111.10` to `14`, which move the board: 10 (which) blinks
+    /// nodes of the first board, 11 to 13 fade its first question, its
+    /// buttons and its tree in and wait, and 14 keeps the sixth board's
+    /// solved page up. 10 to 13 do nothing while the window is skipping.
+    fn shinsou_board_anim(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+        use crate::games::shinsounoise::reasoning::{Part, FADE_MS};
+        let skip = self.scene_skip();
+        let chapter = self.play.shinsou_reasoning.as_ref().map(|r| r.chapter);
+        match (c.sub, chapter) {
+            (14, Some(5)) => {
+                if let Some(st) = &mut self.play.shinsou_reasoning {
+                    st.solved_page = true;
+                }
+            }
+            (10, Some(0)) => {
+                if !skip {
+                    if let Some(st) = &mut self.play.shinsou_reasoning {
+                        st.pulse = Some((c.int(0), 0));
+                    }
+                }
+            }
+            (11..=13, Some(0)) => {
+                if !skip {
+                    let part = match c.sub {
+                        11 => Part::Choices,
+                        12 => Part::Buttons,
+                        _ => Part::Tree,
+                    };
+                    if let Some(st) = &mut self.play.shinsou_reasoning {
+                        st.reveal(part);
+                    }
+                    return self.letter_pause(FADE_MS);
                 }
             }
             _ => return None,
@@ -510,6 +547,9 @@ pub(crate) fn nothing_to_do(class: i32, sub: i32) -> bool {
             // The original keeps its own backlog and message records.
             | (22, 0..=3)
             | (2, 3)
+            // Voice.6(channel): starts the voice that Voice.5 loaded,
+            // which plays here as it is loaded.
+            | (18, 6)
     )
 }
 
@@ -815,7 +855,7 @@ mod tests {
                 &Call {
                     command: 15,
                     sub: 0,
-                    args: vec![Value::Int(1), Value::Int(0)],
+                    args: vec![Value::Int(0), Value::Int(1)],
                 },
             )
             .is_some());
@@ -826,7 +866,7 @@ mod tests {
                 &Call {
                     command: 15,
                     sub: 0,
-                    args: vec![Value::Int(2), Value::Int(0)],
+                    args: vec![Value::Int(0), Value::Int(2)],
                 },
             )
             .is_some());

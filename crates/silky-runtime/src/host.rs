@@ -460,6 +460,10 @@ pub(crate) enum FollowUp {
     /// 景の海のアペイリア: the mail forward screen takes input once it has
     /// faded in.
     MailChoice,
+    /// シンソウノイズ: a letter's wait goes on until the voice has ended.
+    ShinsouVoice,
+    /// シンソウノイズ: a sketch panel has slid in.
+    ShinsouSketch,
     /// なないろリンカネーション: the staff roll is over (or was cut short
     /// this many ms in), and its music stops.
     EndStaff(u64),
@@ -556,6 +560,16 @@ impl Runtime {
                 self.scene.shinsou_ending = None;
                 // The staff roll answers once it is over.
                 vm.push(std::mem::take(&mut self.play.roll_cut) as i32);
+                Flow::Continue
+            }
+            FollowUp::ShinsouVoice if self.voice_playing() => {
+                self.play.then = Some(FollowUp::ShinsouVoice);
+                self.letter_pause(16);
+                Flow::Yield
+            }
+            FollowUp::ShinsouVoice => Flow::Continue,
+            FollowUp::ShinsouSketch => {
+                self.sketch_arrived();
                 Flow::Continue
             }
             FollowUp::EndStaff(ms) => self.nanairo_staff_end(ms),
@@ -1611,6 +1625,10 @@ impl Host for Runtime {
                     let store =
                         title == Title::Nanairo && layer == crate::games::nanairo::SHEET_STORE;
                     if engine.sheet_store == Some(layer) || store {
+                        if title == Title::ShinsouNoise {
+                            self.play.shinsou_fx.letter_sheet =
+                                args[1].as_str().map(str::to_string);
+                        }
                         if title == Title::Kanoseka {
                             self.scene.kano.store = args[1].as_str().map(str::to_string);
                         }

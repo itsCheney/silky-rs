@@ -94,6 +94,35 @@ const CH9_NODES: [usize; 6] = [2, 5, 8, 9, 10, 14];
 const CHOICE_VISIBLE: usize = 5;
 const CARD_VISIBLE: usize = 2;
 
+/// Frames the first board's parts take to fade in (`Game.111.11` to `13`).
+const FADE_FRAMES: u64 = 32;
+const FRAME_MS: u64 = 16;
+pub(crate) const FADE_MS: u32 = (FADE_FRAMES * FRAME_MS) as u32;
+
+/// The first board's connector lines: length along, left, top and the 8 by 8
+/// tile of the sheet they are laid from, in the line layer.
+const LINE_LAYER: (i32, i32) = (37, 174);
+const LINES: [((i32, i32), (u32, u32), (u32, u32)); 7] = [
+    ((59, 65), (8, 50), (520, 557)),
+    ((186, 65), (8, 156), (580, 557)),
+    ((167, 221), (19, 8), (528, 598)),
+    ((186, 221), (8, 8), (580, 598)),
+    ((59, 155), (8, 66), (520, 557)),
+    ((59, 221), (28, 8), (528, 598)),
+    ((59, 221), (8, 8), (520, 598)),
+];
+
+/// A part of the first board that a script brings in on its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// The nodes and the lines between them (`Game.111.13`).
+    Tree,
+    /// What the first node asks (`Game.111.11`).
+    Choices,
+    /// The buttons on the right (`Game.111.12`).
+    Buttons,
+}
+
 /// Persistent state of the active `Game.111` reasoning board.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ReasoningState {
@@ -102,6 +131,30 @@ pub struct ReasoningState {
     pub scroll: usize,
     #[serde(skip)]
     pub preedit: String,
+    /// Parts of the first board not brought in yet.
+    #[serde(default)]
+    pub hidden_tree: bool,
+    #[serde(default)]
+    pub hidden_choices: bool,
+    #[serde(default)]
+    pub hidden_buttons: bool,
+    /// The first board shows what `Game.111.11` to `13` put up, without
+    /// the selection, until it is drawn again.
+    #[serde(default)]
+    pub preview: bool,
+    /// The sixth board shows its solved fifth page under the messages
+    /// (`Game.111.14`).
+    #[serde(default)]
+    pub solved_page: bool,
+    /// The blinking nodes of `Game.111.10` and how long they have.
+    #[serde(skip)]
+    pub pulse: Option<(i32, u64)>,
+    /// The part fading in and how long it has.
+    #[serde(skip)]
+    pub fade: Option<(Part, u64)>,
+    /// Time of the node markers' loop.
+    #[serde(skip)]
+    pub marker_ms: u64,
 }
 
 impl ReasoningState {
@@ -111,7 +164,87 @@ impl ReasoningState {
             visible: true,
             scroll: 0,
             preedit: String::new(),
+            hidden_tree: chapter == 0,
+            hidden_choices: chapter == 0,
+            hidden_buttons: chapter == 0,
+            preview: false,
+            solved_page: false,
+            pulse: None,
+            fade: None,
+            marker_ms: 0,
         }
+    }
+
+    /// Brings in a part of the first board.
+    pub fn reveal(&mut self, part: Part) {
+        match part {
+            Part::Tree => self.hidden_tree = false,
+            Part::Choices => {
+                self.hidden_choices = false;
+                self.pulse = None;
+            }
+            Part::Buttons => self.hidden_buttons = false,
+        }
+        self.preview = true;
+        self.fade = Some((part, 0));
+    }
+
+    /// Shows the whole board as its selection has it.
+    pub fn reveal_all(&mut self) {
+        (self.hidden_tree, self.hidden_choices, self.hidden_buttons) = (false, false, false);
+        self.preview = false;
+        self.fade = None;
+    }
+
+    /// Steps the first board's fades, blinking and markers; true when it
+    /// has to be drawn again.
+    pub fn advance(&mut self, ms: u64) -> bool {
+        if self.chapter != 0 || !self.visible {
+            return false;
+        }
+        let before = (self.marker_ms / 160, self.pulse.map(|(_, t)| t / 320));
+        self.marker_ms += ms;
+        if let Some((_, t)) = &mut self.pulse {
+            *t += ms;
+        }
+        let fading = self.fade.is_some();
+        if let Some((_, t)) = &mut self.fade {
+            *t += ms;
+            if *t >= FADE_MS as u64 {
+                self.fade = None;
+            }
+        }
+        let after = (self.marker_ms / 160, self.pulse.map(|(_, t)| t / 320));
+        fading || before.1 != after.1 || (!self.hidden_tree && before.0 != after.0)
+    }
+
+    /// The row of a node's picture while `Game.111.10` blinks it.
+    fn pulse_row(&self, node: usize) -> Option<u32> {
+        let (which, ms) = self.pulse?;
+        let (blinks, start) = match which {
+            0 => (node < 2, 0),
+            1 => (node >= 2, 3),
+            _ => (node == 0, 0),
+        };
+        let f = (ms / FRAME_MS) % 40;
+        blinks.then_some(((f / 20 + start) & 3) as u32)
+    }
+
+    /// Mixes what was just drawn in at the strength of the fade of `part`.
+    fn fade_in(&self, canvas: &mut Canvas, before: Option<Canvas>, part: Part) {
+        let Some((fading, ms)) = self.fade else {
+            return;
+        };
+        if let Some(before) = before.filter(|_| fading == part) {
+            let t = (ms / FRAME_MS) as f32 / FADE_FRAMES as f32;
+            *canvas = Canvas::blend_edge(&before, canvas, t, None, 255.0);
+        }
+    }
+
+    fn before_fade(&self, canvas: &Canvas, part: Part) -> Option<Canvas> {
+        self.fade
+            .filter(|&(p, _)| p == part)
+            .map(|_| canvas.clone())
     }
 
     pub fn supported(&self) -> bool {
@@ -2615,6 +2748,18 @@ fn draw_ch67(
                 canvas.fill(cx, CH6_TEXT_RECT.1 + 35, 24, 2, [255, 255, 255, 255]);
             }
         }
+        // The flip button stays on a question that is solved.
+        if sel == 4 {
+            let state: u32 = if hover == 0xc00 { 1 } else { 0 };
+            canvas.draw_part(
+                &parts,
+                (0x471, state * 152, 152, 152),
+                CH6_FLIP_RECT.0,
+                CH6_FLIP_RECT.1,
+                false,
+                255,
+            );
+        }
         if editable {
             if sel == 0 {
                 for (k, &rect) in CH6_WORD_RECTS.iter().enumerate() {
@@ -2635,17 +2780,6 @@ fn draw_ch67(
                         255,
                     );
                 }
-            }
-            if sel == 4 {
-                let state: u32 = if hover == 0xc00 { 1 } else { 0 };
-                canvas.draw_part(
-                    &parts,
-                    (0x471, state * 152, 152, 152),
-                    CH6_FLIP_RECT.0,
-                    CH6_FLIP_RECT.1,
-                    false,
-                    255,
-                );
             }
             let (ans_enabled, clr_enabled) = if sel == 0 {
                 (
@@ -2817,9 +2951,39 @@ pub fn draw(
         Some(Button::Screen(id)) => id,
         _ => -1,
     };
-    let group = vm.var_g(17).int();
-    let item = vm.var_g(21).int();
-    let n = st.node_count();
+    let first = st.chapter == 0;
+    let (group, item) = if first && st.preview {
+        (-1, -1)
+    } else {
+        (vm.var_g(17).int(), vm.var_g(21).int())
+    };
+    let n = if first && st.hidden_tree {
+        0
+    } else {
+        st.node_count()
+    };
+
+    if first {
+        canvas.draw_part(&parts, (0, 369, 260, 292), 34, 171, false, 255);
+    }
+    let tree_before = st.before_fade(canvas, Part::Tree);
+    if first && !st.hidden_tree {
+        for &((x, y), (w, h), (sx, sy)) in &LINES {
+            let mut done = 0;
+            while done < w.max(h) {
+                // The last tile ends where the run does.
+                let at = done.min(w.max(h) - 8);
+                let (dx, dy) = if w >= h {
+                    (at as i32, 0)
+                } else {
+                    (0, at as i32)
+                };
+                let (x, y) = (LINE_LAYER.0 + x + dx, LINE_LAYER.1 + y + dy);
+                canvas.draw_part(&parts, (sx, sy, 8, 8), x, y, false, 255);
+                done += 8;
+            }
+        }
+    }
 
     // Left question nodes.
     let mut summary_idx: Option<usize> =
@@ -2838,24 +3002,40 @@ pub fn draw(
             0
         };
         let (nx, ny) = st.node_pos(i);
+        let row = st.pulse_row(i).filter(|_| first).unwrap_or(state);
         canvas.draw_part(
             &parts,
-            (i as u32 * NODE_W, NODE_SY0 + state * NODE_H, NODE_W, NODE_H),
+            (i as u32 * NODE_W, NODE_SY0 + row * NODE_H, NODE_W, NODE_H),
             nx,
             ny,
             false,
             255,
         );
-        if st.node_solved(vm, i) {
+        if first {
+            if st.node_solved(vm, i) {
+                canvas.draw_part(&parts, (520, 507, 41, 41), nx + 48, ny + 2, false, 255);
+            } else if unlocked {
+                let row = (st.marker_ms / 160 % 4) as u32;
+                let part = (613, 369 + row * 54, 17, 54);
+                canvas.draw_part(&parts, part, nx + 54, ny - 20, false, 255);
+            }
+        } else if st.node_solved(vm, i) {
             canvas.draw_part(&parts, (516, 480, 41, 63), nx + 48, ny - 20, false, 255);
         }
     }
+    st.fade_in(canvas, tree_before, Part::Tree);
     if let Some(si) = summary_idx {
         canvas.draw_part(&sheet_b, (0, si as u32 * 52, 248, 52), 40, 110, false, 255);
     }
 
     // Right reference buttons.
-    for &(id, col, top, _) in st.right_buttons() {
+    let buttons_before = st.before_fade(canvas, Part::Buttons);
+    let buttons: &[(i32, u32, i32, bool)] = if first && st.hidden_buttons {
+        &[]
+    } else {
+        st.right_buttons()
+    };
+    for &(id, col, top, _) in buttons {
         let selected = group == 1 && item == (id & 0xff);
         let state: u32 = if selected {
             2
@@ -2879,7 +3059,19 @@ pub fn draw(
         );
     }
 
+    st.fade_in(canvas, buttons_before, Part::Buttons);
+
     // Center panel contents.
+    let choices_before = st.before_fade(canvas, Part::Choices);
+    let (group, item) = if first && st.preview && !st.hidden_choices {
+        // The frame of the panel `Game.111.11` builds.
+        for y in [149, 326] {
+            canvas.draw_part(&parts, (630, 858, 678, 5), 334, y, false, 255);
+        }
+        (0, 0)
+    } else {
+        (group, item)
+    };
     match (st.chapter, group, item) {
         // Chapter 1 (chapter 0)
         (0, 0, 0) => {
@@ -3617,6 +3809,7 @@ pub fn draw(
         ),
         _ => {}
     }
+    st.fade_in(canvas, choices_before, Part::Choices);
     Ok(())
 }
 

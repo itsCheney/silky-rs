@@ -4,7 +4,7 @@ English | [简体中文](shinsounoise.zh-CN.md)
 
 Azurite, 2016, Japanese. The runtime knows the game by `shinsounoise.exe` (or the no-DVD patch `shinsounoise_boot.exe`) in its folder: 1,869,824 bytes, version 1.0.0.0, linked 2016-12-27 03:42:07 UTC with Visual Studio 2013, SHA-256 `0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276` (`shinsounoise_boot.exe`: `1aacb2730833e0bd0ce60a86b45565c9b8bfcbb020f3dc9cb3002211fdaf4c5d`). Engine profile: [engine-2017](../builds/README.md#engine-2017). Its own `Game` commands: [game-commands.md](../game-commands.md#シンソウノイズ-受信探偵の事件簿).
 
-The first 21 scripts, all reasoning chapters and the tested ending scripts ran with no engine call left undone, counted before the calls under "Not done yet" were reported; full routes from start to ending have not been played through.
+The scripts with letter scenes, sketch panels and board animations run headless with no engine call left unreported or undone; full routes from start to ending have not been played through.
 
 ## What works
 
@@ -19,6 +19,7 @@ What a bullet does not call compared has not been compared with the original.
 - Extras: CG mode, scene mode, music mode, ending list, with scene and ending replays. Compared with screenshots of the original on Windows.
 - Cast Comment, opened from the ending list once all eight endings are unlocked.
 - All ten reasoning boards (`Game.111`), with IME input in chapters 6 and 7 and arrow-key focus: read from the program.
+- Reasoning board animations (`Game.111.10` to `14`), letter scenes (`Game.960`), sketch-in panels (`Game.1001`) and stopping a breath animation (`Game.1006.10`): read from the program.
 - Phone call-log picker (`Game.113`) and title logo card (`Game.114`).
 - Ending staff rolls, chapter eyecatch, ability list and key-hit prompt (`Game.990`, `991`, `994`, `996`).
 - Music volume (`Game.15`), character motions and stage effects (`Game.13`, `989` to `1009`): read from the program.
@@ -36,11 +37,8 @@ What a bullet does not call compared has not been compared with the original.
 
 - Full start-to-ending playthroughs of every route, and comparison with a trace of the original.
 - `Game.1003`, `Game.1010` (writes a zero-filled init file) and `Game.1011` (`CFuncSelect`, unused by the scripts) do nothing.
-- `Game.1001` (`CSketchIn01` to `06`) is tracked, but its panel art is not drawn; subs other than 0 and 5 are reported.
-- `Game.1006.10` does nothing here; what it does in the program has not been traced.
-- `Game.111.10` to `14` (board animations) are not carried out and are reported.
-- `Game.960.1` and `960.4` are not carried out: they are reported and give 0.
 - Settings screen: the sample window's ground is a flat colour (151, 238, 241, measured; its source picture was not found), and the help line uses the runtime's font (the original's is a pixel smaller).
+- In chapter 5 the board is not drawn under the two messages before question 4 is marked solved; the original seems to keep it up (inferred from the script).
 - A few minor visual details.
 
 ## Where things are in the executable
@@ -49,7 +47,8 @@ Addresses in `shinsounoise_boot.exe` (image base 0x400000). The code does not na
 
 | What | Address |
 | --- | --- |
-| `Game` command dispatch | 0x4b4b70 |
+| `Game` command dispatch | 0x4b4250 |
+| `Game.13` characters | 0x4b4b70 |
 | `Game.10` window modes | 0x4b4620 |
 | `Game.110` title menu: run, construct, click, draw | 0x4b5300, 0x4b0350, 0x4b0ab0, 0x4b0fd0 |
 | Title layout: area tables, page switch | 0x4b09f0, 0x4b0a70 |
@@ -65,6 +64,7 @@ Addresses in `shinsounoise_boot.exe` (image base 0x400000). The code does not na
 | Message window drag and position save | 0x465820, 0x461270 |
 | Sound page preview playback and 清川ひかり unlock (`byte 1000`) | 0x4a8c30, 0x4ab670 |
 | `Game.111` reasoning board dispatch (`CReasoning01`..`10`) | 0x4b5430 |
+| `Game.111.10` to `14`, marker loop | 0x475410, 0x475a50, 0x475e30, 0x475150, 0x487d00, 0x4745b0 |
 | `CReasoning` base: init, click, button draw, panels | 0x46f8c0, 0x471410, 0x471a10, 0x471c80, 0x472130, 0x472700 |
 | `CReasoning01`: init, load, draw, click, Q2/Q4, text tables | 0x474980, 0x474a50, 0x474c20, 0x476150, 0x477380, 0x477670, 0x4783b0 |
 | `CReasoning02`: load, draw, click, done, text helper/tables | 0x478570, 0x4786a0, 0x478be0, 0x47abb0, 0x47af10, 0x5a4a60 |
@@ -77,6 +77,7 @@ Addresses in `shinsounoise_boot.exe` (image base 0x400000). The code does not na
 | `CReasoning09`: load, draw, click, done, text tables | 0x4917b0, 0x491850, 0x492130, 0x494800, 0x5acc80 |
 | `CReasoning10`: load, draw, click, done, text helper/tables | 0x4917b0, 0x494ee0, 0x495510, 0x497b10, 0x498110, 0x5acd60 |
 | `Game.15` BGM volume adjustment helper | 0x4b5250, 0x468470 |
+| `Game.960` letters: handler, `CLetter` setup, line, update, fade in, fade out, clear; `CLetterWait` start, update | 0x4b8ee0, 0x45e2f0, 0x45e830, 0x45ee00, 0x45e4c0, 0x45e650, 0x45eac0, 0x45f1e0, 0x45f320 |
 | `Game.989` full-screen colour tint/dim overlay | 0x4b5b50, 0x445700, 0x4457c0 |
 | `Game.990` chapter eyecatch (`CCatch`) | 0x4b5c90, 0x448830..0x449240 |
 | `Game.991` ending staff rolls & table (8 entries) | 0x4b5db0, 0x4aca60..0x4ae8a0, 0x5acff0 |
@@ -90,10 +91,12 @@ Addresses in `shinsounoise_boot.exe` (image base 0x400000). The code does not na
 | `Game.999` tall CG scroll | 0x4b6d30 |
 | `Game.1000` item cut-in panel | 0x4b70c0, 0x45d360..0x45d690 |
 | `Game.1001` sketch-in panels (`CSketchIn01`–`06`) | 0x4b7220 |
+| `CSketchIn01` to `06` vtables | 0x55dc04, 0x55dc40, 0x55dc7c, 0x55dcb8, 0x55dcf4, 0x55dd30 |
 | `Game.1002.0` whiteout | 0x4b7660, 0x4b3330 |
 | `Game.1004` layer-6 slide/wipe + 1.2× impact flash | 0x4b7710, 0x4568a0, 0x456c50 |
 | `Game.1005` 1.2× zoom white flash | 0x4b79c0 |
 | `Game.1006` `.brt` breath animations | 0x4b77d0, 0x445cd0..0x446490 |
+| Stop at the next marker (`1006.10`) | 0x4e7800, 0x4e9680 |
 | `Game.1007` voice-synced `.vo` pictures | 0x4b7d40, 0x459dc0 |
 | `Game.1008` background/screen effects (`CBG9300`, `CWhiteNoize`, `CBlackOut`, `CEV1301`, `CBG9500`, `CMoveImage`) | 0x4b7e30 |
 | `Game.1009` skip-state query | 0x4b8b60 |

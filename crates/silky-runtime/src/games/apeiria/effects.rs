@@ -158,6 +158,8 @@ pub enum User {
     K1(Box<crate::games::kimaten1::fx::Fx>),
     /// 言の葉舞い散る夏の風鈴's glows and petals.
     Koto(Box<crate::games::kotonatsu::effects::Fx>),
+    /// A sketch panel of シンソウノイズ.
+    Shinsou(Box<crate::games::shinsounoise::sketch::Panel>),
     /// 缶詰少女ノ終末世界's own steps.
     Kano(Box<crate::games::kanoseka::effects::Fx>),
 }
@@ -255,6 +257,7 @@ impl User {
             | User::Breath { owner, .. } => *owner,
             User::K1(k) => k.owner,
             User::Koto(k) => k.owner(),
+            User::Shinsou(_) => crate::games::shinsounoise::effects::SKETCH,
             User::Kano(k) => k.owner(),
         }
     }
@@ -278,6 +281,7 @@ impl User {
             | User::Breath { sprite, .. } => *sprite,
             User::K1(k) => k.sprite,
             User::Koto(k) => k.sprite(),
+            User::Shinsou(p) => p.sprite(),
             User::Kano(k) => k.sprite(),
         }
     }
@@ -330,6 +334,10 @@ impl User {
         }
         if let User::Koto(k) = self {
             k.tick(sprites, rng);
+            return;
+        }
+        if let User::Shinsou(p) = self {
+            p.tick(sprites);
             return;
         }
         if let User::Kano(k) = self {
