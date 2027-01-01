@@ -54,8 +54,9 @@ The script loads an `hg030100_*` model pair into slot 0; the player picks an act
 
 ## Not done yet
 
-- The commands added for the story and アンネViewer were read from the program and not yet run with the game's files or compared.
-- Models a `.vo` file puts up appear at once instead of fading in, and its changes of two-dimensional characters are passed over.
+- The commands added for the story and アンネViewer were read from the program. The story ones have run headless on parts of three routes; アンネViewer and `Game.1002.5` have not run, and nothing is compared with the original.
+- `Game.10` 15, 19 and 20, which flash a button as a hint, and `Game.40.100`, an effect on a standing model, are not carried out. Neither are `Game.10` 5 and 14 and `Game.40.31`, which seem to only clear things away.
+- Models a `.vo` file puts up appear at once instead of fading in. The format's records for two-dimensional characters are passed over; none of the game's 70 files has one.
 - The `Game.1002` changes draw over standing models, and its slash marks and darkening do not come back after a load.
 
 ## Where things are in the executable

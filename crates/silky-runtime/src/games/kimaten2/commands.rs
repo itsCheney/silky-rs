@@ -60,6 +60,30 @@ const COSTUME: i32 = 51;
 impl Runtime {
     /// きまぐれテンプテーション2's own `Game` commands, before the sub
     /// command is taken off `args`. `None` for the others.
+    /// `Game.12.8(0)` puts a camera on the pictures shown from then on and
+    /// `12.8(1)` takes it off; 12.7 sets its size in percent, about the
+    /// middle of the screen, and 12.6 moves it. Here that is the picture's
+    /// size and corner.
+    fn kimaten2_camera(&mut self, args: &[Value], sub: i32) -> Option<silky_vm::Result<Flow>> {
+        let n = |i: usize| args.get(i).map(Value::int);
+        match (sub, args.len()) {
+            (6, 2) => {
+                let (x, y) = camera_corner(self.scene.background_zoom);
+                self.scene.background_offset = (x + n(0)?, y + n(1)?);
+            }
+            (7, 1) => {
+                self.scene.background_zoom = n(0)?;
+                self.scene.background_offset = camera_corner(n(0)?);
+            }
+            (8, 1) => {
+                self.scene.background_zoom = 0;
+                self.scene.background_offset = (0, 0);
+            }
+            _ => return None,
+        }
+        self.done()
+    }
+
     pub(crate) fn kimaten2_game(
         &mut self,
         vm: &mut Vm,
@@ -78,6 +102,7 @@ impl Runtime {
                 None
             }
             CHARACTER if matches!(sub, 2 | 4) => self.done(),
+            PICTURE if matches!(sub, 6..=8) => self.kimaten2_camera(rest, sub),
             AUTO_SAVE => {
                 self.play.auto_save = true;
                 self.done()
@@ -587,8 +612,21 @@ fn parse_lip(bytes: &[u8]) -> Vec<f32> {
         .collect()
 }
 
+/// The top left corner of a 1280 x 720 picture at a size in percent (0:
+/// unchanged) about the middle of the screen.
+fn camera_corner(percent: i32) -> (i32, i32) {
+    let grown = if percent == 0 { 0 } else { percent - 100 };
+    (-640 * grown / 100, -360 * grown / 100)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn camera_keeps_the_middle_of_the_screen() {
+        assert_eq!(super::camera_corner(0), (0, 0));
+        assert_eq!(super::camera_corner(150), (-320, -180));
+    }
+
     #[test]
     fn lip_track() {
         let text: Vec<u8> = "\u{feff}+0.0, 0.45, 5.5,"

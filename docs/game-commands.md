@@ -126,6 +126,7 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | `42` | button, or -1 | Action menu from bytes 0 to 6 | Compared |
 | `43(voice set, back, which map)` | place | Map | Compared |
 | `49` | | Interactive scene screen | Read |
+| `12.8(0 or 1)`, `12.7(percent)`, `12.6(x, y)` | | Put a camera on the pictures that follow (0) or take it off (1); its size about the middle of the screen, and its position | Read |
 | `13.2`, `13.4` | | Apply and remove standing pictures; none is ever loaded, so nothing to do | Read |
 | `14` | | Auto save point | Read |
 | `34` | -1 | アンネViewer | Read |
