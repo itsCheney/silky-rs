@@ -27,7 +27,7 @@ What a bullet does not call compared has not been compared with the original.
 
 ## Not done yet
 
-- `Game.23` (a picture panned over the background), `Game.28` (a sliding banner), `Game.40` (a screen of its own) and `Game.1010` (a noise animation that waits for a click) are reported as not carried out.
+- The scripts never call `Game.23`, `28`, `29`, `40`, `50`, `812`, `1010`, `2011` or `2012`. `23`, `28`, `40` and `1010` are not carried out and would be reported; the others have not been seen in play.
 - The settings screen keeps the auto mode box, the last two confirmations and the seventh right click choice, but nothing acts on them.
 - Save-slot comment editing modal (`SAVENOTE.AREA` / `LOADNOTE.AREA`) and side-by-side Wine comparison of all late-game stage effects.
 
