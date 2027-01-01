@@ -8,7 +8,7 @@
 
 A cross-platform reimplementation, in Rust, of the Silky's engine (the "Silky Engine" used by SILKY'S PLUS and elf titles from 2014 on).
 
-**Status:** work in progress. Fourteen games run, some more completely than others; see [docs/games.md](docs/games.md). Other Silky Engine games are untested.
+**Status:** work in progress. Fifteen games run, some more completely than others; see [docs/games.md](docs/games.md). Other Silky Engine games are untested.
 
 ## Screenshots
 

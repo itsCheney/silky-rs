@@ -1760,7 +1760,7 @@ fn format_time_seconds(secs: u64) -> String {
     }
 }
 
-fn format_time(secs: u64) -> String {
+pub(crate) fn format_time(secs: u64) -> String {
     use chrono::{Local, TimeZone};
     match Local.timestamp_opt(secs as i64, 0).single() {
         Some(t) => t.format("%Y/%m/%d %H:%M").to_string(),

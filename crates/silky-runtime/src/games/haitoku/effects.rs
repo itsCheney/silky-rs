@@ -2,6 +2,7 @@
 
 use silky_vm::{Flow, Value, Vm};
 
+use crate::canvas::Canvas;
 use crate::games::apeiria::anim::{Key, Look, Sprite, Step};
 use crate::host::Runtime;
 
@@ -15,10 +16,84 @@ const LAYER5: u32 = 812;
 const ZOOM: u32 = 2013;
 const BRT_BASE: u32 = 100_000;
 
+/// The mosaic of the change of picture under way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Mosaic {
+    /// The largest block, in pixels.
+    pub block: i32,
+    /// The new picture comes out of the blocks (2012), else the old one
+    /// goes into them (2011).
+    pub into: bool,
+}
+
+impl Mosaic {
+    /// The frame `t` (0..1) of the way from `from` to `to`.
+    pub fn mix(self, from: &Canvas, to: &Canvas, t: f32) -> Canvas {
+        let part = if self.into { 1.0 - t } else { t };
+        let block = (self.block as f32 * part.clamp(0.0, 1.0)) as i32;
+        let mut blocks = if self.into { to } else { from }.clone();
+        mosaic(&mut blocks, block);
+        // The old picture fades out over the new one as it breaks up; the
+        // new one takes the old one's place at once.
+        if self.into {
+            blocks
+        } else {
+            Canvas::blend_shared(&blocks, to, t, None)
+        }
+    }
+}
+
+/// Breaks `canvas` into squares of `block` pixels, each the average of its
+/// pixels. One square lies on the middle of the screen and the others tile
+/// outwards from it.
+fn mosaic(canvas: &mut Canvas, block: i32) {
+    if block <= 1 {
+        return;
+    }
+    *canvas = canvas.rasterize();
+    let (w, h) = (canvas.width as i32, canvas.height as i32);
+    // Where the first square starts: at or left of (above) the edge.
+    let first = |size: i32| {
+        let middle = size / 2 - block / 2;
+        middle - (middle + block - 1) / block * block
+    };
+    let mut y = first(h);
+    while y < h {
+        let mut x = first(w);
+        while x < w {
+            let (x0, x1) = (x.max(0), (x + block).min(w));
+            let (y0, y1) = (y.max(0), (y + block).min(h));
+            let pixels = move || {
+                (y0..y1).flat_map(move |j| (x0..x1).map(move |i| ((j * w + i) * 4) as usize))
+            };
+            let mut sum = [0u64; 3];
+            let mut n = 0;
+            for k in pixels() {
+                for (c, s) in sum.iter_mut().enumerate() {
+                    *s += u64::from(canvas.rgba[k + c]);
+                }
+                n += 1;
+            }
+            if n > 0 {
+                for k in pixels() {
+                    for (c, s) in sum.iter().enumerate() {
+                        canvas.rgba[k + c] = (s / n) as u8;
+                    }
+                    canvas.rgba[k + 3] = 255;
+                }
+            }
+            x += block;
+        }
+        y += block;
+    }
+}
+
 /// Per-play state for 背徳と欲望の間で stage effects (reset on load / new game).
 #[derive(Default)]
 pub struct State {
     pub brt_next: i32,
+    /// Set by `Game.2011`/`2012` for the transition they start.
+    pub(crate) mosaic: Option<Mosaic>,
     /// Last picture loaded onto sprite 5 via `Sprite.1` (used by `CLetter` and `Game.812`).
     pub sheet_store: Option<String>,
     /// Active CG zoom state (`Game.2013`): `(x, y, scale_pct)`.
@@ -199,24 +274,6 @@ impl Runtime {
             _ => return None,
         }
         self.done()
-    }
-
-    /// `Game.23`: pan/scroll layer 2 viewport onto layer 0.
-    pub(crate) fn haitoku_pan(&mut self, args: &[Value]) -> Option<silky_vm::Result<Flow>> {
-        if args.len() != 6 {
-            return None;
-        }
-        if self.scene_skip() {
-            return self.done();
-        }
-        let int = |i: usize| args.get(i).map(Value::int).unwrap_or(0);
-        let (step_div, delay_ms, to_y, to_x, from_y, from_x) =
-            (int(0).max(1), int(1).max(1), int(2), int(3), int(4), int(5));
-        let dist = (to_x - from_x).abs().max((to_y - from_y).abs());
-        let steps = (dist / step_div).max(1);
-        let frames = ((steps as i64 * delay_ms as i64) / 16).clamp(1, 600) as i32;
-        self.handled += 1;
-        Some(Ok(self.transition(frames, None)))
     }
 
     /// `Game.24`: RecScene recording end (`rec_end`).
@@ -468,18 +525,29 @@ impl Runtime {
         self.done()
     }
 
-    /// `Game.2011` / `Game.2012`: mosaic-out / mosaic-in transitions.
-    pub(crate) fn haitoku_mosaic(&mut self, args: &[Value]) -> Option<silky_vm::Result<Flow>> {
+    /// `Game.2011` / `Game.2012` `(block, steps)`: the change of picture
+    /// goes through a mosaic. 2011 breaks the old picture into blocks that
+    /// grow to `block` while it fades; 2012 shows the new one as such blocks,
+    /// which shrink. A step is 32 ms.
+    pub(crate) fn haitoku_mosaic(
+        &mut self,
+        into: bool,
+        args: &[Value],
+    ) -> Option<silky_vm::Result<Flow>> {
         if args.len() != 2 {
             return None;
         }
         if self.scene_skip() {
             return self.done();
         }
-        let steps = args[1].int().max(1);
-        let frames = (steps * 2).min(120);
+        let block = args[0].int().max(1);
+        let steps = args[1].int().clamp(1, 256);
         self.handled += 1;
-        Some(Ok(self.transition(frames, None)))
+        let flow = self.transition(steps * 2, None);
+        if self.play.pause.is_some() {
+            self.play.haitoku_fx.mosaic = Some(Mosaic { block, into });
+        }
+        Some(Ok(flow))
     }
 
     /// `Game.2013`: CG zoom (`0`), unzoom (`1`), instant reset (`2`).
@@ -541,5 +609,41 @@ impl Runtime {
             _ => return None,
         }
         self.done()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A white left half and a black right half, as a picture.
+    fn halves() -> Canvas {
+        let mut c = Canvas::new(8, 8);
+        c.fill(0, 0, 4, 8, [255, 255, 255, 255]);
+        c
+    }
+
+    #[test]
+    fn mosaic_breaks_up_the_old_picture_or_gathers_the_new() {
+        let black = Canvas::new(8, 8);
+        let out = Mosaic {
+            block: 8,
+            into: false,
+        };
+        // Half way the middle square is 4 wide, from 2 to 6, half white,
+        // and half faded into the new black picture.
+        let mid = out.mix(&halves(), &black, 0.5).rasterize();
+        let red = |c: &Canvas, x: usize| c.rgba[(3 * 8 + x) * 4];
+        assert!((50..80).contains(&red(&mid, 2)), "{}", red(&mid, 2));
+        assert_eq!(red(&mid, 2), red(&mid, 5));
+        // The new picture comes in without the old one showing through.
+        let into = Mosaic {
+            block: 8,
+            into: true,
+        };
+        let mid = into.mix(&halves(), &black, 0.5).rasterize();
+        assert_eq!((red(&mid, 0), red(&mid, 4)), (0, 0));
+        let end = into.mix(&black, &halves(), 1.0).rasterize();
+        assert_eq!((red(&end, 0), red(&end, 7)), (255, 0));
     }
 }

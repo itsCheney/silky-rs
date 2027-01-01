@@ -79,9 +79,6 @@ pub struct Config {
     pub dragging: Option<i32>,
     areas_sys: Vec<(i32, Area)>,
     areas_snd: Vec<(i32, Area)>,
-    auto_enabled: bool,
-    extra_confirm: [bool; 2],
-    right_click_extra: bool,
 }
 
 impl Config {
@@ -93,9 +90,6 @@ impl Config {
             dragging: None,
             areas_sys,
             areas_snd,
-            auto_enabled: true,
-            extra_confirm: [true; 2],
-            right_click_extra: false,
         })
     }
 
@@ -185,9 +179,6 @@ impl Config {
             3843 => return ConfigAction::Switch(NavTab::Load),
             3844 => return ConfigAction::Switch(NavTab::Backlog),
             3845 => {
-                self.auto_enabled = true;
-                self.extra_confirm = [true; 2];
-                self.right_click_extra = false;
                 return ConfigAction::Defaults;
             }
             3846 => return ConfigAction::ReturnTitle,
@@ -203,7 +194,7 @@ impl Config {
             Tab::System => match id {
                 0 => s.typewriter = !s.typewriter,
                 256 => s.skip_read_only = !s.skip_read_only,
-                512 => self.auto_enabled = !self.auto_enabled,
+                512 => s.auto_box = !s.auto_box,
                 768 => s.keep_auto_after_choices = !s.keep_auto_after_choices,
                 1024 => s.keep_skip_after_choices = !s.keep_skip_after_choices,
                 1280 => s.auto_save_at_choices = !s.auto_save_at_choices,
@@ -211,7 +202,7 @@ impl Config {
                 1792 => s.fixed_window = !s.fixed_window,
                 2048..=2054 => {
                     let idx = (id - 2048) as usize;
-                    self.right_click_extra = idx == 6;
+                    s.right_click_seventh = idx == 6;
                     s.right_click = RIGHT_CLICK_MAP[idx];
                 }
                 2304..=2306 => s.effect_speed = (id - 2304) as u8,
@@ -221,7 +212,7 @@ impl Config {
                         s.confirm[idx] = !s.confirm[idx];
                     } else {
                         let e = idx - s.confirm.len();
-                        self.extra_confirm[e] = !self.extra_confirm[e];
+                        s.confirm_extra[e] = !s.confirm_extra[e];
                     }
                 }
                 _ => {}
@@ -332,7 +323,7 @@ impl Config {
         let speeds = [
             (0, 1, 173, 175, s.typewriter, s.text_speed),
             (256, 257, 205, 207, s.skip_read_only, s.skip_speed),
-            (512, 513, 237, 239, self.auto_enabled, s.auto_speed),
+            (512, 513, 237, 239, s.auto_box, s.auto_speed),
         ];
         for (cb_id, sl_id, cb_y, sl_y, checked, val) in speeds {
             let cb_state = btn_state(ui, cb_id, false);
@@ -439,7 +430,7 @@ impl Config {
             let checked = if i < s.confirm.len() {
                 s.confirm[i]
             } else {
-                self.extra_confirm[i - s.confirm.len()]
+                s.confirm_extra[i - s.confirm.len()]
             };
             let state = if checked {
                 1
@@ -467,9 +458,9 @@ impl Config {
         for i in 0..7usize {
             let id = 2048 + i as i32;
             let selected = if i == 6 {
-                self.right_click_extra
+                s.right_click_seventh
             } else {
-                !self.right_click_extra && s.right_click == RIGHT_CLICK_MAP[i]
+                !s.right_click_seventh && s.right_click == RIGHT_CLICK_MAP[i]
             };
             let st = if selected {
                 2

@@ -87,7 +87,7 @@ impl SaveLoad {
     pub fn slot_name(page: usize, idx: usize) -> String {
         let n = idx + 1;
         if page < 10 {
-            format!("slot{:03}", page * PER_PAGE + n)
+            format!("save{:03}", page * PER_PAGE + n)
         } else if page < 12 {
             format!("auto{:02}", (page - 10) * PER_PAGE + n)
         } else {
@@ -107,7 +107,7 @@ impl SaveLoad {
             if let Some(store) = saves {
                 if let Ok(file) = store.read(&slot) {
                     occupied = true;
-                    label = format_timestamp(file.saved_at);
+                    label = crate::screens::format_time(file.saved_at);
                     if !file.comment.is_empty() {
                         comment = file.comment.clone();
                     } else if let Some(t) = &file.text {
@@ -394,21 +394,24 @@ impl SaveLoad {
     }
 }
 
-fn format_timestamp(secs: u64) -> String {
-    let days = secs / 86_400;
-    let rem = secs % 86_400;
-    let h = rem / 3600;
-    let m = (rem % 3600) / 60;
-    // Civil date from Unix day count (Howard Hinnant's algorithm).
-    let z = days as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if mo <= 2 { y + 1 } else { y };
-    format!("{y:04}/{mo:02}/{d:02} {h:02}:{m:02}")
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::save::Kind;
+
+    #[test]
+    fn every_card_is_a_slot_the_runtime_knows() {
+        for page in 0..PAGES {
+            for idx in 0..PER_PAGE {
+                let slot = SaveLoad::slot_name(page, idx);
+                let kind = Kind::of(&slot).map(|k| k.0);
+                let want = match page {
+                    0..=9 => Kind::Manual,
+                    10 | 11 => Kind::Auto,
+                    _ => Kind::Quick,
+                };
+                assert_eq!(kind, Some(want), "{slot}");
+            }
+        }
+    }
 }

@@ -112,7 +112,9 @@ impl Session {
                 self.rt.play.haitoku_fx.rec_start.take(),
             ) {
                 let slot = Omake::rec_slot_name(slot_idx);
-                let _ = store.write(&slot, state, thumb.as_ref());
+                if let Err(e) = store.write(&slot, state, thumb.as_ref()) {
+                    eprintln!("recorded scene: {e}");
+                }
             }
         }
         self.ui.rec_active = self.rt.play.haitoku_fx.rec_active;
@@ -538,6 +540,8 @@ impl Session {
             }
             BacklogAction::Jump(idx) => self.ask(ConfirmAction::Jump(idx)),
             BacklogAction::PlayVoice(file) => {
+                self.play.voice_queue.clear();
+                self.play.playing_marked = false;
                 let _ = self.rt.replay_voice(&file);
                 Ok(())
             }
@@ -548,13 +552,19 @@ impl Session {
                 Ok(())
             }
             BacklogAction::PlayMarked => {
-                if let Some(file) = self
-                    .log
-                    .iter()
-                    .find(|e| e.marked && e.voice.is_some())
-                    .and_then(|e| e.voice.clone())
-                {
-                    let _ = self.rt.replay_voice(&file);
+                // A second press stops; the session's tick plays the queue.
+                if self.play.playing_marked {
+                    self.play.playing_marked = false;
+                    self.play.voice_queue.clear();
+                    self.rt.stop_sound_voice();
+                } else {
+                    self.play.voice_queue = self
+                        .log
+                        .iter()
+                        .filter(|e| e.marked)
+                        .filter_map(|e| e.voice.clone())
+                        .collect();
+                    self.play.playing_marked = true;
                 }
                 Ok(())
             }

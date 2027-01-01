@@ -192,6 +192,8 @@ pub(crate) struct Busy {
     frame: bool,
     /// The picture turns and scales meanwhile.
     spin: Option<crate::host::Spin>,
+    /// 背徳と欲望の間で: the change goes through a mosaic.
+    mosaic: Option<crate::games::haitoku::effects::Mosaic>,
     /// 同級生 Remake: the status plate and the menu button go with a
     /// fade out to a colour (`Some(true)`) and come back with the fade
     /// in (`Some(false)`).
@@ -663,6 +665,9 @@ impl Session {
             } else {
                 self.vm.run(&mut self.rt, STEP_BUDGET).map_err(vm_error)?
             };
+            // 背徳と欲望の間で: a recording that has just ended is written
+            // before anything can drop it.
+            self.sync_haitoku_rec();
             // きまぐれテンプテーション2: a scene start ended the jump.
             if std::mem::take(&mut self.rt.play.jump_stopped) {
                 self.ui.skip = false;
@@ -692,7 +697,6 @@ impl Session {
                         {
                             self.auto_save();
                         }
-                        self.sync_haitoku_rec();
                         self.state = State::Text;
                         self.ui.waiting = true;
                         self.play.shown_ms = 0;
@@ -763,6 +767,7 @@ impl Session {
                             elapsed: 0,
                             frame: false,
                             spin: t.spin,
+                            mosaic: self.rt.play.haitoku_fx.mosaic.take(),
                             ui_fade,
                             key_wait: std::mem::take(&mut self.rt.play.k1_keywait),
                             hold: std::mem::take(&mut self.rt.play.k1_hold),
@@ -779,6 +784,7 @@ impl Session {
                             elapsed: 0,
                             frame: true,
                             spin: None,
+                            mosaic: None,
                             ui_fade: None,
                             key_wait: false,
                             hold: false,
@@ -5213,6 +5219,7 @@ impl Session {
                     ms,
                     elapsed,
                     spin,
+                    mosaic,
                     ..
                 }) => {
                     let t = *elapsed as f32 / (*ms).max(1) as f32;
@@ -5230,7 +5237,10 @@ impl Session {
                             }
                             Canvas::blend_shared(&a, &b, t, rule.clone())
                         }
-                        None => Canvas::blend_shared(from, base, t, rule.clone()),
+                        None => match mosaic {
+                            Some(m) => m.mix(from, base, t),
+                            None => Canvas::blend_shared(from, base, t, rule.clone()),
+                        },
                     }
                 }
                 _ => self.base.clone().unwrap(),
@@ -5388,6 +5398,7 @@ mod k1_wait_tests {
             elapsed: 0,
             frame: false,
             spin: None,
+            mosaic: None,
             ui_fade: None,
             key_wait,
             hold,

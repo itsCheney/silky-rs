@@ -17,18 +17,15 @@ mod cmd {
     pub const TITLE: i32 = 18;
     pub const FILL: i32 = 19;
     pub const EFFECT22: i32 = 22;
-    pub const PAN: i32 = 23;
     pub const REC_END: i32 = 24;
     pub const CHAPTER_END: i32 = 26;
     pub const INIT: i32 = 27;
-    pub const BANNER: i32 = 28;
     pub const CG_TEST: i32 = 29;
     pub const CG_MODE: i32 = 30;
     pub const SCENE_MODE: i32 = 31;
     pub const MUSIC_MODE: i32 = 32;
     pub const REC_SCENE_MODE: i32 = 33;
     pub const STAFF: i32 = 34;
-    pub const TRIAL: i32 = 40;
     pub const TRIAL_FADE: i32 = 41;
     pub const CG_SET: i32 = 42;
     pub const LETTER: i32 = 50;
@@ -36,12 +33,11 @@ mod cmd {
     pub const CONST_ONE_B: i32 = 61;
     pub const BREATH: i32 = 810;
     pub const LAYER5_MOVE: i32 = 812;
-    pub const CLICK_WAIT: i32 = 1005;
+    pub const FLAGS: i32 = 1005;
     pub const CLEAR_MAP: i32 = 1006;
     pub const HOUSEKEEP_7: i32 = 1007;
     pub const HOUSEKEEP_8: i32 = 1008;
     pub const HOUSEKEEP_9: i32 = 1009;
-    pub const NOISE_WAIT: i32 = 1010;
     pub const MOSAIC_OUT: i32 = 2011;
     pub const MOSAIC_IN: i32 = 2012;
     pub const ZOOM: i32 = 2013;
@@ -85,7 +81,6 @@ impl Runtime {
                 }
             }
             cmd::EFFECT22 => return self.haitoku_effect22(args),
-            cmd::PAN => return self.haitoku_pan(args),
             cmd::REC_END => return self.haitoku_rec_end(vm),
             cmd::CHAPTER_END => {
                 self.scene.text = None;
@@ -98,7 +93,6 @@ impl Runtime {
                 self.scene.speaker_name = None;
                 self.xml_set("/Config/SceneSkip", 0);
             }
-            cmd::BANNER => {}
             cmd::CG_TEST if args.len() == 1 => {
                 let id = int(0).max(0) as usize;
                 let byte = vm.var_b(3200 + (id >> 3));
@@ -118,7 +112,6 @@ impl Runtime {
             cmd::MUSIC_MODE => return self.wait_for(super::Pause::Omake(2)),
             cmd::REC_SCENE_MODE => return self.wait_for(super::Pause::Omake(3)),
             cmd::STAFF => return self.wait_for(super::Pause::Staff),
-            cmd::TRIAL => {}
             cmd::TRIAL_FADE => {
                 let sub = args.last().map(Value::int).unwrap_or(-1);
                 match sub {
@@ -133,14 +126,20 @@ impl Runtime {
             }
             cmd::BREATH => return self.haitoku_breath(vm, args),
             cmd::LAYER5_MOVE => return self.haitoku_layer5_move(args),
-            cmd::CLICK_WAIT => {}
+            // Bookkeeping of flags inside the engine; nothing shows and
+            // nothing waits.
+            cmd::FLAGS => {}
             // Clears the VM's internal object map; nothing to keep here.
             cmd::CLEAR_MAP => {}
             // Frame/timer pump, select area init, and blank save thumbnail files.
             cmd::HOUSEKEEP_7 | cmd::HOUSEKEEP_8 | cmd::HOUSEKEEP_9 => {}
-            cmd::NOISE_WAIT => {}
-            cmd::MOSAIC_OUT | cmd::MOSAIC_IN => return self.haitoku_mosaic(args),
+            cmd::MOSAIC_OUT => return self.haitoku_mosaic(false, args),
+            cmd::MOSAIC_IN => return self.haitoku_mosaic(true, args),
             cmd::ZOOM => return self.haitoku_zoom(args),
+            // Not carried out, so they are reported: `Game.23` (a picture
+            // panned over the background), `28` (a sliding banner), `40`
+            // (a screen of its own) and `1010` (a noise animation that
+            // waits for a click).
             _ => return None,
         }
         self.done()

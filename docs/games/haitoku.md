@@ -4,9 +4,9 @@ English | [简体中文](haitoku.zh-CN.md)
 
 Silky's SAKURA, 2020, Japanese. The runtime knows the game by `haitoku.exe` in its folder: 2,155,008 bytes, version 1.0.0.0, linked 2020-01-30 08:46:58 UTC with Visual Studio 2013, SHA-256 `cf99b72a0cf35eaabc9eddb1b7f2a21d75af21320722bca7dda14ca02318f986`. Engine profile: [engine-2017](../builds/README.md#engine-2017).
 
-Six full routes run headless from start to ending and back to the title screen with no unhandled `Game` calls. Traces of the original under Wine from boot through the first seven chapters past the first choice (`hi0101.mes` to `hi0108.mes`, 12,658 calls with return values, 6,188 compared non-message calls) agree with `silky-run snap` apart from sound wait loops and a random footstep effect.
-
 ## What works
+
+The story is traced against the original for the first seven chapters past the first choice.
 
 What a bullet does not call compared has not been compared with the original.
 
@@ -17,7 +17,7 @@ What a bullet does not call compared has not been compared with the original.
 - Dedicated System and Sound settings (`CONFIG1.AREA`/`CONFIG2.AREA`, `System_BG.akb`/`System_p.akb`, `Sound_BG.akb`/`Sound_p.akb`, including 4 character voice sliders and percentage readouts), Save/Load (`SAVE_LOAD_00.AREA`, `Save_BG/p`, `Load_BG/p`, 13 pages × 10 slots), Backlog (`BACKLOG.AREA`, `LOG_BG/p`, 4 rows with voice replay and jump), plus auto save (`Game.17`) and `Save` script records.
 - Extras (`Game.30` to `33`): CG mode (87 groups, 669 pictures with automatic CG unlock in `Game.14`), scene mode (73 scenes), music mode (9 tracks with volume slider), and saved-scene collection (`CRecSceneMode`, 80 slots recorded via the bar button and `Game.24`), with full `*_p.akb` tab/page/lock chrome, tab switching, and full-screen CG viewing.
 - Ending staff roll (`Game.34`, `staff_p.akb`, 85 s scroll over cross-fading stage background slideshow, skip with Escape or right click).
-- Stage effects read from the executable: flash, double-vision sway, zoom reveals and screen shake (`Game.22`), pans (`Game.23`), letter overlays (`Game.50`), `.brt` breath animations (`Game.810`), layer-5 moves (`Game.812`), mosaic transitions (`Game.2011`, `2012`) and CG zoom (`Game.2013`).
+- Stage effects read from the executable: flash, double-vision sway, zoom reveals and screen shake (`Game.22`), letter overlays (`Game.50`), `.brt` breath animations (`Game.810`), layer-5 moves (`Game.812`), mosaic transitions (`Game.2011`, `2012`) and CG zoom (`Game.2013`).
 
 ## Notes
 
@@ -27,6 +27,8 @@ What a bullet does not call compared has not been compared with the original.
 
 ## Not done yet
 
+- `Game.23` (a picture panned over the background), `Game.28` (a sliding banner), `Game.40` (a screen of its own) and `Game.1010` (a noise animation that waits for a click) are reported as not carried out.
+- The settings screen keeps the auto mode box, the last two confirmations and the seventh right click choice, but nothing acts on them.
 - Save-slot comment editing modal (`SAVENOTE.AREA` / `LOADNOTE.AREA`) and side-by-side Wine comparison of all late-game stage effects.
 
 ## Where things are in the executable

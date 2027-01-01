@@ -402,22 +402,25 @@ Text calls follow the common set. These are its own (`games/haitoku/`). See [gam
 | `18` | item picked | Title menu (`Title_p.akb` and `Title_select_p.akb` extras sub-menu) | Read |
 | `19(val, end, start)` | | Fill byte variables `start..end` with `val` | Read |
 | `22` | | Screen effects: `0` 1.2× capture flash to white (16 frames), `1` double-vision horizontal sway (128 frames), `2(file)` zoom-in reveal (198 frames) keeping background, `3(file)` zoom-in + fade-out (198 frames), `4` screen shake (`0` capture, `1`/`3` stop, `2` start) | Read |
-| `23(step, delay, to_y, to_x, from_y, from_x)` | | Pan/scroll layer 2 viewport onto layer 0 | Read |
+| `23(step, delay, to_y, to_x, from_y, from_x)` | | Pan the picture in sprite layer 2 over the background. Not carried out | Read |
 | `24` | | End active scene recording (`CRecSceneMode`), increment byte `3006` (capped at 80), and commit recorded slot (`rec001..rec080`) | Read |
 | `26` | | Chapter end: clear message and speaker, reset `/Config/SceneSkip` | Read |
 | `27` | | Init: clear speaker and reset `/Config/SceneSkip` | Read |
-| `28` | | Banner/chapter marker | Read |
+| `28` | | A banner sliding in. Not carried out | Read |
 | `29(id)` | bit mask | Test CG flag bit `id` in bytes `3200 + id / 8` | Read |
 | `30` to `33` | -1 leaves extras; 0 to 72 scene index | Extras screens (`CG`, `Scene`, `Music`, `RecScene`), switching between tabs internally and writing `g[19]` | Read |
 | `34` | 0 finished, 1 skipped | Ending staff roll (`staff_p.akb`, 85 s scroll over cross-fading background slideshow) | Read |
-| `40`, `41` | `41.2` returns 255 | Trial/fade helpers | Read |
+| `40` | | A screen of its own. Not carried out | Read |
+| `41` | `41.2` returns 255 | Trial/fade helpers | Read |
 | `42(id)` | | Mark CG `id` seen in bytes `3300 + id / 8` and set bytes `3001`/`3002` | Read |
 | `50` | | Letter overlay (`CLetter`): `0` init, `1` wipe-in piece from sprite 5, `2` fade-out, `3` wipe-out | Read |
 | `60`, `61`, `9994` | 1 | Constant-1 queries | Read |
 | `810` | `810.0` returns slot id | Looping breath sprite animations (`.brt`, `0` start, `1` stop, `10` finish round and stop, `11` clear all) | Read |
 | `812` | | Layer-5 picture move/scroll overlay | Read |
-| `1005` to `1010` | | Click-wait, internal object map clear, housekeeping, and noise-wait helpers | Read |
-| `2011`, `2012` | | Mosaic transition out/in | Read |
+| `1005` | | Flag bookkeeping inside the engine; nothing to show | Read |
+| `1006` to `1009` | | Internal object map clear and housekeeping | Read |
+| `1010` | | A noise animation that waits for a click. Not carried out | Read |
+| `2011(block, steps)`, `2012(block, steps)` | | Change of picture through a mosaic: `2011` breaks the old one into growing blocks, `2012` shows the new one as blocks that shrink. 32 ms a step | Read |
 | `2013` | | CG zoom viewport (`x`, `y`, `scale_pct`) | Read |
 
 Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5`, and `Save.6` store and restore script `H`-variable records (`save_records: true`). `Voice.6` starts the voice loaded by `Voice.5`; the runtime already plays it at `Voice.5`.
