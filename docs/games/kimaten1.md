@@ -16,7 +16,7 @@ The player and `silky-run snap` run it; headless, `K1_ROUTE` reaches every endin
 - **Option list** and **map**: compared (option list: first list only).
 - **Notebook** (捜査手帳), with scroll bar, recording and keys: chrome, lock marks and help line compared.
 - **Notices** and the notebook button's blink: compared, except slide timing.
-- **Backlog, save, load and settings**: the engine's screens, as in [景の海のアペイリア](apeiria.md) (same engine build). Ten quick and ten auto save slots.
+- **Saves**: ten quick and ten auto save slots. The game's settings, sound, save, load and backlog screens are not ported yet.
 - **Replay question** (return to the scene list): compared.
 - **E-mote**: companion, standing models, CG models, voice-timed changes, white flash.
 - **Effects**: looping screen effects, one-shot sequences, shake, text strips. Compared: `1001` types 0 to 4 and `1002` sub 1.
@@ -130,6 +130,7 @@ The notices, the notebook's help line and the Anne viewer's rows and help line s
 
 ## Not done yet
 
+- The settings, sound and backlog screens do not open. The save and load screens open with another game's layout. The game has its own layout for all of them.
 - The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
 - Effect types 5 to 8 and `1002` subs 2 to 6 are not compared with the original (`1002` sub 3 is too short to capture; only the type 6 and 8 and sub 2 frame counts were checked against the exe).
 - Notice slides and the step down are frame counts in the exe, so the original's speed follows its frame rate; the runtime does not reproduce the 100 to 200 ms stagger seen under Wine.
