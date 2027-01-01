@@ -5138,25 +5138,25 @@ impl Session {
             let moved = std::mem::take(&mut self.emote_moved) || self.base_window != window;
             self.base_window = window;
             if self.base.is_none() || (moved && self.under.is_none()) {
-                let mut under = self
-                    .renderer
-                    .render_under(&self.rt.scene, &mut self.rt.assets)?;
-                if let Some(st) = self
-                    .rt
-                    .play
-                    .shinsou_reasoning
-                    .as_ref()
-                    .filter(|r| r.visible && (r.chapter == 0 || r.solved_page))
-                {
-                    let _ = crate::games::shinsounoise::reasoning::draw(
-                        &mut under,
-                        &mut self.rt.assets,
-                        &self.vm,
-                        st,
-                        &self.ui,
-                        self.renderer.text(),
-                    );
-                }
+                // シンソウノイズ: the reasoning board stays up under the
+                // messages, behind the characters.
+                let board = self.rt.play.shinsou_reasoning.as_ref();
+                let board = board.filter(|r| r.visible);
+                let shown = board.and_then(|r| r.shown_vm());
+                let (vm, ui) = (shown.as_ref().unwrap_or(&self.vm), &self.ui);
+                let under = self.renderer.render_under_with(
+                    &self.rt.scene,
+                    &mut self.rt.assets,
+                    |canvas, assets, text| {
+                        if let Some(st) = board {
+                            // A board that cannot be drawn is left out.
+                            let _ = crate::games::shinsounoise::reasoning::draw(
+                                canvas, assets, vm, st, ui, text,
+                            );
+                        }
+                        Ok(())
+                    },
+                )?;
                 self.base = Some(self.renderer.render_over(
                     under.clone(),
                     &self.rt.scene,

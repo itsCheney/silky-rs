@@ -701,6 +701,17 @@ impl Renderer {
     /// characters. Kept by the session so that an E-mote frame only
     /// redraws what lies above it.
     pub fn render_under(&mut self, scene: &Scene, assets: &mut Assets) -> Result<Canvas> {
+        self.render_under_with(scene, assets, |_, _, _| Ok(()))
+    }
+
+    /// [`Renderer::render_under`] with `behind` drawing between the
+    /// background and the standing characters.
+    pub(crate) fn render_under_with(
+        &mut self,
+        scene: &Scene,
+        assets: &mut Assets,
+        behind: impl FnOnce(&mut Canvas, &mut Assets, Option<&TextRenderer>) -> Result<()>,
+    ) -> Result<Canvas> {
         if let Some(slide) = &scene.slide {
             return self.render_slide(scene, slide, assets);
         }
@@ -945,6 +956,7 @@ impl Renderer {
             self.effects
                 .draw_where(&mut canvas, &scene.effects, assets, |s| s.z < CHARACTERS);
         }
+        behind(&mut canvas, assets, self.text())?;
         let mut chars: Vec<_> = scene.characters.iter().collect();
         chars.sort_by_key(|(slot, _)| scene.figures.depth(**slot).unwrap_or(slot_layout(**slot).1));
         for (slot, c) in chars {

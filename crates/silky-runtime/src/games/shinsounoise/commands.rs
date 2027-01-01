@@ -122,9 +122,10 @@ impl Runtime {
             }
             cmd::EFFECT => match c.sub {
                 0 => {
-                    self.play.shinsou_reasoning = Some(
-                        crate::games::shinsounoise::reasoning::ReasoningState::new(c.int(0)),
-                    );
+                    let mut st =
+                        crate::games::shinsounoise::reasoning::ReasoningState::new(c.int(0));
+                    st.keep(vm);
+                    self.play.shinsou_reasoning = Some(st);
                 }
                 1 => {
                     self.play.shinsou_reasoning = None;
@@ -133,18 +134,18 @@ impl Runtime {
                     if let Some(st) = &mut self.play.shinsou_reasoning {
                         st.visible = true;
                         st.reveal_all();
+                        st.keep(vm);
                     }
                 }
                 3 => {
                     if let Some(st) = &mut self.play.shinsou_reasoning {
-                        st.solved_page = false;
                         st.visible = false;
                     }
                 }
                 4 => {
                     if let Some(st) = &mut self.play.shinsou_reasoning {
                         st.reveal_all();
-                        st.solved_page = false;
+                        st.pressed = None;
                     }
                     if self
                         .play
@@ -157,7 +158,7 @@ impl Runtime {
                 }
                 // The program has nothing for 5 to 9.
                 5..=9 => {}
-                10..=14 => return self.shinsou_board_anim(c),
+                10..=14 => return self.shinsou_board_anim(vm, c),
                 _ => return None,
             },
             cmd::PHONE_SELECT => {
@@ -342,14 +343,14 @@ impl Runtime {
     /// nodes of the first board, 11 to 13 fade its first question, its
     /// buttons and its tree in and wait, and 14 keeps the sixth board's
     /// solved page up. 10 to 13 do nothing while the window is skipping.
-    fn shinsou_board_anim(&mut self, c: &Call) -> Option<silky_vm::Result<Flow>> {
+    fn shinsou_board_anim(&mut self, vm: &Vm, c: &Call) -> Option<silky_vm::Result<Flow>> {
         use crate::games::shinsounoise::reasoning::{Part, FADE_MS};
         let skip = self.scene_skip();
         let chapter = self.play.shinsou_reasoning.as_ref().map(|r| r.chapter);
         match (c.sub, chapter) {
             (14, Some(5)) => {
                 if let Some(st) = &mut self.play.shinsou_reasoning {
-                    st.solved_page = true;
+                    st.keep(vm);
                 }
             }
             (10, Some(0)) => {

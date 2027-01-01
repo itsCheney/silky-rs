@@ -123,6 +123,13 @@ pub enum Part {
     Buttons,
 }
 
+/// The variables a board draws from, as it was last drawn.
+#[derive(Clone, Debug)]
+pub struct Shown {
+    bytes: Vec<u8>,
+    g: Vec<silky_vm::Value>,
+}
+
 /// Persistent state of the active `Game.111` reasoning board.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ReasoningState {
@@ -142,10 +149,14 @@ pub struct ReasoningState {
     /// the selection, until it is drawn again.
     #[serde(default)]
     pub preview: bool,
-    /// The sixth board shows its solved fifth page under the messages
-    /// (`Game.111.14`).
-    #[serde(default)]
-    pub solved_page: bool,
+    /// The variables the board was last drawn from: under the messages it
+    /// stays as it was, whatever the script has changed since.
+    #[serde(skip)]
+    pub shown: Option<Shown>,
+    /// The control whose press ended the input: it stays lit until the
+    /// input starts again.
+    #[serde(skip)]
+    pub pressed: Option<i32>,
     /// The blinking nodes of `Game.111.10` and how long they have.
     #[serde(skip)]
     pub pulse: Option<(i32, u64)>,
@@ -168,11 +179,32 @@ impl ReasoningState {
             hidden_choices: chapter == 0,
             hidden_buttons: chapter == 0,
             preview: false,
-            solved_page: false,
+            shown: None,
+            pressed: None,
             pulse: None,
             fade: None,
             marker_ms: 0,
         }
+    }
+
+    /// Notes what the board is drawn from: when it comes up, when its
+    /// input ends and when a question turns solved.
+    pub fn keep(&mut self, vm: &Vm) {
+        self.pressed = None;
+        self.shown = Some(Shown {
+            bytes: vm.bytes.clone(),
+            g: vm.g.clone(),
+        });
+    }
+
+    /// Those variables as a machine to draw from; `None` for a board not
+    /// drawn since it was loaded.
+    pub fn shown_vm(&self) -> Option<Vm> {
+        let shown = self.shown.as_ref()?;
+        let mut vm = Vm::new(silky_format::mes::Profile::default());
+        vm.bytes = shown.bytes.clone();
+        vm.g = shown.g.clone();
+        Some(vm)
     }
 
     /// Brings in a part of the first board.
@@ -1653,10 +1685,8 @@ fn draw_single_choices(
         let idx = scroll + k;
         let state: u32 = if vm.var_b(base_flag + idx) == 3 {
             3
-        } else if hover == 0xa00 + idx as i32 {
-            1
         } else {
-            0
+            lit(hover, 0xa00 + idx as i32)
         };
         let y = 176 + k as i32 * 50;
         canvas.draw_part(parts, (630, 369 + state * 44, 646, 44), 348, y, false, 255);
@@ -1683,7 +1713,7 @@ fn draw_cards(
     let visible = list.len().saturating_sub(scroll).min(CARD_VISIBLE);
     for k in 0..visible {
         let id = id_base + k as i32;
-        let state: u32 = if hover == id { 1 } else { 0 };
+        let state = lit(hover, id);
         let y = 152 + k as i32 * 146;
         canvas.draw_part(parts, (0, 1019 + state * 136, 613, 136), 354, y, false, 255);
         if let Some(tr) = text {
@@ -1698,6 +1728,20 @@ fn draw_cards(
         }
     }
     draw_scroll_arrows(canvas, parts, scroll, list.len(), CARD_VISIBLE, hover);
+}
+
+/// Marks the hovered id as the one pressed.
+const PRESSED: i32 = 0x1_0000;
+
+/// A control's look: 0 plain, 1 under the pointer, 2 pressed.
+fn lit(hover: i32, id: i32) -> u32 {
+    if hover == id {
+        1
+    } else if hover == id | PRESSED {
+        2
+    } else {
+        0
+    }
 }
 
 fn ch6_solved_flag(node: i32) -> Option<usize> {
@@ -2949,7 +2993,7 @@ pub fn draw(
     let sheet_c = assets.image(c_name)?;
     let hover = match ui.hover {
         Some(Button::Screen(id)) => id,
-        _ => -1,
+        _ => st.pressed.map_or(-1, |id| id | PRESSED),
     };
     let first = st.chapter == 0;
     let (group, item) = if first && st.preview {
@@ -3137,13 +3181,7 @@ pub fn draw(
                 }
             }
             let ans_ready = ReasoningState::q2_selected_count(vm) == 2;
-            let ans_state: u32 = if !ans_ready {
-                3
-            } else if hover == 0x1000 {
-                1
-            } else {
-                0
-            };
+            let ans_state: u32 = if !ans_ready { 3 } else { lit(hover, 0x1000) };
             canvas.draw_part(
                 &parts,
                 (1276, 371 + ans_state * 111, 107, 111),
@@ -3165,17 +3203,13 @@ pub fn draw(
                 canvas.draw_part(&parts, (630, 369, 646, 44), 348, ry, false, 255);
                 let s_state: u32 = if row_off || s_raw == 3 {
                     3
-                } else if hover == 0xb00 + i as i32 {
-                    1
                 } else {
-                    0
+                    lit(hover, 0xb00 + i as i32)
                 };
                 let h_state: u32 = if row_off || h_raw == 3 {
                     3
-                } else if hover == 0xc00 + i as i32 {
-                    1
                 } else {
-                    0
+                    lit(hover, 0xc00 + i as i32)
                 };
                 canvas.draw_part(&parts, (0, 661 + s_state * 43, 80, 43), 830, ry, false, 255);
                 canvas.draw_part(
@@ -3286,13 +3320,7 @@ pub fn draw(
                 }
             }
             let ans_ready = vm.var_b(52) != 255 && vm.var_b(53) != 255;
-            let ans_state: u32 = if !ans_ready {
-                3
-            } else if hover == 0x1000 {
-                1
-            } else {
-                0
-            };
+            let ans_state: u32 = if !ans_ready { 3 } else { lit(hover, 0x1000) };
             canvas.draw_part(
                 &parts,
                 (1276, 371 + ans_state * 111, 107, 111),
@@ -3359,13 +3387,7 @@ pub fn draw(
                 hover,
             );
             let ans_ready = ReasoningState::ch3_q5_count(vm) == 3;
-            let ans_state: u32 = if !ans_ready {
-                3
-            } else if hover == 0x1000 {
-                1
-            } else {
-                0
-            };
+            let ans_state: u32 = if !ans_ready { 3 } else { lit(hover, 0x1000) };
             canvas.draw_part(
                 &parts,
                 (1276, 371 + ans_state * 111, 107, 111),
@@ -3437,19 +3459,15 @@ pub fn draw(
                     3
                 } else if vm.var_b(73) == 2 {
                     2
-                } else if hover == 0xb00 {
-                    1
                 } else {
-                    0
+                    lit(hover, 0xb00)
                 };
                 let h_state: u32 = if vm.var_b(74) == 3 {
                     3
                 } else if vm.var_b(74) == 2 {
                     2
-                } else if hover == 0xc00 {
-                    1
                 } else {
-                    0
+                    lit(hover, 0xc00)
                 };
                 canvas.draw_part(&parts, (0, 661 + s_state * 43, 80, 43), 830, ry, false, 255);
                 canvas.draw_part(
@@ -3461,13 +3479,7 @@ pub fn draw(
                     255,
                 );
                 let ans_ready = vm.var_b(73) == 2 || vm.var_b(74) == 2;
-                let ans_state: u32 = if !ans_ready {
-                    3
-                } else if hover == 0x1000 {
-                    1
-                } else {
-                    0
-                };
+                let ans_state: u32 = if !ans_ready { 3 } else { lit(hover, 0x1000) };
                 canvas.draw_part(
                     &parts,
                     (1276, 371 + ans_state * 111, 107, 111),
@@ -3500,13 +3512,7 @@ pub fn draw(
                     }
                 }
                 let ans_ready = ReasoningState::ch4_q4_selected(vm).is_some();
-                let ans_state: u32 = if !ans_ready {
-                    3
-                } else if hover == 0x1000 {
-                    1
-                } else {
-                    0
-                };
+                let ans_state: u32 = if !ans_ready { 3 } else { lit(hover, 0x1000) };
                 canvas.draw_part(
                     &parts,
                     (1276, 371 + ans_state * 111, 107, 111),
@@ -3634,7 +3640,7 @@ pub fn draw(
                     }
                 }
                 draw_scroll_arrows(canvas, &parts, st.scroll, opts.len(), CHOICE_VISIBLE, hover);
-                let ans_state: u32 = if hover == 0x1000 { 1 } else { 0 };
+                let ans_state: u32 = lit(hover, 0x1000);
                 canvas.draw_part(
                     &parts,
                     (1276, 371 + ans_state * 111, 107, 111),
@@ -3736,13 +3742,7 @@ pub fn draw(
                 }
             }
             let ans_ready = ReasoningState::ch9_q1_count(vm) == 2;
-            let ans_state: u32 = if !ans_ready {
-                3
-            } else if hover == 0x1000 {
-                1
-            } else {
-                0
-            };
+            let ans_state: u32 = if !ans_ready { 3 } else { lit(hover, 0x1000) };
             canvas.draw_part(
                 &parts,
                 (1276, 371 + ans_state * 111, 107, 111),
@@ -3780,13 +3780,7 @@ pub fn draw(
             }
             draw_scroll_arrows(canvas, &parts, st.scroll, opts.len(), CHOICE_VISIBLE, hover);
             let ans_ready = (0..opts.len()).any(|k| vm.var_b(base + k) == 1);
-            let ans_state: u32 = if !ans_ready {
-                3
-            } else if hover == 0x1000 {
-                1
-            } else {
-                0
-            };
+            let ans_state: u32 = if !ans_ready { 3 } else { lit(hover, 0x1000) };
             canvas.draw_part(
                 &parts,
                 (1276, 371 + ans_state * 111, 107, 111),
@@ -3827,7 +3821,14 @@ impl Session {
 
     pub(crate) fn press_shinsou_reasoning(&mut self, id: i32) -> crate::Result<()> {
         let exit = match &mut self.rt.play.shinsou_reasoning {
-            Some(st) => st.press(&mut self.vm, id),
+            Some(st) => {
+                let exit = st.press(&mut self.vm, id);
+                if exit {
+                    st.keep(&self.vm);
+                    st.pressed = Some(id);
+                }
+                exit
+            }
             None => true,
         };
         self.frame = None;
@@ -3881,17 +3882,15 @@ impl Session {
     }
 
     pub(crate) fn shinsou_reasoning_frame(&mut self) -> crate::Result<Canvas> {
-        let mut canvas = self.renderer.canvas();
-        if let Some(st) = &self.rt.play.shinsou_reasoning {
-            draw(
-                &mut canvas,
-                &mut self.rt.assets,
-                &self.vm,
-                st,
-                &self.ui,
-                self.renderer.text(),
-            )?;
-        }
+        let (board, vm, ui) = (&self.rt.play.shinsou_reasoning, &self.vm, &self.ui);
+        let mut canvas = self.renderer.render_under_with(
+            &self.rt.scene,
+            &mut self.rt.assets,
+            |canvas, assets, text| match board {
+                Some(st) => draw(canvas, assets, vm, st, ui, text),
+                None => Ok(()),
+            },
+        )?;
         self.renderer.draw_shinsou_window(
             &mut canvas,
             &self.rt.scene,
@@ -3911,6 +3910,21 @@ mod tests {
         vm.g.resize(100, silky_vm::Value::Int(0));
         vm.bytes.resize(200, 0);
         vm
+    }
+
+    /// Under the messages the board keeps what it was drawn from.
+    #[test]
+    fn the_board_stays_as_it_was_drawn() {
+        let mut vm = test_vm();
+        let mut st = ReasoningState::new(5);
+        assert!(st.shown_vm().is_none());
+        st.keep(&vm);
+        vm.set_g(21, 4);
+        vm.bytes[55] = 1;
+        let shown = st.shown_vm().expect("kept");
+        assert_eq!((shown.var_g(21).int(), shown.var_b(55)), (0, 0));
+        // The pressed control is lit apart from the hovered one.
+        assert_eq!((lit(0x500, 0x500), lit(0x500 | PRESSED, 0x500)), (1, 2));
     }
 
     #[test]
