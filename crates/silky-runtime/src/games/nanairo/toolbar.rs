@@ -646,6 +646,9 @@ impl Session {
     /// The arrow keys on the message window: where the pointer goes
     /// (`Some(None)` when it stays). `None` when the window is not up.
     pub(crate) fn nanairo_arrow(&mut self, key: Arrow) -> Option<Option<(i32, i32)>> {
+        if let Some(to) = self.nanairo_page_arrow(key) {
+            return Some(to);
+        }
         if !self.nanairo_window_up() || self.ui.window_hidden {
             return None;
         }
@@ -899,7 +902,11 @@ mod tests {
         }
         assert!(s.logged > before + 2, "skip all did not go on");
         assert!(s.ui.nanairo.skip_all);
-        // A click on the text ends it and goes on.
+        // A click on the text ends it and goes on; a picture's fade plays
+        // out first.
+        while s.state == State::Busy {
+            s.tick(16).unwrap();
+        }
         s.pointer_up(400, 650).unwrap();
         assert!(!s.ui.nanairo.skip_all);
         // A second press ends it too.
@@ -1080,6 +1087,36 @@ mod tests {
         // and holds the message once.
         assert!(!s.ui.auto && !s.ui.skip && s.ui.has_quick);
         assert_eq!(s.log.len(), logged);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// With the game folder: a save made at the first selection loads back
+    /// to it.
+    #[test]
+    fn a_selection_can_be_saved_at_and_comes_back() {
+        let Some((mut s, dir)) = session() else {
+            return;
+        };
+        let reach = |s: &mut Session| {
+            for _ in 0..100_000 {
+                match s.state {
+                    State::Choice => return,
+                    State::Text => s.proceed().unwrap(),
+                    _ => {}
+                }
+                s.tick(1000).unwrap();
+            }
+            panic!("no selection, state {:?}", s.state);
+        };
+        reach(&mut s);
+        let options = s.ui.choices.clone();
+        assert!(!options.is_empty());
+        assert!(s.can_save_here());
+        s.save("save_000").unwrap();
+        s.load("save_000").unwrap();
+        settle(&mut s);
+        reach(&mut s);
+        assert_eq!(s.ui.choices, options);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

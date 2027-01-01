@@ -309,7 +309,8 @@ impl Session {
             Some(ScreenOf::Nanairo) => {
                 // The secondary click and Escape sound the cancel.
                 self.nanairo_sound(crate::games::nanairo::mode::CANCEL_SOUND);
-                self.close_screen();
+                self.flush_system();
+                self.leave_nanairo_page(crate::games::nanairo::settings::Leave::Close);
             }
             Some(ScreenOf::Doukyuusei | ScreenOf::Family) | None => self.close_screen(),
         }
@@ -380,7 +381,8 @@ impl Session {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_tick(before),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_tick()?,
             Some(ScreenOf::Haitoku) => self.haitoku_screen_tick()?,
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family | ScreenOf::Nanairo) | None => {}
+            Some(ScreenOf::Nanairo) => self.nanairo_screen_tick(before)?,
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
         }
         Ok(())
     }

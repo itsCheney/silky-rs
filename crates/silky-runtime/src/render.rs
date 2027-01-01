@@ -1043,7 +1043,12 @@ impl Renderer {
             } else {
                 img
             };
-            let s = c.scale as f32 / 100.0;
+            let (scale, offset) = scene
+                .zooms
+                .get(slot)
+                .copied()
+                .unwrap_or((c.scale, c.offset));
+            let s = scale as f32 / 100.0;
             let jolt = scene.jolts.get(slot).copied().unwrap_or_default();
             let (dx, top) = if self.title == Title::Kotonatsu {
                 let (dx, _) = crate::games::apeiria::characters::place(*slot, &c.body, s);
@@ -1061,13 +1066,13 @@ impl Renderer {
                 } else {
                     b'j'
                 };
-                crate::games::butterflyseeker::figures::place(*slot, &c.body, c.scale, last)
+                crate::games::butterflyseeker::figures::place(*slot, &c.body, scale, last)
             } else {
                 (slot_layout(*slot).0, 300.0 - 700.0 * s)
             };
             let x = self.size().0 as f32 / 2.0 + dx - img.width as f32 * s / 2.0
-                + (c.offset.0 + jolt.0) as f32;
-            let y = top + (c.offset.1 + jolt.1) as f32;
+                + (offset.0 + jolt.0) as f32;
+            let y = top + (offset.1 + jolt.1) as f32;
             if self.title == Title::Kotonatsu {
                 use crate::games::kotonatsu::effects::{lift_of, pulse_of};
                 let y = y + lift_of(scene, *slot);

@@ -358,6 +358,23 @@ impl Runtime {
             // crossfade, no motions (they wait for a later commit), and
             // the script does not wait.
             2 => {
+                let zooms = if veil {
+                    Vec::new()
+                } else {
+                    scene.figures.start_zooms()
+                };
+                for (slot, sizes) in zooms {
+                    let Some(ch) = scene.characters.get(&slot).filter(|_| !skip) else {
+                        continue;
+                    };
+                    let place = scene.figures.place(slot);
+                    let frames: Vec<_> = sizes
+                        .into_iter()
+                        .map(|s| (s, stage::shifted(slot, place, s, &ch.body)))
+                        .collect();
+                    self.play.character_time = self.play.character_time.max(frames.len() as i32);
+                    self.play.zooms.push((slot, frames));
+                }
                 let started = if veil {
                     scene.figures.show_at_once();
                     Vec::new()
@@ -418,11 +435,14 @@ impl Runtime {
                     scene.figures.slide(slot, shift);
                 }
             }
-            // (size, slot): zoom to a size, here at once.
+            // (size, slot): zoom to a size. The commit plays a growth.
             9 if c.args.len() == 2 => {
                 let (size, slot) = (c.int(0), c.int(1));
                 let place = scene.figures.place(slot);
                 if let Some(ch) = scene.characters.get_mut(&slot) {
+                    if !skip {
+                        scene.figures.zoom(slot, ch.scale, size);
+                    }
                     ch.scale = size;
                     ch.offset = stage::shifted(slot, place, size, &ch.body);
                 }
@@ -543,8 +563,11 @@ impl Runtime {
                 cg.compose();
                 if !skip {
                     cg.register(vm);
+                    // The fade plays out: no click or skip cuts it.
+                    self.play.k1_hold = true;
+                    let scale = self.system.settings.effect_scale();
                     return self.wait_for(Pause::Transition(Transition {
-                        ms: frames_ms(frames.max(1)),
+                        ms: frames_ms(super::effects::scaled(frames.max(1), scale)),
                         rule: None,
                         spin: None,
                         live: false,

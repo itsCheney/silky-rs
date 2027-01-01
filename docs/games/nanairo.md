@@ -37,6 +37,8 @@ A trace of the first route agrees with the original's engine calls up to past th
 - Scene skip ends at unread text, a selection or `Game.26` with a restart. The original sets bit 0x1000 of G55, saves to slot 131 and loads it, so `MAIN.MES` runs again from there. Ours rebuilds in place and does not set the bit.
 - Original quirk: in a replay with H69 = 2, the cancel asks question 0 (load), and yes sets bit 8 of G55; no script sets H69 to 2.
 - The original's Ctrl skip has no delay of its own and is off with bit 0x4000 of G55. The few steps in 5 s seen under Wine are slow emulation.
+- A character takes `205 - (v²·0.0084895 + v)` ms, where `v` is the text speed out of 205 (a new install has 102, so about one a frame). The first shows at once.
+- A selection can be saved at; the save holds the message before it, as elsewhere in this runtime.
 - Balloon texts, menu labels, key table and window title are read from `nanairo.exe` in the game folder (none is kept in this repository). Without it there are no balloons or menu labels and the title is the game's name.
 
 ### Window menu, window title and close button
@@ -105,9 +107,8 @@ The original's save holds only the script variables and the save store. Scripts 
 
 - No route has been traced against the original from start to end.
 - The window menu has not been tried on Windows or macOS.
-- Settings and sound screens: the text speed sample, the help line, the slides, the pressed look of a held button, the lit switch over a switched-off slider and arrow-key pointer moves are not done. The save tab is greyed at a selection, where the original can offer it. Neither screen has been compared with the original running.
-- `13.9` zooms at once. The original grows a figure about 1% per 16 ms step; the five calls in the scripts only go between 100 and 110%.
-- The `14.5` and `14.7` fades can be cut by a click or skip; the original plays them out.
+- Settings and sound screens: not compared with the original running. Their help lines and the text sample are read from the program, so they are in whatever language that file is in.
+- A figure growing with `13.9` is also crossfaded with its old size by the commit; the original only resizes it.
 - The meaning of the BGM fade that the scenes' skip setting starts is not known.
 - Scene skip ending at unread text was not recorded.
 - Scene mode: which of the original's script variables match 16 to 19 on a tab press is a reading, not confirmed.
@@ -265,3 +266,8 @@ Addresses in `nanairo.exe` as linked (image base 0x400000). The code itself does
 | Balloons: show or hide by button; build; place and draw; button state (shows the balloon); `/Config/MesHelp/Enable` | 0x453cd0, 0x454050, 0x453f60, 0x453510, 0x475470 |
 | Balloon frame picture | 0x4513c8 |
 | Moving the message window: the drag; the window's layers moved with it | 0x457309 to 0x457477; 0x453c70 |
+| Typing interval | 0x456da0, 0x445bf0 |
+| Figure growth (`13.9`) | 0x444a70, 0x445430 |
+| Settings screens: text sample, help lines (drawn at y 0x2b0 on the scratch layer, shown at y 0x54) | 0x448dc0; 0x449150, 0x469ec0 |
+| Settings screens: slide out, tabs and buttons in, effect speed | 0x447060, 0x4473c0, 0x46c150, 0x49fcc0 |
+| Settings screens: arrow keys (up, down, left, right) | 0x446380, 0x4465a0, 0x4467a0, 0x4469e0; 0x467b70, 0x467db0, 0x467f50, 0x4680e0 |

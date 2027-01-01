@@ -28,6 +28,11 @@ const RT_STRING: u16 = 6;
 const RT_MENU: u16 = 4;
 const RT_ACCELERATOR: u16 = 9;
 
+/// The strings the settings pages keep after the name of their layout
+/// file: the sample and 35 lines of help, and 29 lines.
+pub const SYSTEM_HELP: usize = 35;
+pub const SOUND_HELP: usize = 29;
+
 /// Number of message window buttons with a balloon.
 pub const TIPS: usize = 13;
 
@@ -71,6 +76,11 @@ pub struct Program {
     pub dialog_texts: Vec<(u16, u16, String)>,
     /// Captions of the program's dialogs.
     pub dialog_captions: Vec<(u16, String)>,
+    /// The texts of the system settings page: the sample of the text
+    /// speed, then a line of help for each of [`SYSTEM_HELP`] things.
+    pub system_help: Option<Vec<String>>,
+    /// The sound settings page's lines of help ([`SOUND_HELP`]).
+    pub sound_help: Option<Vec<String>>,
 }
 
 impl Program {
@@ -103,6 +113,16 @@ impl Program {
                 .map(|b| enc.decode_without_bom_handling(b).0.into_owned())
                 .collect()
         });
+        let narrow = |name: &[u8], n: usize| {
+            let enc = codepage::to_encoding(code_page(lang)).unwrap_or(encoding_rs::WINDOWS_1252);
+            strings_after(pe.data, name, n).map(|raw| {
+                raw.iter()
+                    .map(|b| enc.decode_without_bom_handling(b).0.into_owned())
+                    .collect()
+            })
+        };
+        let system_help = narrow(b"config.area\0", SYSTEM_HELP);
+        let sound_help = narrow(b"sound.area\0", SOUND_HELP);
         let mut dialog_texts = Vec::new();
         let mut dialog_captions = Vec::new();
         for id in pe.resource_names(RT_DIALOG) {
@@ -124,6 +144,8 @@ impl Program {
             tips,
             dialog_texts,
             dialog_captions,
+            system_help,
+            sound_help,
         }
     }
 
@@ -478,6 +500,25 @@ fn code_page(lang: u16) -> u16 {
         0x25..=0x27 => 1257,
         _ => 1252,
     }
+}
+
+/// The `n` strings that follow `name` in the program's data, each with a
+/// character outside ASCII (so a program laid out otherwise gives none).
+fn strings_after<'a>(d: &'a [u8], name: &[u8], n: usize) -> Option<Vec<&'a [u8]>> {
+    let mut from = 0;
+    while let Some(at) = d[from..].windows(name.len()).position(|w| w == name) {
+        from += at + name.len();
+        let strings: Vec<&[u8]> = d[from..]
+            .split(|&b| b == 0)
+            .filter(|s| !s.is_empty())
+            .take(n)
+            .take_while(|s| s.len() < 256 && s.iter().any(|&b| b >= 0x80))
+            .collect();
+        if strings.len() == n {
+            return Some(strings);
+        }
+    }
+    None
 }
 
 /// The balloon texts: the run of comparisons that picks one string for

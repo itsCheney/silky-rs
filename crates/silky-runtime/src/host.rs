@@ -341,6 +341,8 @@ pub struct Play {
     /// Character jolts (command 13, sub 7) for the frontend to play: slot
     /// and four offsets.
     pub jolts: Vec<(i32, Jolt)>,
+    /// Figures to grow: slot and a size and shift for each 16 ms step.
+    pub(crate) zooms: Vec<(i32, Vec<crate::scene::ZoomStep>)>,
     /// Text of the next message (Japanese builds put it in the script and
     /// pass it to `BackLog.3` before `MesWnd.3` shows it).
     pub(crate) pending_text: Option<String>,

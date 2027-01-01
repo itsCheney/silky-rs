@@ -23,6 +23,7 @@ pub(crate) mod records;
 pub mod scene;
 pub(crate) mod session;
 pub mod settings;
+mod settings_keys;
 pub(crate) mod stage;
 pub mod toolbar;
 mod ui;

@@ -24,6 +24,9 @@ pub struct Character {
     pub alpha: i32,
 }
 
+/// A figure's size in percent and its shift at one step of a growth.
+pub type ZoomStep = (i32, (i32, i32));
+
 fn opaque() -> i32 {
     255
 }
@@ -395,6 +398,10 @@ pub struct Scene {
     /// sub 7). Not saved.
     #[serde(skip)]
     pub jolts: BTreeMap<i32, (i32, i32)>,
+    /// なないろリンカネーション: figures growing now: the size in percent
+    /// and the shift by slot, in place of their own. Not saved.
+    #[serde(skip)]
+    pub zooms: BTreeMap<i32, ZoomStep>,
     /// Whole screen enlarged from its centre, in percent (ふゆから、
     /// くるる。, command 113). Not saved.
     #[serde(skip)]

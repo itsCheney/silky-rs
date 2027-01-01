@@ -488,9 +488,28 @@ pub(crate) fn text_layout(_: crate::assets::Language) -> crate::render::TextLayo
     }
 }
 
+/// Milliseconds for each character at a text speed of 0 to 1 (0 to 205 on
+/// the bar): 205 less the speed and 0.0084895 of its square, and never less
+/// than a frame; the end of the bar shows a message whole.
+pub fn char_ms(speed: f32) -> u64 {
+    let v = (speed.clamp(0.0, 1.0) * 205.0).round() as f64;
+    if v >= 205.0 {
+        return 0;
+    }
+    (205.0 - (v * v * 0.0084895 + v)).max(16.0) as u64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_install_types_a_character_a_frame() {
+        assert_eq!(char_ms(0.0), 205);
+        assert_eq!(char_ms(102.0 / 205.0), 16);
+        assert_eq!(char_ms(50.0 / 205.0), 133);
+        assert_eq!(char_ms(1.0), 0);
+    }
 
     /// The pictures sit on the button layer at (828, top + 23); all but
     /// the title button's match their click areas, which starts one pixel

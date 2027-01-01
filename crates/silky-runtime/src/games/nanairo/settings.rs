@@ -2,12 +2,15 @@
 //! settings, each over its own background and sheet, with the row of tabs
 //! at the top and the buttons at the bottom that both share.
 //!
-//! Not drawn: the sample of the text speed, the line of help at the bottom
-//! and the pages' slide in.
+//! The sample of the text speed and the line of help at the bottom are the
+//! program's own strings, read from the game folder.
 
 use silky_format::game::Kind;
 
+use super::keys::Arrow;
+use super::program::Program;
 use super::toolbar::{OK_SOUND, SOUND_CHANNEL};
+use super::window::char_ms;
 use crate::assets::Assets;
 use crate::audio::Bus;
 use crate::games::GameScreen;
@@ -15,6 +18,7 @@ use crate::render::Canvas;
 use crate::screens::{question, Action, Mode, Screen as TopScreen};
 use crate::session::{Session, State};
 use crate::system::{RightClick, Settings};
+use crate::text::TextRenderer;
 use crate::ui::Button;
 use crate::Result;
 
@@ -103,6 +107,21 @@ const SPEAKERS: [(i32, i32); 10] = [
 
 const ROW_Y: [i32; 4] = [221, 317, 417, 517];
 
+/// The pages slide and fade over 12 frames, half as long at the second
+/// effect speed and not at all at the third.
+const SLIDE_MS: u64 = 12 * 16;
+
+/// Where a page goes once it has slid out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leave {
+    Page(Page),
+    Load,
+    Save,
+    Title,
+    Quit,
+    Close,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     System,
@@ -114,12 +133,18 @@ pub struct Screen {
     pub page: Page,
     /// The slider held down.
     pub drag: Option<i32>,
+    /// When the page began to come in or go out.
+    pub since: u64,
+    /// How long the slide takes, at the effect speed it began with.
+    pub ms: u64,
+    /// Where the page is going as it slides out.
+    pub leaving: Option<Leave>,
     /// A volume's sample was started by this hold.
     pub sampled: bool,
 }
 
 /// What the pages show and allow.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct View<'a> {
     pub st: &'a Settings,
     pub auto: bool,
@@ -128,6 +153,25 @@ pub struct View<'a> {
     pub can_save: bool,
     pub can_title: bool,
     pub hover: Option<i32>,
+    /// What is held down.
+    pub pressed: Option<i32>,
+    /// The time, and the time the text speed sample started.
+    pub clock: u64,
+    pub text: Option<&'a TextRenderer>,
+    /// The texts read from the game's program.
+    pub program: Option<&'a Program>,
+}
+
+impl View<'_> {
+    /// The state of a switch or button under the pointer: 0 at rest, 1
+    /// hovered, 2 held.
+    fn look(&self, id: i32) -> i32 {
+        if self.pressed == Some(id) {
+            2
+        } else {
+            (self.hover == Some(id)) as i32
+        }
+    }
 }
 
 /// The speaker of a sound page id.
@@ -144,8 +188,30 @@ impl Screen {
         Self {
             page,
             drag: None,
+            since: 0,
+            ms: SLIDE_MS,
+            leaving: None,
             sampled: false,
         }
+    }
+
+    /// How much of the page is there: 0 out of sight to 1 at rest.
+    pub fn presence(&self, clock: u64) -> f32 {
+        let t = if self.ms == 0 {
+            1.0
+        } else {
+            (clock.saturating_sub(self.since) as f32 / self.ms as f32).min(1.0)
+        };
+        if self.leaving.is_some() {
+            1.0 - t
+        } else {
+            t
+        }
+    }
+
+    /// Whether the page is on its way in or out, when it takes no input.
+    pub fn moving(&self, clock: u64) -> bool {
+        self.leaving.is_some() || clock.saturating_sub(self.since) < self.ms
     }
 
     /// The value (0 to its end) of the slider `id` for the pointer at `x`.
@@ -179,8 +245,27 @@ impl Screen {
         }
     }
 
+    /// The value the slider `id` shows now.
+    pub(super) fn shown_value(&self, id: i32, st: &Settings) -> i32 {
+        match (self.page, id) {
+            (Page::System, 769) => part(st.text_speed, SPEED_MAX),
+            (Page::System, 1025) => part(st.auto_speed, SPEED_MAX),
+            (Page::System, 1281) => part(st.skip_speed, SPEED_MAX),
+            (Page::System, 1536..=1538) => {
+                part(st.window_color[(id - ids::COLOUR) as usize], COLOUR_MAX)
+            }
+            (Page::System, 1539) => part(1.0 - st.window_opacity, COLOUR_MAX),
+            (Page::Sound, 1) => part(st.master, VOLUME_MAX),
+            (Page::Sound, 257) => part(st.music, VOLUME_MAX),
+            (Page::Sound, 513) => part(st.effects, VOLUME_MAX),
+            (Page::Sound, 769) => part(st.voice, VOLUME_MAX),
+            (Page::Sound, _) => part(st.voice_group[speaker_of(id)], SPEAKER_MAX),
+            _ => 0,
+        }
+    }
+
     /// The area of `id` (left, top, right, bottom).
-    fn rect(&self, id: i32) -> Option<(i32, i32, i32, i32)> {
+    pub(super) fn rect(&self, id: i32) -> Option<(i32, i32, i32, i32)> {
         if (ids::TAB_SYSTEM..=ids::QUIT).contains(&id) {
             let i = id - ids::TAB_SYSTEM;
             let (x, y) = button_at(i);
@@ -265,7 +350,7 @@ impl Screen {
     }
 
     /// Whether the tab or button `id` can be pressed.
-    fn enabled(&self, id: i32, v: &View) -> bool {
+    pub(super) fn enabled(&self, id: i32, v: &View) -> bool {
         match id {
             ids::TAB_LOAD => v.can_load,
             ids::TAB_SAVE => v.can_save,
@@ -274,16 +359,14 @@ impl Screen {
         }
     }
 
-    /// The area at (x, y) that answers a press.
-    pub fn hit(&self, x: i32, y: i32, v: &View) -> Option<i32> {
+    /// The area at (x, y). A greyed tab is found too, for its line of help;
+    /// only a press on it does nothing.
+    pub fn hit(&self, x: i32, y: i32) -> Option<i32> {
         self.ids().into_iter().find(|&id| {
             let Some((l, t, r, b)) = self.rect(id) else {
                 return false;
             };
-            if !(l <= x && x < r && t <= y && y < b) || !self.enabled(id, v) {
-                return false;
-            }
-            !self.is_slider(id) || self.slider(id, v)
+            l <= x && x < r && t <= y && y < b
         })
     }
 
@@ -301,18 +384,25 @@ impl Screen {
         };
         let back = assets.image(back)?;
         let sheet = assets.image(sheet)?;
-        canvas.fill(0, 0, 1280, 720, WASH);
-        canvas.draw_part(&back, (0, 0, back.width, back.height), 0, 0, false, 255);
-        let mut put = |canvas: &mut Canvas, part: (i32, i32, i32, i32), x: i32, y: i32| {
+        // All of the page fades in as the title plate comes from the right,
+        // the strip at the bottom from the left and the tabs and buttons
+        // from their sides.
+        let p = self.presence(v.clock);
+        let alpha = (p * 255.0) as u8;
+        let away = |from: i32| (from as f32 * (1.0 - p)) as i32;
+        let wash = (WASH[3] as f32 * p) as u8;
+        canvas.fill(0, 0, 1280, 720, [WASH[0], WASH[1], WASH[2], wash]);
+        canvas.draw_part(&back, (0, 0, back.width, back.height), 0, 0, false, alpha);
+        let put = |canvas: &mut Canvas, part: (i32, i32, i32, i32), x: i32, y: i32, a: u8| {
             let (sx, sy, w, h) = part;
             if w > 0 && h > 0 {
                 let part = (sx as u32, sy as u32, w as u32, h as u32);
-                canvas.draw_part(&sheet, part, x, y, false, 255);
+                canvas.draw_part(&sheet, part, x, y, false, a);
             }
         };
-        put(canvas, (0, 0, 858, 60), 422, 13);
-        put(canvas, (0, 60, 858, 30), 0, 665);
-        put(canvas, (0, 90, 830, 1), 450, 116);
+        put(canvas, (0, 0, 858, 60), 422 + away(1280 - 422), 13, alpha);
+        put(canvas, (0, 60, 858, 30), away(-858), 665, alpha);
+        put(canvas, (0, 90, 830, 1), 450, 116, alpha);
         let current = match self.page {
             Page::System => ids::TAB_SYSTEM,
             Page::Sound => ids::TAB_SOUND,
@@ -324,16 +414,93 @@ impl Screen {
             } else if !self.enabled(id, v) {
                 3
             } else {
-                (v.hover == Some(id)) as i32
+                v.look(id)
             };
-            let (x, y) = button_at(i);
-            put(canvas, (i * 89, 91 + state * 108, 89, 108), x, y);
+            let (mut x, y) = button_at(i);
+            x += away(if i < 4 { -414 } else { 1280 - 877 });
+            put(canvas, (i * 89, 91 + state * 108, 89, 108), x, y, alpha);
         }
+        let mut put = |canvas: &mut Canvas, part, x, y| put(canvas, part, x, y, alpha);
         match self.page {
             Page::System => self.draw_system(canvas, &mut put, v),
             Page::Sound => self.draw_sound(canvas, &mut put, v),
         }
+        self.draw_words(canvas, v, p);
         Ok(())
+    }
+
+    /// The look of the switch `id`: its own, or the hover of its slider
+    /// when that is switched off.
+    fn switch_look(&self, id: i32, v: &View) -> i32 {
+        let beside = match (self.page, id) {
+            (Page::System, ids::TEXT | ids::AUTO | ids::SKIP) => Some(id + 1),
+            (Page::Sound, id) if id < ids::CLICK_ENDS_VOICE => Some(id + 1),
+            _ => None,
+        };
+        match beside {
+            Some(s) if v.hover == Some(s) && !self.slider(s, v) => 1,
+            _ => v.look(id),
+        }
+    }
+
+    /// The text speed's sample and the line of help, from the game's
+    /// program.
+    fn draw_words(&self, canvas: &mut Canvas, v: &View, presence: f32) {
+        let (Some(text), Some(program)) = (v.text, v.program) else {
+            return;
+        };
+        let color = [255, 255, 255, (presence * 255.0) as u8];
+        if let (Page::System, Some(help)) = (self.page, &program.system_help) {
+            let shown = sample_length(&help[0], v);
+            let line: String = help[0].chars().take(shown).collect();
+            cells(canvas, text, &line, (208, 454), 28, color);
+        }
+        let line = v
+            .hover
+            .and_then(|id| self.help_line(id, v))
+            .and_then(|(page, i)| {
+                let help = match page {
+                    Page::System => &program.system_help,
+                    Page::Sound => &program.sound_help,
+                };
+                help.as_ref()?.get(i)
+            });
+        if let Some(line) = line {
+            cells(canvas, text, line, (460, 88), 20, color);
+        }
+    }
+
+    /// The line of help for `id`: whose strings it is among, and where.
+    fn help_line(&self, id: i32, v: &View) -> Option<(Page, usize)> {
+        let tab = (ids::TAB_SYSTEM..=ids::QUIT).contains(&id);
+        // On the system page a switched-off slider has none of its own.
+        if self.page == Page::System && self.is_slider(id) && !self.slider(id, v) {
+            return None;
+        }
+        // Both pages take the tabs' lines from the system page's strings.
+        if tab {
+            let i = 27 + (id - ids::TAB_SYSTEM);
+            return Some((Page::System, i as usize));
+        }
+        let i = match self.page {
+            Page::System => match id {
+                ids::AUTO_CONTINUE => 1,
+                ids::SKIP_CONTINUE => 2,
+                ids::AUTO_SAVE => 3,
+                ids::HELP => 4,
+                768..=769 => 5 + (id - ids::TEXT),
+                1024..=1025 => 7 + (id - ids::AUTO),
+                1280..=1281 => 9 + (id - ids::SKIP),
+                1536..=1539 => 11,
+                1792..=1794 => 12,
+                2048..=2055 => 13 + (id - ids::CONFIRM),
+                2304..=2309 => 21 + (id - ids::RIGHT_CLICK),
+                _ => return None,
+            },
+            Page::Sound if id == ids::CLICK_ENDS_VOICE => 28,
+            Page::Sound => (id >> 8) * 2 + (id & 0xff),
+        };
+        Some((self.page, i as usize))
     }
 
     fn knob_hover(&self, id: i32, v: &View) -> i32 {
@@ -350,7 +517,7 @@ impl Screen {
         // A switch: two boxes and the word between them, lit on the side
         // that is chosen.
         let mut switch = |canvas: &mut Canvas, id: i32, x: i32, y: i32, on: bool| {
-            let hover = (v.hover == Some(id)) as i32;
+            let hover = self.switch_look(id, v);
             if on {
                 put(canvas, (372, 583, 14, 20), x, y);
                 put(canvas, (323, 523, 49, 17), x + 23, y + 2);
@@ -418,7 +585,7 @@ impl Screen {
             let state = if st.effect_speed as i32 == i {
                 2
             } else {
-                (v.hover == Some(ids::EFFECT + i)) as i32
+                v.look(ids::EFFECT + i)
             };
             put(
                 canvas,
@@ -432,7 +599,7 @@ impl Screen {
             let state = if st.confirm[q] {
                 2
             } else {
-                (v.hover == Some(ids::CONFIRM + k)) as i32
+                v.look(ids::CONFIRM + k)
             };
             let src = (
                 (k / 4) * 243 + 712,
@@ -447,7 +614,7 @@ impl Screen {
             let state = if st.right_click == action {
                 2
             } else {
-                (v.hover == Some(ids::RIGHT_CLICK + k)) as i32
+                v.look(ids::RIGHT_CLICK + k)
             };
             let src = (
                 (k / 3) * 243 + 712,
@@ -467,7 +634,7 @@ impl Screen {
     ) {
         let st = v.st;
         let mut switch = |canvas: &mut Canvas, id: i32, x: i32, y: i32, on: bool| {
-            let hover = (v.hover == Some(id)) as i32;
+            let hover = self.switch_look(id, v);
             if on {
                 put(canvas, (0, 583, 14, 20), x, y);
                 put(canvas, (28, 523, 49, 17), x + 23, y + 2);
@@ -631,6 +798,50 @@ impl Screen {
     }
 }
 
+/// How many characters of the sample show: the first at once and one more
+/// each interval of the text speed, then the whole for a second and nothing
+/// for half a second. With nothing to type it blinks the same way.
+fn sample_length(sample: &str, v: &View) -> usize {
+    let n = sample.chars().count();
+    let per = char_ms(v.st.text_speed);
+    let per = if v.st.typewriter { per } else { 0 };
+    let typing = per * n as u64;
+    let t = v.clock % (typing + 1000 + 500);
+    if t < typing {
+        ((t / per) as usize + 1).min(n)
+    } else if t < typing + 1000 {
+        n
+    } else {
+        0
+    }
+}
+
+/// Text in fixed cells, as the program draws it: a full-width character is
+/// `size` wide, an ASCII one half.
+fn cells(
+    canvas: &mut Canvas,
+    text: &TextRenderer,
+    line: &str,
+    (x, y): (i32, i32),
+    size: i32,
+    color: [u8; 4],
+) {
+    let mut at = x;
+    let base = y + size * 7 / 8;
+    for c in line.chars() {
+        let mut one = [0; 4];
+        text.draw_line(
+            canvas,
+            c.encode_utf8(&mut one),
+            at as f32,
+            base as f32,
+            size as f32,
+            color,
+        );
+        at += if c.is_ascii() { size / 2 } else { size };
+    }
+}
+
 /// Top left of the tab or bottom button `i` (0 to 7).
 fn button_at(i: i32) -> (i32, i32) {
     if i < 4 {
@@ -642,9 +853,71 @@ fn button_at(i: i32) -> (i32, i32) {
 
 impl Session {
     pub(crate) fn open_nanairo_settings(&mut self, page: Page) {
-        self.play.screen = Some(TopScreen::Game(GameScreen::Nanairo(Screen::new(page))));
+        self.show_nanairo_page(page);
+    }
+
+    fn nanairo_slide_ms(&self) -> u64 {
+        (SLIDE_MS as f32 * self.rt.system.settings.effect_scale()) as u64
+    }
+
+    /// Brings `page` in.
+    fn show_nanairo_page(&mut self, page: Page) {
+        let screen = Screen {
+            since: self.ui.clock,
+            ms: self.nanairo_slide_ms(),
+            ..Screen::new(page)
+        };
+        self.play.screen = Some(TopScreen::Game(GameScreen::Nanairo(screen)));
         self.ui.hover = None;
         self.frame = None;
+    }
+
+    /// Sends the page out; it goes where `to` says once it is gone.
+    pub(crate) fn leave_nanairo_page(&mut self, to: Leave) {
+        let clock = self.ui.clock;
+        // Closing the pages takes them away at once.
+        if to == Leave::Close {
+            self.finish_close();
+            return;
+        }
+        let ms = self.nanairo_slide_ms();
+        if let Some(TopScreen::Game(GameScreen::Nanairo(s))) = &mut self.play.screen {
+            if s.leaving.is_none() {
+                s.leaving = Some(to);
+                s.since = clock;
+                s.ms = ms;
+                self.ui.hover = None;
+                self.frame = None;
+            }
+        }
+    }
+
+    /// The page slides, and its sample types.
+    pub(crate) fn nanairo_screen_tick(&mut self, before: u64) -> Result<()> {
+        let Some(screen) = self.nanairo_settings() else {
+            return Ok(());
+        };
+        let clock = self.ui.clock;
+        if screen.moving(before) || (screen.page == Page::System && before / 16 != clock / 16) {
+            self.frame = None;
+        }
+        let Some(to) = screen.leaving.filter(|_| clock >= screen.since + screen.ms) else {
+            return Ok(());
+        };
+        if let Leave::Page(page) = to {
+            self.show_nanairo_page(page);
+            return Ok(());
+        }
+        // Gone before a question or another screen comes up.
+        self.finish_close();
+        match to {
+            Leave::Load => self.open_save_load(Mode::Load),
+            Leave::Save => self.open_save_load(Mode::Save),
+            Leave::Title => self.ask(Action::Title)?,
+            Leave::Quit => self.ask(Action::Quit)?,
+            Leave::Close | Leave::Page(_) => {}
+        }
+        Ok(())
     }
 
     /// The skip and auto modes as the pages show them: at a selection, the
@@ -681,6 +954,10 @@ impl Session {
     }
 
     fn nanairo_view(&self) -> View<'_> {
+        let held = match self.ui.pressed {
+            Some(Button::Screen(id)) => Some(id),
+            _ => None,
+        };
         let (skip, auto) = self.nanairo_modes();
         // Outside a replay (H 69, H 70); saving and the title also wait
         // for the script to allow the title (bit 4 of G 55).
@@ -697,19 +974,47 @@ impl Session {
                 Some(Button::Screen(id)) => Some(id),
                 _ => None,
             },
+            pressed: held,
+            clock: self.ui.clock,
+            text: None,
+            program: None,
         }
     }
 
-    pub(crate) fn nanairo_screen_hit(&self, x: i32, y: i32) -> Option<Button> {
+    /// An arrow key on a page: where the pointer goes. `None` with no page
+    /// up.
+    pub(crate) fn nanairo_page_arrow(&mut self, key: Arrow) -> Option<Option<(i32, i32)>> {
         let screen = self.nanairo_settings()?;
-        screen.hit(x, y, &self.nanairo_view()).map(Button::Screen)
+        if self.play.dialog.is_some() {
+            return None;
+        }
+        if screen.moving(self.ui.clock) {
+            return Some(None);
+        }
+        let from = match self.ui.hover {
+            Some(Button::Screen(id)) => Some(id),
+            _ => None,
+        };
+        let to = screen.arrow(from, key, &self.nanairo_view());
+        if let Some((x, y)) = to {
+            self.pointer_move(x, y);
+            self.frame = None;
+        }
+        Some(to)
+    }
+
+    pub(crate) fn nanairo_screen_hit(&self, x: i32, y: i32) -> Option<Button> {
+        let screen = self
+            .nanairo_settings()
+            .filter(|s| !s.moving(self.ui.clock))?;
+        screen.hit(x, y).map(Button::Screen)
     }
 
     pub(crate) fn nanairo_screen_press_down(&mut self, x: i32, y: i32) {
-        let Some(screen) = self.nanairo_settings() else {
+        let Some(screen) = self.nanairo_settings().filter(|s| !s.moving(self.ui.clock)) else {
             return;
         };
-        let Some(id) = screen.hit(x, y, &self.nanairo_view()) else {
+        let Some(id) = screen.hit(x, y) else {
             return;
         };
         if screen.slider(id, &self.nanairo_view()) {
@@ -782,9 +1087,12 @@ impl Session {
     }
 
     pub(crate) fn nanairo_screen_press(&mut self, id: i32) -> Result<()> {
-        let Some(screen) = self.nanairo_settings() else {
+        let Some(screen) = self.nanairo_settings().filter(|s| !s.moving(self.ui.clock)) else {
             return Ok(());
         };
+        if !screen.enabled(id, &self.nanairo_view()) {
+            return Ok(());
+        }
         self.frame = None;
         let current = match screen.page {
             Page::System => ids::TAB_SYSTEM,
@@ -800,20 +1108,18 @@ impl Session {
         match id {
             ids::TAB_SYSTEM | ids::TAB_SOUND => {
                 self.flush_system();
-                let page = if id == ids::TAB_SYSTEM {
+                self.leave_nanairo_page(Leave::Page(if id == ids::TAB_SYSTEM {
                     Page::System
                 } else {
                     Page::Sound
-                };
-                self.open_nanairo_settings(page);
+                }));
             }
             ids::TAB_LOAD | ids::TAB_SAVE => {
                 self.flush_system();
-                self.finish_close();
-                self.open_save_load(if id == ids::TAB_LOAD {
-                    Mode::Load
+                self.leave_nanairo_page(if id == ids::TAB_LOAD {
+                    Leave::Load
                 } else {
-                    Mode::Save
+                    Leave::Save
                 });
             }
             ids::DEFAULTS => {
@@ -826,18 +1132,17 @@ impl Session {
                 }
                 self.settings_changed(old);
             }
-            // The page is gone before the question: "no" is back in the
-            // game.
             ids::TO_TITLE => {
                 self.flush_system();
-                self.finish_close();
-                self.ask(Action::Title)?;
+                self.leave_nanairo_page(Leave::Title);
             }
-            ids::CLOSE => self.close_screen(),
+            ids::CLOSE => {
+                self.flush_system();
+                self.leave_nanairo_page(Leave::Close);
+            }
             ids::QUIT => {
                 self.flush_system();
-                self.finish_close();
-                self.ask(Action::Quit)?;
+                self.leave_nanairo_page(Leave::Quit);
             }
             // The auto and skip switches are the modes themselves.
             ids::AUTO if screen.page == Page::System => {
@@ -862,11 +1167,26 @@ impl Session {
     }
 
     pub(crate) fn nanairo_screen_frame(&mut self) -> Result<Canvas> {
-        let mut canvas = self.renderer.canvas();
+        // The pages lie over whatever was up.
+        let page = self.play.screen.take();
+        let hover = self.ui.hover.take();
+        let under = self.draw_frame();
+        self.play.screen = page;
+        self.ui.hover = hover;
+        under?;
+        let mut canvas = match self.frame.take() {
+            Some(under) => under,
+            None => self.renderer.canvas(),
+        };
         if let Some(screen) = self.nanairo_settings() {
             let st = self.rt.system.settings.clone();
             let shown = self.nanairo_view();
+            let program = self.nanairo_program().cloned();
             let view = View {
+                text: self.renderer.text(),
+                program: program.as_ref(),
+                pressed: shown.pressed,
+                clock: shown.clock,
                 st: &st,
                 auto: shown.auto,
                 skip: shown.skip,
@@ -894,6 +1214,10 @@ mod tests {
             can_save: false,
             can_title: true,
             hover: None,
+            pressed: None,
+            clock: 0,
+            text: None,
+            program: None,
         }
     }
 
@@ -913,15 +1237,19 @@ mod tests {
     }
 
     #[test]
-    fn a_slider_switched_off_and_a_greyed_tab_take_no_press() {
+    fn a_greyed_tab_takes_no_press_and_a_switched_off_slider_no_drag() {
         let mut st = Settings::default();
         let page = Screen::new(Page::System);
-        assert_eq!(page.hit(330, 20, &view(&st)), None);
-        assert_eq!(page.hit(250, 20, &view(&st)), Some(ids::TAB_LOAD));
-        assert_eq!(page.hit(430, 378, &view(&st)), None);
-        assert_eq!(page.hit(430, 348, &view(&st)), Some(769));
+        // A greyed tab is still found, for its line of help.
+        assert_eq!(page.hit(330, 20), Some(ids::TAB_SAVE));
+        assert_eq!(page.hit(250, 20), Some(ids::TAB_LOAD));
+        // The pointer finds a switched-off slider, to light its switch, but
+        // there is nothing to drag.
+        assert_eq!(page.hit(430, 378), Some(1025));
+        assert!(!page.slider(1025, &view(&st)));
+        assert!(page.slider(769, &view(&st)));
         st.typewriter = false;
-        assert_eq!(page.hit(430, 348, &view(&st)), None);
+        assert!(!page.slider(769, &view(&st)));
     }
 
     /// With the game folder: both pages open over a message, take presses
@@ -953,8 +1281,15 @@ mod tests {
             s.pointer_down(x, y).unwrap();
             s.pointer_up(x, y).unwrap();
         };
+        // A page takes input once it has slid in.
+        let settle = |s: &mut Session| s.tick(SLIDE_MS + 16).unwrap();
         s.open_nanairo_settings(Page::System);
         s.nanairo_screen_frame().unwrap();
+        settle(&mut s);
+        // The program's sample and lines of help.
+        let program = s.nanairo_program().expect("the program's strings");
+        assert_eq!(program.system_help.as_ref().map(Vec::len), Some(35));
+        assert_eq!(program.sound_help.as_ref().map(Vec::len), Some(29));
         // The auto switch is the auto mode, and its slider wakes with it.
         click(&mut s, 300, 380);
         assert!(s.ui.auto);
@@ -963,6 +1298,9 @@ mod tests {
         click(&mut s, 1160, 220);
         assert_eq!(s.rt.system.settings.effect_speed, 2);
         click(&mut s, 150, 60);
+        // The old page slides out, then the new one in.
+        settle(&mut s);
+        settle(&mut s);
         assert_eq!(s.nanairo_settings().unwrap().page, Page::Sound);
         s.nanairo_screen_frame().unwrap();
         // Music: drag to nothing, then all the way up.
@@ -977,6 +1315,7 @@ mod tests {
         click(&mut s, 920, 660);
         assert!((s.rt.system.settings.music - 200.0 / 267.0).abs() < 1e-6);
         click(&mut s, 1120, 660);
+        settle(&mut s);
         assert!(s.play.screen.is_none());
         assert!(s.ui.auto);
     }

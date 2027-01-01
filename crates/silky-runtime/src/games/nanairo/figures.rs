@@ -56,6 +56,9 @@ struct Pending {
     hop: Option<(i32, i32)>,
     /// 13.8: how far the figure was from where it now stands.
     slide: Option<(i32, i32)>,
+    /// 13.9: the size the figure grows from and the one it grows to, in
+    /// percent.
+    zoom: Option<(i32, i32)>,
 }
 
 /// What the figures have been told to do.
@@ -142,6 +145,28 @@ impl Figures {
     /// 13.8: the figure now stands `shift` pixels from where it was.
     pub fn slide(&mut self, slot: i32, shift: (i32, i32)) {
         self.pending.entry(slot).or_default().slide = Some(shift);
+    }
+
+    /// 13.9 to a larger size. A smaller one is there at once.
+    pub fn zoom(&mut self, slot: i32, from: i32, to: i32) {
+        let p = self.pending.entry(slot).or_default();
+        let from = p.zoom.map_or(from, |z| z.0);
+        p.zoom = (to > from).then_some((from, to));
+    }
+
+    /// The growths to play now, by slot: a size for each 16 ms step, about
+    /// a twelfth of the way each.
+    pub fn start_zooms(&mut self) -> Vec<(i32, Vec<i32>)> {
+        self.pending
+            .iter_mut()
+            .filter_map(|(slot, p)| {
+                let (from, to) = p.zoom.take()?;
+                let step = ((to - from) / 12).max(1);
+                let mut sizes: Vec<i32> = (from..to).step_by(step as usize).collect();
+                sizes.push(to);
+                Some((*slot, sizes))
+            })
+            .collect()
     }
 
     /// A commit with the full-screen sprite up: the figures show at once
@@ -354,6 +379,20 @@ mod tests {
     use crate::games::apeiria::anim::TICK_MS;
 
     #[test]
+    fn a_figure_grows_a_step_at_a_time_and_shrinks_at_once() {
+        let mut f = Figures::default();
+        f.zoom(0, 100, 110);
+        f.zoom(1, 110, 100);
+        assert_eq!(f.start_zooms(), vec![(0, (100..=110).collect())]);
+        f.zoom(0, 100, 150);
+        assert_eq!(
+            f.start_zooms()[0].1,
+            (100..=148).step_by(4).chain([150]).collect::<Vec<_>>()
+        );
+        assert!(f.start_zooms().is_empty());
+    }
+
+    #[test]
     fn hop_goes_up_by_halves_and_comes_back() {
         let mut f = Figures::default();
         f.hop(0, 0, 14);
@@ -399,6 +438,7 @@ mod tests {
             bow: Some(1),
             hop: Some((1, 10)),
             slide: None,
+            zoom: None,
         };
         let s = steps(&p);
         assert_eq!(s.len(), 12);

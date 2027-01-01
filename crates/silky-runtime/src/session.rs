@@ -154,6 +154,8 @@ pub(crate) struct InPlay {
     pub(crate) shown_chars: Option<usize>,
     /// Character jolts playing: slot, offsets, start time.
     pub(crate) jolts: Vec<(i32, crate::host::Jolt, u64)>,
+    /// Figures growing: slot, steps, start time.
+    pub(crate) zooms: Vec<(i32, Vec<crate::scene::ZoomStep>, u64)>,
     /// `.vo` pictures still to come: clock time and picture.
     pub(crate) vo_steps: Vec<(u64, crate::games::fuyukuru::vo::Step)>,
     /// Thumbnail of the game as it was when a screen opened.
@@ -915,6 +917,15 @@ impl Session {
                 .drain(..)
                 .map(|(slot, steps)| (slot, steps, now)),
         );
+        self.play.zooms.extend(
+            self.rt
+                .play
+                .zooms
+                .drain(..)
+                .map(|(slot, steps)| (slot, steps, now)),
+        );
+        // A growth starts at its first size.
+        self.play_zooms();
         self.base = None;
         self.frame = None;
         self.refresh_jump_button();
@@ -987,12 +998,29 @@ impl Session {
         }
     }
 
+    /// Grows the figures that なないろリンカネーション is scaling up.
+    fn play_zooms(&mut self) {
+        let clock = self.ui.clock;
+        if !self.play.zooms.is_empty() || !self.rt.scene.zooms.is_empty() {
+            let mut now = std::collections::BTreeMap::new();
+            self.play.zooms.retain(|(slot, steps, start)| {
+                let step = ((clock - start) / 16) as usize;
+                steps.get(step).map(|&s| now.insert(*slot, s)).is_some()
+            });
+            if now != self.rt.scene.zooms {
+                self.rt.scene.zooms = now;
+                self.base = None;
+                self.frame = None;
+            }
+        }
+    }
+
     /// Moves jolting characters to their offset for the clock time.
     fn play_jolts(&mut self) {
+        let clock = self.ui.clock;
         if self.play.jolts.is_empty() && self.rt.scene.jolts.is_empty() {
             return;
         }
-        let clock = self.ui.clock;
         let mut now = std::collections::BTreeMap::new();
         self.play.jolts.retain(|(slot, steps, start)| {
             let step = ((clock - start) / steps.step_ms.max(1)) as usize;
@@ -1041,9 +1069,9 @@ impl Session {
         for (i, c) in text.chars().filter(|&c| c != '\n').enumerate() {
             let wait = self.char_wait(c);
             t += wait;
-            // Doujin's window shows a character, then waits; the others
-            // wait first.
-            let at = if self.own_typing() { t - wait } else { t };
+            // Some windows show a character, then wait; the others wait
+            // first.
+            let at = if self.types_first() { t - wait } else { t };
             if at > self.play.shown_ms {
                 return Some(i);
             }
@@ -1055,6 +1083,12 @@ impl Session {
     /// (`games::doujin::window::char_wait`).
     fn own_typing(&self) -> bool {
         self.rt.assets.game().title == silky_format::game::Title::Doujin
+    }
+
+    /// Whether a character shows and then its wait passes: 同級生 Remake
+    /// and なないろリンカネーション.
+    fn types_first(&self) -> bool {
+        self.own_typing() || self.is_nanairo()
     }
 
     /// Time that passes after the character `c` of a typed message.
@@ -1069,6 +1103,9 @@ impl Session {
             return window::char_ms(st.text_speed) + if pause { window::PAUSE_MS } else { 0 };
         }
         let pause = st.punctuation_pause && is_pause_punctuation(c);
+        if self.is_nanairo() {
+            return crate::games::nanairo::window::char_ms(st.text_speed);
+        }
         st.char_ms() * if pause { 1 + PUNCTUATION_PAUSE } else { 1 }
     }
 
@@ -1090,7 +1127,7 @@ impl Session {
             .map(|c| self.char_wait(c))
             .collect();
         let total: u64 = waits.iter().sum();
-        if self.own_typing() {
+        if self.types_first() {
             // The last character comes up before its own wait.
             total - waits.last().copied().unwrap_or(0)
         } else {
@@ -3272,6 +3309,7 @@ impl Session {
     pub(crate) fn can_save_here(&self) -> bool {
         let at_menu = self.state == State::Choice
             && (self.douk_system.is_some()
+                || self.is_nanairo()
                 || self.bs_deduction_up()
                 || (self.layout.is_kimaten2()
                     && (!self.ui.actions.is_empty()
@@ -4811,6 +4849,7 @@ impl Session {
         if self.play.screen.is_some() || self.play.dialog.is_some() {
             return Ok(self.frame.is_none());
         }
+        self.play_zooms();
         self.play_jolts();
         self.play_effects();
         if self.rt.scene.riruka.advance(ms as u32) {
@@ -5064,7 +5103,7 @@ impl Session {
     }
 
     /// Draws the current frame, unless it is there already.
-    fn draw_frame(&mut self) -> Result<()> {
+    pub(crate) fn draw_frame(&mut self) -> Result<()> {
         if self.frame.is_none() {
             let mut frame = match &self.play.screen {
                 Some(Screen::Game(_)) => self.game_screen_frame()?,
