@@ -363,12 +363,29 @@ impl Screen {
         }
     }
 
+    /// An arrow key on ButterflySeeker / ChaosNightmare extras: returns
+    /// `(redrew, warp_to)`.
+    pub fn butterfly_arrow(
+        &mut self,
+        at: Option<i32>,
+        key: crate::games::apeiria::keys::Arrow,
+    ) -> (bool, Option<(i32, i32)>) {
+        match self {
+            Screen::Butterfly(o) => {
+                let (changed, target) = o.arrow(at, key);
+                (changed, target.and_then(|id| o.centre(id)))
+            }
+            _ => (false, None),
+        }
+    }
+
     /// The mouse wheel (`up` away from the player); true when the screen
     /// has something to scroll.
     pub fn wheel(&mut self, up: bool) -> bool {
         match self {
             Screen::Notebook(n) => n.wheel(up),
             Screen::Viewer(v) => v.wheel(up),
+            Screen::Butterfly(o) => o.wheel(up),
             _ => false,
         }
     }

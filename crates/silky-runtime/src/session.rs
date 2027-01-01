@@ -312,6 +312,7 @@ impl Session {
         s.kanoseka_window_sync();
         s.shinsou_window_sync();
         s.haitoku_window_sync();
+        s.bs_window_sync();
         Ok(s)
     }
 
@@ -346,6 +347,7 @@ impl Session {
         self.kanoseka_window_sync();
         self.shinsou_window_sync();
         self.haitoku_window_sync();
+        self.bs_window_sync();
     }
 
     /// Records frames for a GPU compositor ([`crate::canvas::Op`]) instead
@@ -387,6 +389,7 @@ impl Session {
         self.kanoseka_window_sync();
         self.shinsou_window_sync();
         self.haitoku_window_sync();
+        self.bs_window_sync();
         if let Some(language) = st.language.filter(|l| Some(*l) != old.language) {
             self.change_language(language);
         }
@@ -1362,6 +1365,7 @@ impl Session {
             || self.kanoseka_drag(y)
             || self.shinsou_drag(y)
             || self.haitoku_drag(y)
+            || self.bs_drag(y)
         {
             return;
         }
@@ -1410,11 +1414,11 @@ impl Session {
         if self.state == State::Choice
             && self.play.dialog.is_none()
             && self.play.screen.is_none()
-            && (self.rt.mail_select_hover(x, y)
+            && (self.rt.notebook_hover(x, y)
+                || self.rt.mail_select_hover(x, y)
                 || self.rt.search_select_hover(x, y)
                 || self.rt.fill_blank_hover(x, y)
-                || self.rt.case_allocation_hover(x, y)
-                || self.rt.notebook_hover(x, y))
+                || self.rt.case_allocation_hover(x, y))
         {
             self.frame = None;
         }
@@ -1460,44 +1464,54 @@ impl Session {
             self.press_done = true;
             return Ok(());
         }
-        // The search select screen takes its own clicks.
-        if self.search_select_active() {
-            self.press_done = true;
-            self.base = None;
-            self.frame = None;
-            if self.rt.search_select_click(&mut self.vm, x, y) && !self.rt.search_select_up() {
-                self.search_select_done()?;
-            }
-            return Ok(());
-        }
-        // The fill-in-the-blank puzzle takes presses on its keywords and
-        // buttons.
-        if self.fill_blank_active() {
-            self.press_done = true;
-            self.base = None;
-            self.frame = None;
-            if self.rt.fill_blank_press(&mut self.vm, x, y) {
-                self.fill_blank_done()?;
-            }
-            return Ok(());
-        }
-        // The case allocation takes presses on its card and buttons.
-        if self.case_allocation_active() {
-            self.press_done = true;
-            self.base = None;
-            self.frame = None;
-            if self.rt.case_allocation_press(&mut self.vm, x, y) {
-                self.case_allocation_done()?;
-            }
-            return Ok(());
-        }
-        // The notebook takes its own clicks.
+        // The notebook takes its own clicks (including when opened over a
+        // deduction screen).
         if self.notebook_active() {
             self.press_done = true;
             self.base = None;
             self.frame = None;
             if self.rt.notebook_click(x, y) {
                 self.notebook_done()?;
+            }
+            return Ok(());
+        }
+        // The search select screen takes its own clicks.
+        if self.search_select_active() {
+            self.bs_sync_deduction_system();
+            self.press_done = true;
+            self.base = None;
+            self.frame = None;
+            if self.rt.search_select_click(&mut self.vm, x, y) && !self.rt.search_select_up() {
+                self.search_select_done()?;
+            } else if let Some(sys) = self.rt.take_deduction_system() {
+                self.bs_open_deduction_system(sys);
+            }
+            return Ok(());
+        }
+        // The fill-in-the-blank puzzle takes presses on its keywords and
+        // buttons.
+        if self.fill_blank_active() {
+            self.bs_sync_deduction_system();
+            self.press_done = true;
+            self.base = None;
+            self.frame = None;
+            if self.rt.fill_blank_press(&mut self.vm, x, y) {
+                self.fill_blank_done()?;
+            } else if let Some(sys) = self.rt.take_deduction_system() {
+                self.bs_open_deduction_system(sys);
+            }
+            return Ok(());
+        }
+        // The case allocation takes presses on its card and buttons.
+        if self.case_allocation_active() {
+            self.bs_sync_deduction_system();
+            self.press_done = true;
+            self.base = None;
+            self.frame = None;
+            if self.rt.case_allocation_press(&mut self.vm, x, y) {
+                self.case_allocation_done()?;
+            } else if let Some(sys) = self.rt.take_deduction_system() {
+                self.bs_open_deduction_system(sys);
             }
             return Ok(());
         }
@@ -1541,6 +1555,7 @@ impl Session {
         self.kanoseka_drag_start(x, y);
         self.shinsou_drag_start(x, y);
         self.haitoku_drag_start(x, y);
+        self.bs_drag_start(x, y);
         self.press_down(x, y);
         Ok(())
     }
@@ -1740,6 +1755,7 @@ impl Session {
             | self.kanoseka_drag_end()
             | self.shinsou_drag_end()
             | self.haitoku_drag_end()
+            | self.bs_drag_end()
         {
             self.ui.pressed = None;
             return Ok(());
@@ -1963,18 +1979,19 @@ impl Session {
     /// Secondary click: closes a dialog or screen, else does what the
     /// settings say (hide the message window by default).
     pub fn secondary_click(&mut self) -> Result<()> {
-        // The search select screen has no way out but its buttons.
-        if self.search_select_active() || self.fill_blank_active() || self.case_allocation_active()
-        {
-            return Ok(());
-        }
-        // The notebook: closes the picture, then itself.
+        // The notebook: closes the picture, then itself (also when opened
+        // over a deduction screen).
         if self.notebook_active() {
             self.frame = None;
             self.base = None;
             if self.rt.notebook_cancel() {
                 self.notebook_done()?;
             }
+            return Ok(());
+        }
+        // The search select screen has no way out but its buttons.
+        if self.search_select_active() || self.fill_blank_active() || self.case_allocation_active()
+        {
             return Ok(());
         }
         if self.nanairo_close_panel() {
@@ -2035,12 +2052,12 @@ impl Session {
     /// Escape: ends the walk on the map, closes what is up, or on the
     /// mail forward screen does what a secondary click does.
     pub fn escape(&mut self) -> Result<()> {
+        if self.notebook_active() {
+            return self.secondary_click();
+        }
         if self.search_select_active() || self.fill_blank_active() || self.case_allocation_active()
         {
             return Ok(());
-        }
-        if self.notebook_active() {
-            return self.secondary_click();
         }
         if self.nanairo_close_panel() {
             return Ok(());
@@ -2108,13 +2125,6 @@ impl Session {
     /// pointer are on) and nothing else; otherwise they go on, as
     /// [`Session::proceed`].
     pub fn enter(&mut self) -> Result<()> {
-        if self.case_allocation_active() {
-            if self.rt.case_allocation_enter(&mut self.vm) {
-                self.case_allocation_done()?;
-            }
-            self.frame = None;
-            return Ok(());
-        }
         if self.notebook_active() {
             if self.rt.notebook_enter() {
                 self.notebook_done()?;
@@ -2123,18 +2133,34 @@ impl Session {
             self.base = None;
             return Ok(());
         }
+        if self.case_allocation_active() {
+            self.bs_sync_deduction_system();
+            if self.rt.case_allocation_enter(&mut self.vm) {
+                self.case_allocation_done()?;
+            } else if let Some(sys) = self.rt.take_deduction_system() {
+                self.bs_open_deduction_system(sys);
+            }
+            self.frame = None;
+            return Ok(());
+        }
         // The puzzle: Enter clicks the area under the pointer.
         if self.fill_blank_active() {
+            self.bs_sync_deduction_system();
             if self.rt.fill_blank_enter(&mut self.vm) {
                 self.fill_blank_done()?;
+            } else if let Some(sys) = self.rt.take_deduction_system() {
+                self.bs_open_deduction_system(sys);
             }
             self.frame = None;
             return Ok(());
         }
         // The search select screen: Enter clicks the area under the pointer.
         if self.search_select_active() {
+            self.bs_sync_deduction_system();
             if self.rt.search_select_enter(&mut self.vm) && !self.rt.search_select_up() {
                 self.search_select_done()?;
+            } else if let Some(sys) = self.rt.take_deduction_system() {
+                self.bs_open_deduction_system(sys);
             }
             self.frame = None;
             return Ok(());
@@ -2427,9 +2453,14 @@ impl Session {
         self.ui.choice_status.clear();
         self.frame = None;
         self.base = None;
-        // The player had opened it over a message, which is still there.
+        // The player had opened it over a message or a deduction screen,
+        // which is still there.
         if std::mem::take(&mut self.play.notebook_by_hand) {
-            self.state = State::Text;
+            self.state = if self.bs_deduction_up() {
+                State::Choice
+            } else {
+                State::Text
+            };
             return Ok(());
         }
         self.run()
@@ -2825,6 +2856,24 @@ impl Session {
         if let Some(to) = self.nanairo_arrow(key) {
             return Ok(to);
         }
+        if self.play.dialog.is_none() && self.play.screen.is_none() && self.play.veil.is_none() {
+            let at = match self.ui.hover {
+                Some(Button::Kimaten1(id)) => Some(id),
+                _ => None,
+            };
+            if let Some(s) = self.ui.k1.as_mut() {
+                let (changed, to) = s.butterfly_arrow(at, key);
+                if changed {
+                    self.base = None;
+                    self.frame = None;
+                    return Ok(None);
+                }
+                if let Some((x, y)) = to {
+                    self.pointer_move(x, y);
+                    return Ok(Some((x, y)));
+                }
+            }
+        }
         if matches!(self.ui.panel, Some(DoukPanel::Room(_)))
             && self.play.dialog.is_none()
             && self.play.screen.is_none()
@@ -3190,6 +3239,7 @@ impl Session {
     pub(crate) fn can_save_here(&self) -> bool {
         let at_menu = self.state == State::Choice
             && (self.douk_system.is_some()
+                || self.bs_deduction_up()
                 || (self.layout.is_kimaten2()
                     && (!self.ui.actions.is_empty()
                         || self.ui.map.is_some()
@@ -4533,6 +4583,8 @@ impl Session {
         }
         self.shinsou_window_sync();
         self.haitoku_window_sync();
+        self.bs_window_sync();
+        self.bs_sync_deduction_system();
         self.tick_menu_anim();
         self.tick_screen_fx();
         self.tick_window_fx();

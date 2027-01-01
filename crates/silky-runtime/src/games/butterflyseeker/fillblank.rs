@@ -352,6 +352,8 @@ pub struct Outcome {
     pub result: Option<i32>,
     /// A right drop: the screen flashes white.
     pub flash: bool,
+    /// System button pressed (0..=5), handled by the session.
+    pub system: Option<usize>,
 }
 
 impl Outcome {
@@ -360,6 +362,7 @@ impl Outcome {
         self.sound = other.sound.or(self.sound);
         self.result = other.result;
         self.flash |= other.flash;
+        self.system = other.system.or(self.system);
     }
 }
 
@@ -405,6 +408,12 @@ pub struct FillBlank {
     /// [`super::SKIP_FLAG_AT`]) before the screen opened.
     pub skip_enabled: bool,
     pub shown: bool,
+    /// Enabled state of the six system buttons, synced by the session.
+    #[serde(skip)]
+    pub system_enabled: [bool; 6],
+    /// System button pressed (0..=5), taken by the session.
+    #[serde(skip)]
+    pub pending_system: Option<usize>,
     /// Milliseconds since a right drop began its white flash.
     #[serde(skip)]
     pub flash: Option<u64>,
@@ -483,6 +492,8 @@ impl FillBlank {
             current,
             skip_enabled: false,
             shown: false,
+            system_enabled: [true, true, true, true, true, true],
+            pending_system: None,
             flash: None,
             clock: 0,
             ending: None,
@@ -1011,6 +1022,11 @@ impl FillBlank {
                 result: Some(2),
                 ..Outcome::default()
             }),
+            Target::System(i) if self.system_enabled[i] => Some(Outcome {
+                sound: Some(super::search::SOUND_CLICK),
+                system: Some(i),
+                ..Outcome::default()
+            }),
             _ => None,
         }
     }
@@ -1457,7 +1473,14 @@ impl FillBlank {
         }
         let system = assets.image(SYSTEM_SHEET)?;
         for i in 0..SYSTEM_COUNT {
-            let l = u32::from(self.hover == Some(Target::System(i)));
+            let l = match (
+                self.system_enabled[i],
+                self.hover == Some(Target::System(i)),
+            ) {
+                (false, _) => 3,
+                (true, true) => 1,
+                _ => 0,
+            };
             let sx = if i == 5 { 440 } else { 55 * i as u32 };
             let src = (sx, SYSTEM_SIZE.1 * l, SYSTEM_SIZE.0, SYSTEM_SIZE.1);
             let r = system_rect(i);

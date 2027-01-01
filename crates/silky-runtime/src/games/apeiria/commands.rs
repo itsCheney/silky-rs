@@ -1026,7 +1026,7 @@ impl Runtime {
     /// `Game.13` sub 2: the changes come in over their time, those of the
     /// side slots sliding (see [`super::slide`]). `None` when nothing
     /// slides: the common crossfade.
-    fn apeiria_show_characters(&mut self) -> Option<silky_vm::Result<Flow>> {
+    pub(crate) fn apeiria_show_characters(&mut self) -> Option<silky_vm::Result<Flow>> {
         let flash = self.play.character_flash.take();
         let before = self.play.characters_before.take()?;
         // Under the screen fade's cover nothing moves.

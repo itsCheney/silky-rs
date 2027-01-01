@@ -159,6 +159,12 @@ pub struct CaseAllocation {
     pub shown: bool,
     /// The slot each card waits in.
     pub slot_of: [usize; 8],
+    /// Enabled state of the six system buttons, synced by the session.
+    #[serde(skip)]
+    pub system_enabled: [bool; 6],
+    /// System button pressed (0..=5), taken by the session.
+    #[serde(skip)]
+    pub pending_system: Option<usize>,
     #[serde(skip)]
     pub drag: Option<Drag>,
     #[serde(skip)]
@@ -172,6 +178,7 @@ impl CaseAllocation {
         let mut s = Self {
             shown: true,
             slot_of: draw_slots(SLOT_SEED),
+            system_enabled: [true, true, true, true, true, bytes(800) != 0],
             ..Self::default()
         };
         for i in 0..COUNT {
@@ -338,6 +345,11 @@ impl CaseAllocation {
             Target::Skip if self.skip_enabled => Some(Outcome {
                 sound: Some(SOUND_RIGHT),
                 result: Some(2),
+                ..Outcome::default()
+            }),
+            Target::System(i) if self.system_enabled[i] => Some(Outcome {
+                sound: Some(super::search::SOUND_CLICK),
+                system: Some(i),
                 ..Outcome::default()
             }),
             _ => None,
@@ -557,7 +569,14 @@ impl CaseAllocation {
         }
         let system = assets.image(SYSTEM_SHEET)?;
         for i in 0..SYSTEM_COUNT {
-            let l = u32::from(self.hover == Some(Target::System(i)));
+            let l = match (
+                self.system_enabled[i],
+                self.hover == Some(Target::System(i)),
+            ) {
+                (false, _) => 3,
+                (true, true) => 1,
+                _ => 0,
+            };
             let sx = if i == 5 { 440 } else { 55 * i as u32 };
             let src = (sx, SYSTEM_SIZE.1 * l, SYSTEM_SIZE.0, SYSTEM_SIZE.1);
             let r = system_rect(i);

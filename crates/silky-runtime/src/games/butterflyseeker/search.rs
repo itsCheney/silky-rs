@@ -117,6 +117,54 @@ pub struct Finish {
     pub writes: Vec<(usize, u8)>,
 }
 
+/// Per-bubble scale pulse (`CCloudUserAnime`): gently stretches and squashes
+/// each option bubble around its centre over a 4-phase cycle.
+#[derive(Debug, Clone, PartialEq)]
+struct CloudPulse {
+    phase_len: u32,
+    frame: u32,
+    phase: u8,
+    scale_x: f32,
+    scale_y: f32,
+    init_step: f32,
+    cur_step: f32,
+}
+
+impl CloudPulse {
+    fn new(index: usize) -> Self {
+        let phase_len = 24 + ((index as u32 * 3) % 8);
+        let init_step = (((index as u32 * 733) % 3000) + 1000) as f32 / 5_000_000.0;
+        Self {
+            phase_len,
+            frame: 0,
+            phase: 0,
+            scale_x: 1.0,
+            scale_y: 1.0,
+            init_step,
+            cur_step: init_step,
+        }
+    }
+
+    fn step_frame(&mut self) {
+        self.cur_step /= 1.01;
+        if self.phase == 0 || self.phase == 3 {
+            self.scale_x += self.cur_step;
+            self.scale_y -= self.cur_step;
+        } else {
+            self.scale_x -= self.cur_step;
+            self.scale_y += self.cur_step;
+        }
+        self.frame += 1;
+        if self.frame >= self.phase_len {
+            self.phase = (self.phase + 1) & 3;
+            self.frame = 0;
+            if self.phase == 1 || self.phase == 3 {
+                self.cur_step = self.init_step;
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct SearchSelect {
@@ -139,9 +187,19 @@ pub struct SearchSelect {
     pub shown: bool,
     /// The notebook button works: byte 800 is not zero.
     pub notebook_on: bool,
+    /// Enabled state of the six system buttons (config, sound, backlog,
+    /// save, load, notebook), synced by the session.
+    #[serde(skip)]
+    pub system_enabled: [bool; 6],
+    /// System button pressed (0..=5), taken by the session.
+    #[serde(skip)]
+    pub pending_system: Option<usize>,
     /// Milliseconds since the screen came up.
     #[serde(skip)]
     pub age: u64,
+    /// Millisecond remainder for 16 ms pulse steps.
+    #[serde(skip)]
+    pulse_rem: u64,
     /// A sound the last click made that is not the end's.
     #[serde(skip)]
     pub pending_sound: Option<&'static str>,
@@ -178,6 +236,7 @@ impl SearchSelect {
             .map(|o| o.number)
             .filter(|&n| (0..SLOTS as i32).contains(&n) && bytes(RIGHT_AT + n as usize) == 1)
             .collect();
+        let notebook_on = bytes(800) != 0;
         let s = Self {
             question: question.to_string(),
             options,
@@ -188,8 +247,11 @@ impl SearchSelect {
             count: count.min(MAX_COUNT),
             skip_enabled: false,
             shown: true,
-            notebook_on: bytes(800) != 0,
+            notebook_on,
+            system_enabled: [true, true, true, true, true, notebook_on],
+            pending_system: None,
             age: 0,
+            pulse_rem: 0,
             pending_sound: None,
             hover: None,
         };
@@ -218,14 +280,31 @@ impl SearchSelect {
         }
     }
 
-    /// Steps the clock of the fade-in.
+    /// Steps the clock of the fade-in and bubble pulse.
     pub fn advance(&mut self, ms: u64) {
         self.age = self.age.saturating_add(ms);
+        if self.ready() {
+            self.pulse_rem = self.pulse_rem.saturating_add(ms);
+        }
     }
 
     /// The layers have faded in and the screen takes input.
     pub fn ready(&self) -> bool {
         self.age >= FADE_MS
+    }
+
+    /// Current `(scale_x, scale_y)` for option bubble `k` from `CCloudUserAnime`.
+    fn bubble_scale(&self, k: usize) -> (f32, f32) {
+        let frames = (self.pulse_rem / 16) as u32;
+        if frames == 0 {
+            return (1.0, 1.0);
+        }
+        let mut p = CloudPulse::new(k);
+        let cycle = p.phase_len * 4;
+        for _ in 0..(frames % cycle) {
+            p.step_frame();
+        }
+        (p.scale_x, p.scale_y)
     }
 
     /// The evaluation: the bytes it writes and whether the picks are the
@@ -282,6 +361,14 @@ impl SearchSelect {
                 sound: SOUND_RIGHT,
                 writes: Vec::new(),
             }),
+            SYSTEM_AREA..=0xf05 => {
+                let idx = (id - SYSTEM_AREA) as usize;
+                if self.system_enabled[idx] {
+                    self.pending_sound = Some(SOUND_CLICK);
+                    self.pending_system = Some(idx);
+                }
+                None
+            }
             0.. if (id as usize) < self.options.len() => {
                 let n = self.options[id as usize].number;
                 if !self.toggle(n) {
@@ -477,14 +564,29 @@ impl SearchSelect {
             let (x, y) = self.place(o);
             let class = bubble_class(o);
             let (bx, w, h, text_top) = CLASSES[class];
-            canvas.draw_part(
-                &sheet,
-                (bx, h as u32 * state, w as u32, h as u32),
-                x,
-                y,
-                false,
-                a,
-            );
+            let (sx, sy) = self.bubble_scale(k);
+            if (sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6 {
+                canvas.draw_part(
+                    &sheet,
+                    (bx, h as u32 * state, w as u32, h as u32),
+                    x,
+                    y,
+                    false,
+                    a,
+                );
+            } else {
+                let cx = x as f32 + w as f32 * 0.5;
+                let cy = y as f32 + h as f32 * 0.5;
+                let hw = w as f32 * 0.5 * sx;
+                let hh = h as f32 * 0.5 * sy;
+                canvas.draw_sprite(
+                    Some(&sheet),
+                    (bx, h as u32 * state, w as u32, h as u32),
+                    [[cx - hw, cy - hh], [cx + hw, cy - hh], [cx - hw, cy + hh]],
+                    [255, 255, 255, a],
+                    false,
+                );
+            }
             if let Some(t) = text {
                 let cells = label_cells(&o.label);
                 // One line is centred by its length; longer text wraps in
@@ -534,7 +636,7 @@ impl SearchSelect {
         }
         let system = assets.image(SYSTEM_SHEET)?;
         for i in 0..6 {
-            let on = i != 5 || self.notebook_on;
+            let on = self.system_enabled[i] && (i != 5 || self.notebook_on);
             let st = look(SYSTEM_AREA + i as i32, on);
             let sx = if i == 5 { 440 } else { 55 * i as u32 };
             let (x, y, w, h) = system_rect(i);
@@ -757,5 +859,27 @@ mod tests {
         assert_eq!(s.selected, vec![0]);
         assert_eq!(s.click_at(1150, 660).unwrap().result, 1);
         assert_eq!(s.click_at(5, 5), None);
+    }
+
+    #[test]
+    fn system_buttons_respect_gray_rules() {
+        let mut s = open(&[(0, 1)], 3);
+        assert_eq!(s.click(SYSTEM_AREA), None);
+        assert_eq!(s.pending_system, Some(0));
+        assert_eq!(s.pending_sound, Some(SOUND_CLICK));
+        s.pending_system = None;
+        s.system_enabled[3] = false;
+        assert_eq!(s.click(SYSTEM_AREA + 3), None);
+        assert_eq!(s.pending_system, None);
+    }
+
+    #[test]
+    fn bubble_pulse_oscillates_around_unit_scale() {
+        let mut s = open(&[(0, 1)], 3);
+        assert_eq!(s.bubble_scale(0), (1.0, 1.0));
+        s.advance(160);
+        let (sx, sy) = s.bubble_scale(0);
+        assert!(sx > 1.0 && sy < 1.0);
+        assert!((sx - 1.0).abs() < 0.05 && (sy - 1.0).abs() < 0.05);
     }
 }

@@ -181,10 +181,12 @@ impl Session {
         Ok(canvas)
     }
 
-    /// The notebook button: the notebook opens over the message, which is
-    /// there again when it closes.
+    /// The notebook button: the notebook opens over the message or a deduction
+    /// screen, which is there again when it closes.
     pub(crate) fn family_notebook(&mut self) {
-        if self.state != State::Text || !self.family_gate(false).notebook {
+        if !(self.state == State::Text || self.bs_deduction_up())
+            || !self.family_gate(false).notebook
+        {
             return;
         }
         if self.play.screen.is_some() {
@@ -272,5 +274,142 @@ impl Session {
             }
         }
         Ok(canvas)
+    }
+
+    /// Syncs the message window vertical shift from `/Config/MesWnd/Pos`.
+    pub(crate) fn bs_window_sync(&mut self) {
+        if !self.rt.assets.game().title.is_butterfly() {
+            return;
+        }
+        let top = super::super::window::TOP;
+        let highest = super::super::window::HIGHEST_TOP;
+        let shift = self
+            .rt
+            .system
+            .settings
+            .window_top
+            .map_or(0, |t| t.clamp(highest, top) - top);
+        if self.ui.window.shift != shift || self.renderer.kanoseka_shift != shift {
+            self.ui.window.shift = shift;
+            self.renderer.kanoseka_shift = shift;
+            self.base = None;
+            self.frame = None;
+        }
+    }
+
+    /// Starts dragging the message window when `/Config/MesWnd/IsMove` is 0
+    /// (`!fixed_window`).
+    pub(crate) fn bs_drag_start(&mut self, x: i32, y: i32) {
+        if !self.rt.assets.game().title.is_butterfly()
+            || self.rt.system.settings.fixed_window
+            || self.ui.window_hidden
+            || self.play.screen.is_some()
+            || self.play.dialog.is_some()
+            || self.state != State::Text
+        {
+            return;
+        }
+        if super::super::window::on_window(&self.ui, x, y)
+            && !matches!(self.hit(x, y), Some(Button::Bar(_)))
+        {
+            self.ui.window.drag = Some((y, self.ui.window.shift, false));
+        }
+    }
+
+    /// Moves the message window while held; returns whether it is dragging.
+    pub(crate) fn bs_drag(&mut self, y: i32) -> bool {
+        if !self.rt.assets.game().title.is_butterfly() {
+            return false;
+        }
+        let Some((press_y, from, moved)) = self.ui.window.drag else {
+            return false;
+        };
+        let shift = super::super::window::dragged(press_y, from, y);
+        if shift != self.ui.window.shift {
+            self.ui.window.drag = Some((press_y, from, true));
+            self.rt.system.settings.window_top = Some(super::super::window::TOP + shift);
+            self.bs_window_sync();
+            return true;
+        }
+        moved
+    }
+
+    /// Finishes dragging the message window and persists its position if moved.
+    pub(crate) fn bs_drag_end(&mut self) -> bool {
+        if !self.rt.assets.game().title.is_butterfly() {
+            return false;
+        }
+        let Some((_, _, moved)) = self.ui.window.drag.take() else {
+            return false;
+        };
+        if moved {
+            self.rt.system_changed = true;
+            self.flush_system();
+        }
+        moved
+    }
+
+    /// Whether a ButterflySeeker deduction screen (search select, fill-in-the-blank,
+    /// or case allocation) is currently open.
+    pub(crate) fn bs_deduction_up(&self) -> bool {
+        self.rt.search_select_up() || self.rt.fill_blank_up() || self.rt.case_allocation_up()
+    }
+
+    /// Whether save/load are locked by the replay or system lock flags (`h[69]`, `h[71]`).
+    pub(crate) fn bs_replay_locked(&self) -> bool {
+        self.vm.var_h(69).int() != 0 || self.vm.var_h(71).int() != 0
+    }
+
+    /// Syncs the six system buttons' enabled flags on whichever ButterflySeeker
+    /// deduction screen is up (0 config, 1 sound, 2 backlog, 3 save, 4 load,
+    /// 5 notebook).
+    pub(crate) fn bs_sync_deduction_system(&mut self) {
+        if !self.bs_deduction_up() {
+            return;
+        }
+        let locked = self.bs_replay_locked();
+        let enabled = [
+            true,
+            true,
+            !self.log.is_empty(),
+            !locked && self.saves.is_some(),
+            !locked && self.ui.has_saves,
+            self.vm.var_b(800) != 0,
+        ];
+        if let Some(s) = &mut self.rt.scene.search_select {
+            if s.system_enabled != enabled {
+                s.system_enabled = enabled;
+                s.notebook_on = enabled[5];
+                self.base = None;
+                self.frame = None;
+            }
+        }
+        if let Some(s) = &mut self.rt.scene.fill_blank {
+            if s.system_enabled != enabled {
+                s.system_enabled = enabled;
+                self.base = None;
+                self.frame = None;
+            }
+        }
+        if let Some(s) = &mut self.rt.scene.case_allocation {
+            if s.system_enabled != enabled {
+                s.system_enabled = enabled;
+                self.base = None;
+                self.frame = None;
+            }
+        }
+    }
+
+    /// Opens the system screen for button `index` (0..=5) on a deduction screen.
+    pub(crate) fn bs_open_deduction_system(&mut self, index: usize) {
+        match index {
+            0 => self.family_open(Page::Config),
+            1 => self.family_open(Page::Sound),
+            2 => self.family_backlog(false),
+            3 => self.family_open(Page::Save),
+            4 => self.family_open(Page::Load),
+            5 => self.family_notebook(),
+            _ => {}
+        }
     }
 }

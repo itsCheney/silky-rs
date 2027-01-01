@@ -35,7 +35,6 @@ silky-run snap <game folder> --xml /Config/Movie/Play=0 --lines 9999 --path 0,1,
 ## Not done yet
 
 - Its own save, load, settings and backlog screens: the buttons do nothing. Quick save and the auto save points work.
-- The mouse wheel and arrow keys in the extras, as in the first game.
 - The slides are not shortened when `/Config/DisplayEffect/Speed` is 1.
 - The extras, the find puzzle's look, the third search select and the choice page bars are not compared on screen.
 

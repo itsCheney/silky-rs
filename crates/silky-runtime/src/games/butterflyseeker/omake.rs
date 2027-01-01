@@ -593,6 +593,394 @@ impl Omake {
         });
     }
 
+    /// The previous picture that is seen, in this entry or the ones before it;
+    /// the grid comes back when there is none.
+    fn prev_picture(&mut self) {
+        let Some(Viewer::Full { entry, shown }) = self.viewer else {
+            return;
+        };
+        let prev = (0..shown)
+            .rev()
+            .find(|&i| is_seen(self.book, &self.saved.seen, i));
+        self.viewer = Some(match prev {
+            Some(i) => Viewer::Full {
+                entry: self
+                    .book
+                    .entries
+                    .iter()
+                    .rposition(|e| e.0 <= i)
+                    .unwrap_or(entry),
+                shown: i,
+            },
+            None => Viewer::Grid {
+                entry,
+                page: (shown - self.book.entries[entry].0) / GRID_CELLS,
+            },
+        });
+    }
+
+    /// Mouse wheel (`up` = scroll up / previous page / previous picture).
+    /// Returns whether the screen changed.
+    pub fn wheel(&mut self, up: bool) -> bool {
+        match self.viewer {
+            Some(Viewer::Full { .. }) => {
+                if up {
+                    self.prev_picture();
+                } else {
+                    self.next_picture();
+                }
+                return true;
+            }
+            Some(Viewer::Grid { entry, page }) => {
+                let pages = self.grid_pages(entry);
+                let next = if up {
+                    page.saturating_sub(1)
+                } else {
+                    (page + 1).min(pages.saturating_sub(1))
+                };
+                if next != page {
+                    self.viewer = Some(Viewer::Grid { entry, page: next });
+                    return true;
+                }
+                return false;
+            }
+            None => {}
+        }
+        match self.mode {
+            0 => {
+                let next = if up {
+                    self.page.saturating_sub(1)
+                } else {
+                    (self.page + 1).min(self.book.cg_pages.saturating_sub(1))
+                };
+                if next != self.page {
+                    self.page = next;
+                    return true;
+                }
+                false
+            }
+            1 => {
+                let next = if up {
+                    self.scene_page.saturating_sub(1)
+                } else {
+                    (self.scene_page + 1).min(self.book.scene_look.pages.saturating_sub(1))
+                };
+                if next != self.scene_page {
+                    self.scene_page = next;
+                    return true;
+                }
+                false
+            }
+            2 => {
+                let next = if up {
+                    self.scroll.saturating_sub(1)
+                } else {
+                    (self.scroll + 1).min(self.scroll_max())
+                };
+                if next != self.scroll {
+                    self.scroll = next;
+                    return true;
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    /// Centre of area `id` in screen pixels, for warping the pointer on arrow keys.
+    pub fn centre(&self, id: i32) -> Option<(i32, i32)> {
+        match self.viewer {
+            Some(Viewer::Full { .. }) => return None,
+            Some(Viewer::Grid { entry, page }) => {
+                if id == BACK {
+                    return Some((1165 + 24, 658 + 24));
+                }
+                if id == PREV && self.grid_pages(entry) > 1 {
+                    return Some((442 + 44, 600 + 34));
+                }
+                if id == NEXT && self.grid_pages(entry) > 1 {
+                    return Some((753 + 44, 600 + 34));
+                }
+                let n = self.grid_count(entry, page);
+                let idx = usize::try_from(id).ok()?;
+                if idx < n {
+                    let (x0, y0) = Self::grid_origin(n);
+                    let cx = x0 + 240 * (idx % 4) as i32 + 116;
+                    let cy = y0 + 140 * (idx / 4) as i32 + 66;
+                    return Some((cx, cy));
+                }
+                return None;
+            }
+            None => {}
+        }
+        self.areas[self.mode]
+            .iter()
+            .find(|a| a.id == id)
+            .map(|a| ((a.left + a.right) / 2, (a.top + a.bottom) / 2))
+    }
+
+    /// Arrow key navigation matching the executable's handlers.
+    /// In full-screen CG view, Left/Right steps pictures directly and returns
+    /// `(true, None)`. Otherwise returns `(false, target_id)`.
+    pub fn arrow(
+        &mut self,
+        at: Option<i32>,
+        key: crate::games::apeiria::keys::Arrow,
+    ) -> (bool, Option<i32>) {
+        use crate::games::apeiria::keys::Arrow;
+        if matches!(self.viewer, Some(Viewer::Full { .. })) {
+            return match key {
+                Arrow::Left => {
+                    self.prev_picture();
+                    (true, None)
+                }
+                Arrow::Right => {
+                    self.next_picture();
+                    (true, None)
+                }
+                Arrow::Up | Arrow::Down => (false, None),
+            };
+        }
+        if let Some(Viewer::Grid { entry, page }) = self.viewer {
+            let n = self.grid_count(entry, page) as i32;
+            let has_pages = self.grid_pages(entry) > 1;
+            let target = match at {
+                None => Some(0),
+                Some(id @ 0..=11) => match key {
+                    Arrow::Up => {
+                        if id >= 4 {
+                            Some(id - 4)
+                        } else if has_pages {
+                            Some(PREV)
+                        } else {
+                            Some(BACK)
+                        }
+                    }
+                    Arrow::Down => {
+                        if id + 4 < n {
+                            Some(id + 4)
+                        } else if has_pages {
+                            Some(PREV)
+                        } else {
+                            Some(BACK)
+                        }
+                    }
+                    Arrow::Left => Some(if id % 4 == 0 {
+                        ((id / 4) * 4 + 3).min(n - 1)
+                    } else {
+                        id - 1
+                    }),
+                    Arrow::Right => Some(if id % 4 == 3 || id + 1 >= n {
+                        (id / 4) * 4
+                    } else {
+                        id + 1
+                    }),
+                },
+                Some(PREV) => match key {
+                    Arrow::Up | Arrow::Down => Some(0),
+                    Arrow::Left => Some(BACK),
+                    Arrow::Right => Some(NEXT),
+                },
+                Some(NEXT) => match key {
+                    Arrow::Up | Arrow::Down => Some(0),
+                    Arrow::Left => Some(PREV),
+                    Arrow::Right => Some(BACK),
+                },
+                Some(BACK) => match key {
+                    Arrow::Up | Arrow::Down => Some(0),
+                    Arrow::Left => Some(if has_pages { NEXT } else { 0 }),
+                    Arrow::Right => Some(if has_pages { PREV } else { 0 }),
+                },
+                _ => Some(0),
+            };
+            return (false, target);
+        }
+        let open_tabs: Vec<i32> = (0..self.book.modes)
+            .filter(|&k| self.tab_open(k))
+            .map(|k| 0xa00 + k as i32)
+            .collect();
+        let first_tab = open_tabs.first().copied();
+        let last_tab = open_tabs.last().copied();
+        let tab_step = |cur: i32, dir: i32| -> Option<i32> {
+            let pos = open_tabs.iter().position(|&t| t == cur)?;
+            let next = (pos as isize + dir as isize).rem_euclid(open_tabs.len() as isize) as usize;
+            Some(open_tabs[next])
+        };
+        let target = match self.mode {
+            0 => {
+                let pages = self.book.cg_pages as i32;
+                let last_page_btn = 0x200 + pages - 1;
+                match at {
+                    None => Some(0),
+                    Some(id @ 0..=11) => match key {
+                        Arrow::Up => Some(if id >= 4 { id - 4 } else { PREV }),
+                        Arrow::Down => Some(if id < 8 { id + 4 } else { PREV }),
+                        Arrow::Left => {
+                            if id % 4 == 0 {
+                                if id >= 8 { last_tab } else { first_tab }.or(Some(id + 3))
+                            } else {
+                                Some(id - 1)
+                            }
+                        }
+                        Arrow::Right => Some(if id % 4 == 3 { id - 3 } else { id + 1 }),
+                    },
+                    Some(id @ 0xa00..=0xa03) => match key {
+                        Arrow::Up => tab_step(id, -1),
+                        Arrow::Down => tab_step(id, 1),
+                        Arrow::Right => Some(0),
+                        Arrow::Left => Some(BACK),
+                    },
+                    Some(PREV) => match key {
+                        Arrow::Up => Some(8),
+                        Arrow::Down => Some(0),
+                        Arrow::Left => last_tab.or(Some(BACK)),
+                        Arrow::Right => Some(0x200),
+                    },
+                    Some(id @ 0x200..=0x206) => match key {
+                        Arrow::Up => Some(8),
+                        Arrow::Down => Some(0),
+                        Arrow::Left => Some(if id == 0x200 { PREV } else { id - 1 }),
+                        Arrow::Right => Some(if id >= last_page_btn { NEXT } else { id + 1 }),
+                    },
+                    Some(NEXT) => match key {
+                        Arrow::Up => Some(11),
+                        Arrow::Down => Some(3),
+                        Arrow::Left => Some(last_page_btn),
+                        Arrow::Right => Some(BACK),
+                    },
+                    Some(BACK) => match key {
+                        Arrow::Up => Some(11),
+                        Arrow::Down => Some(3),
+                        Arrow::Left => Some(NEXT),
+                        Arrow::Right => first_tab.or(Some(PREV)),
+                    },
+                    _ => Some(0),
+                }
+            }
+            1 => {
+                let pages = self.book.scene_look.pages as i32;
+                let last_page_btn = 0x200 + pages - 1;
+                match at {
+                    None => Some(0),
+                    Some(id @ 0..=3) => match key {
+                        Arrow::Up => Some(if id >= 2 { id - 2 } else { PREV }),
+                        Arrow::Down => Some(if id < 2 { id + 2 } else { PREV }),
+                        Arrow::Left => {
+                            if id % 2 == 0 {
+                                if id >= 2 { last_tab } else { first_tab }.or(Some(id + 1))
+                            } else {
+                                Some(id - 1)
+                            }
+                        }
+                        Arrow::Right => Some(if id % 2 == 1 { id - 1 } else { id + 1 }),
+                    },
+                    Some(id @ 0xa00..=0xa03) => match key {
+                        Arrow::Up => tab_step(id, -1),
+                        Arrow::Down => tab_step(id, 1),
+                        Arrow::Right => Some(0),
+                        Arrow::Left => Some(BACK),
+                    },
+                    Some(PREV) => match key {
+                        Arrow::Up => Some(2),
+                        Arrow::Down => Some(0),
+                        Arrow::Left => last_tab.or(Some(BACK)),
+                        Arrow::Right => Some(if pages > 1 { 0x200 } else { NEXT }),
+                    },
+                    Some(id @ 0x200..=0x201) => match key {
+                        Arrow::Up => Some(2),
+                        Arrow::Down => Some(0),
+                        Arrow::Left => Some(if id == 0x200 { PREV } else { id - 1 }),
+                        Arrow::Right => Some(if id >= last_page_btn { NEXT } else { id + 1 }),
+                    },
+                    Some(NEXT) => match key {
+                        Arrow::Up => Some(3),
+                        Arrow::Down => Some(1),
+                        Arrow::Left => Some(if pages > 1 { last_page_btn } else { PREV }),
+                        Arrow::Right => Some(BACK),
+                    },
+                    Some(BACK) => match key {
+                        Arrow::Up => Some(3),
+                        Arrow::Down => Some(1),
+                        Arrow::Left => Some(NEXT),
+                        Arrow::Right => first_tab.or(Some(PREV)),
+                    },
+                    _ => Some(0),
+                }
+            }
+            2 => match at {
+                None => Some(if key == Arrow::Up { PREV } else { 0 }),
+                Some(id @ 0..=7) => match key {
+                    Arrow::Up => Some(if id > 0 { id - 1 } else { PREV }),
+                    Arrow::Down => Some(if id < 7 { id + 1 } else { NEXT }),
+                    Arrow::Left => first_tab.or(Some(BACK)),
+                    Arrow::Right => Some(PREV),
+                },
+                Some(id @ 0xa00..=0xa03) => match key {
+                    Arrow::Up => tab_step(id, -1),
+                    Arrow::Down => tab_step(id, 1),
+                    Arrow::Right => Some(0),
+                    Arrow::Left => Some(BACK),
+                },
+                Some(PREV) => match key {
+                    Arrow::Up => Some(BACK),
+                    Arrow::Down => Some(NEXT),
+                    Arrow::Left => Some(0),
+                    Arrow::Right => Some(BACK),
+                },
+                Some(NEXT) => match key {
+                    Arrow::Up => Some(PREV),
+                    Arrow::Down => Some(BACK),
+                    Arrow::Left => Some(7),
+                    Arrow::Right => Some(BACK),
+                },
+                Some(BACK) => match key {
+                    Arrow::Up => Some(NEXT),
+                    Arrow::Down => Some(0),
+                    Arrow::Left => Some(NEXT),
+                    Arrow::Right => first_tab.or(Some(0)),
+                },
+                _ => Some(0),
+            },
+            _ => match at {
+                None => Some(0),
+                Some(id @ 0..=8) => match key {
+                    Arrow::Up => Some(if id >= 2 { id - 2 } else { BACK }),
+                    Arrow::Down => Some(if id + 2 < ENDINGS as i32 {
+                        id + 2
+                    } else {
+                        BACK
+                    }),
+                    Arrow::Left => {
+                        if id % 2 == 0 {
+                            first_tab.or(Some(BACK))
+                        } else {
+                            Some(id - 1)
+                        }
+                    }
+                    Arrow::Right => Some(if id % 2 == 1 || id + 1 >= ENDINGS as i32 {
+                        BACK
+                    } else {
+                        id + 1
+                    }),
+                },
+                Some(id @ 0xa00..=0xa03) => match key {
+                    Arrow::Up => tab_step(id, -1),
+                    Arrow::Down => tab_step(id, 1),
+                    Arrow::Right => Some(0),
+                    Arrow::Left => Some(BACK),
+                },
+                Some(BACK) => match key {
+                    Arrow::Up => Some((ENDINGS - 1) as i32),
+                    Arrow::Down => Some(0),
+                    Arrow::Left => Some((ENDINGS - 1) as i32),
+                    Arrow::Right => first_tab.or(Some(0)),
+                },
+                _ => Some(0),
+            },
+        };
+        (false, target)
+    }
+
     fn click_music(&mut self, id: i32) {
         match id {
             0..=7 => {
@@ -1508,5 +1896,38 @@ mod tests {
         assert!(views.contains(&1) && views.contains(&2));
         assert_eq!(o.view(), 0);
         assert_eq!(o.auto_pick(), Some(BACK));
+    }
+
+    #[test]
+    fn wheel_and_arrow_navigation() {
+        use crate::games::apeiria::keys::Arrow;
+        let mut o = screen(0);
+        assert!(o.wheel(false));
+        assert_eq!(o.page, 1);
+        assert!(o.wheel(true));
+        assert_eq!(o.page, 0);
+        assert!(!o.wheel(true));
+        assert_eq!(o.arrow(None, Arrow::Right), (false, Some(0)));
+        assert_eq!(o.arrow(Some(0), Arrow::Down), (false, Some(4)));
+        assert_eq!(o.arrow(Some(0), Arrow::Left), (false, Some(0xa01)));
+
+        // Music mode wheel scrolls the track list.
+        let mut m = screen(2);
+        assert!(m.wheel(false));
+        assert_eq!(m.scroll, 1);
+        assert!(m.wheel(true));
+        assert_eq!(m.scroll, 0);
+        assert_eq!(m.arrow(None, Arrow::Up), (false, Some(PREV)));
+        assert_eq!(m.arrow(Some(0), Arrow::Down), (false, Some(1)));
+
+        // Full-screen CG view: wheel and Left/Right step through seen pictures.
+        let mut v = screen(0);
+        v.click(0); // open grid
+        v.click(0); // open first picture full screen
+        let first = v.viewer;
+        assert!(v.wheel(false));
+        assert_ne!(v.viewer, first);
+        assert_eq!(v.arrow(None, Arrow::Left), (true, None));
+        assert_eq!(v.viewer, first);
     }
 }
