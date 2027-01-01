@@ -4,19 +4,19 @@
 
 Silky's SAKURA，2020 年，日文版。运行时通过目录中的 `haitoku.exe` 识别游戏：2,155,008 字节，版本 1.0.0.0，Visual Studio 2013 于 2020-01-30 08:46:58 UTC 链接，SHA-256 `cf99b72a0cf35eaabc9eddb1b7f2a21d75af21320722bca7dda14ca02318f986`。引擎配置：[engine-2017](../builds/README.zh-CN.md#engine-2017)。
 
-六条完整路线已在无界面模式下从头跑到结局并返回标题，无未处理的 `Game` 调用。在 Wine 下录制了原版从启动到前四章（`hi0101.mes` 至 `hi0105.mes`，含返回值共 3,336 次调用）的调用记录，与 `silky-run snap` 相比仅在五处音效等待循环上存在预期差异。
+六条完整路线已在无界面模式下从头跑到结局并返回标题，无未处理的 `Game` 调用。在 Wine 下录制了原版从启动经前七章并越过首个选项（`hi0101.mes` 至 `hi0108.mes`，含返回值共 12,658 次调用，比对 6,188 次非消息调用）的调用记录，与 `silky-run snap` 相比仅在音效等待循环与随机脚步音效上存在预期差异。
 
 ## 可用部分
 
 未注明已对照的项目尚未与原版逐项比对。
 
 - 全部 299 个脚本和 1,192 张 AKB 图像均可正常解码（`silky-tool check` 通过）。
-- 标题菜单（`Game.18`，`Title_p.akb` 与 `title.area`）及鉴赏子菜单（`title2.area`），已与 Wine 原版截图逐像素对照。
-- 剧情文字、背景、立绘（`Game.13`）、头像（`Game.12`）、说话人姓名（`Game.15`）、语音和音乐。
-- 消息窗口（`message_p.akb`）、说话人位置、文字排版、14 个按钮和初始默认设置，已与 Wine 截图对照。
-- 存档、读档、回想和设置（使用运行时通用界面），以及自动存档（`Game.17`）和 `Save` 脚本记录。
-- 鉴赏四页（`Game.30` 至 `33`）：CG 模式（87 组、669 张）、场景模式（73 个场景）、音乐模式（9 首）和场景收藏（`CRecSceneMode`），支持顶部标签切换与全屏 CG 浏览。
-- 片尾制作人员名单（`Game.34`，`staff_p.akb`，85 秒滚动，支持 Esc 或右键跳过）。
+- 标题菜单（`Game.18`，`Title_p.akb` 与 `title.area`）及鉴赏子菜单（`Title_select_BG.akb`、`Title_select_p.akb`、`title2.area`），已与 Wine 原版截图逐像素对照。
+- 剧情文字、背景、立绘（`Game.13`）、头像（`Game.12`，`MesFace` 按角色裁剪偏移于 `(0, 440)` 0.5 倍缩放）、说话人姓名（`Game.15`）、语音和音乐。
+- 消息窗口（`message_p.akb`、`mes.area`）、说话人位置、文字排版、带悬停/按下/激活态与提示文字的 14 个交互按钮、录制指示灯和初始默认设置，已与 Wine 截图对照。
+- 专属系统与声音设置画面（`CONFIG1.AREA`/`CONFIG2.AREA`、`System_BG/p`、`Sound_BG/p`，含 4 组角色语音滑条）、专属存档/读档画面（`SAVE_LOAD_00.AREA`、`Save_BG/p`、`Load_BG/p`，13 页 × 10 槽）、专属回想画面（`BACKLOG.AREA`、`LOG_BG/p`，4 行语音回放与跳转），以及自动存档（`Game.17`）和 `Save` 脚本记录。
+- 鉴赏四页（`Game.30` 至 `33`）：CG 模式（87 组、669 张，并在 `Game.14` 展示 CG 时自动解锁）、场景模式（73 个场景）、音乐模式（9 首，含音量滑条）和场景收藏（`CRecSceneMode`，80 槽位，由消息栏按钮与 `Game.24` 录制），含完整 `*_p.akb` 标签/页码/未解锁遮罩、顶部切换与全屏 CG 浏览。
+- 片尾制作人员名单（`Game.34`，`staff_p.akb`，85 秒滚动并叠加背景幻灯片淡入淡出，支持 Esc 或右键跳过）。
 - 从可执行文件读取的舞台特效：闪白、重影晃动、缩放切入与画面抖动（`Game.22`）、卷屏（`Game.23`）、信件图层（`Game.50`）、`.brt` 呼吸动画（`Game.810`）、图层 5 移动（`Game.812`）、马赛克过渡（`Game.2011`、`2012`）与 CG 缩放（`Game.2013`）。
 
 ## 说明
@@ -27,9 +27,8 @@ Silky's SAKURA，2020 年，日文版。运行时通过目录中的 `haitoku.exe
 
 ## 尚未完成
 
-- 对应 `SAVE_LOAD_00.AREA`、`CONFIG1.AREA`/`CONFIG2.AREA`、`BACKLOG.AREA` 的专属存档/读档/设置/回想画面（目前使用运行时通用画面）。
-- `hi0105.mes` 之后的全流程调用记录对照，以及鉴赏界面和舞台特效的逐帧截图对照。
-- 消息窗口按钮的悬停/激活状态绘制，以及 `MesFace` 头像按角色裁剪偏移。
+- `/Config/MesWnd/IsMove` 开启时的消息窗口纵向拖动。
+- 存档槽位备注编辑弹窗（`SAVENOTE.AREA` / `LOADNOTE.AREA`）以及后期全部舞台特效的 Wine 逐帧对照。
 
 ## 可执行文件中的位置
 
@@ -44,6 +43,7 @@ Silky's SAKURA，2020 年，日文版。运行时通过目录中的 `haitoku.exe
 | `Game.22` 闪白/重影/缩放/抖动（`CShake`） | `0x46ddf0`、`0x46bca0`、`0x46c0b0`、`0x46c540`、`0x46c830`、`0x464f20` |
 | `Game.23` 卷屏、`Game.24` 场景收藏结束、`Game.29`/`42` CG 标记位 | `0x46f860`、`0x470480`、`0x46e060`、`0x4703f0` |
 | `Game.30` 至 `33` 鉴赏循环（`CCGMode`、`CHScMode`、`CMusicMode`、`CRecSceneMode`） | `0x46e870`、`0x43bf80`、`0x449050`、`0x454e50`、`0x45aeb0` |
+| `CConfig`、`CSoundConfig`、`CSaveDialog`/`CLoadDialog`、`CBacklogScreen` | `0x443e50`、`0x465350`、`0x4600e0`、`0x4377c0` |
 | CG 分组表（87 项）与主 CG 表（669 项） | `0x532b50`、`0x5330d0` |
 | 场景解锁标记表（73 项）与音乐曲目表（9 项） | `0x5556b0`、`0x508924` |
 | `Game.34` 制作人员名单（`CStaff`）、`Game.50` 信件图层（`CLetter`） | `0x46e140`、`0x468a80`、`0x46f4a0`、`0x44a900` |

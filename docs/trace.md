@@ -290,6 +290,6 @@ How far the original and `silky-run snap` have been compared this way:
 | 景の海のアペイリア (2017 build) | Start to the beginning of `s0009.mes`; movies off | 56,225 | Two wait loops |
 | 言の葉舞い散る夏の風鈴 (2017 build) | The whole game: all three routes and the last story, back to the title; movies off | 276,859 | Three calls at start-up |
 | 缶詰少女ノ終末世界 (2017 build) | The whole story in three recordings, to all four endings; movies off | 503,353 | A random sound, three calls at start-up, a form of `MesWnd.3` |
-| 背徳と欲望の間で ～罪悪に濡れるオンナ～ (2017 build), with results | Start through the first four chapters (`hi0101.mes` to `hi0105.mes`); movies off | 3,336 | Five sound wait loops |
+| 背徳と欲望の間で ～罪悪に濡れるオンナ～ (2017 build), with results | Start through the first seven chapters past the first choice (`hi0101.mes` to `hi0108.mes`); movies off | 12,658 (6,188 compared) | Eleven sound wait loops, one random footstep sound, `Select.2` return annotation |
 
 The wait loops wait for a sound; the runtime leaves them at once because headless runs play none. The table counts engine calls with their arguments and order, after leaving out messages, options and (except on 同級生) `BackLog.3`, whose text only the runtime's trace carries. It says nothing of pictures or timing. The specs' `only` field drops the calls the engine repeats by itself, so `Voice.5` and the name calls are compared too.

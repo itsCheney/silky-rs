@@ -384,4 +384,41 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `960` | 0 for subs 1 and 4 | Letters: 0 dims the screen, `1(id, rule, frames, height, width, source y, source x, y, x)` writes a line of the picture on sprite 5 through a rule, 2 fades the letter away, 3 takes the lines away through rule 35, `4(id, ms, voice)` waits (with `voice` 1, until the voice ends too) | Read |
 | `1003`, `1010`, `1011` | | Engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass | Read |
 
-Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5` and `Save.6` keep and give back records of the script's `H` variables. The scripts note each effect that stays up this way, and the library script starts them again after a load. `Voice.6` starts the voice `Voice.5` has loaded; the runtime already plays it at `Voice.5`. `Voice.6` starts the voice `Voice.5` has loaded; the runtime already plays it at `Voice.5`.
+Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5` and `Save.6` keep and give back records of the script's `H` variables. The scripts note each effect that stays up this way, and the library script starts them again after a load. `Voice.6` starts the voice `Voice.5` has loaded; the runtime already plays it at `Voice.5`.
+
+## 背徳と欲望の間で ～罪悪に濡れるオンナ～
+
+Text calls follow the common set. These are its own (`games/haitoku/`). See [games/haitoku.md](games/haitoku.md).
+
+| Call | Returns | Does | Source |
+| --- | --- | --- | --- |
+| `3` | | Quit the game | Read |
+| `10` | | Start-up sprite and title state reset | Read |
+| `12` | | Message window portrait (`MesFace`): `4(face, body)` sets body + expression, `5`/`6` show/hide, `7` clear, `8(body)` body only | Read |
+| `13` | | Standing characters: `0(time, size, name, slot)` place, `1(time, slot)` remove one, `2` commit staged changes over longest time, `5(flag, slot, face)` expression, `6(side, slot)` overlap order, `7(time)` remove all, `8(place, slot)` position, `9(size, slot)` scale, `10`/`11(slot)` bow, `12(pixels, kind, slot)` hop/shake, `14` clear attribute | Read |
+| `14` | | Background and event pictures: `10(name)` / `14(name)` set base picture and auto-unlock matching CG flag in bytes `3300..`, `1`/`12(slot, name)` set overlay layer, `2`/`3(slot)` remove overlay, `4..8`/`11` compose layers | Read |
+| `15(name)` | | Speaker name | Read |
+| `17` | | Auto save point when `/Config/AutoSave/Enable` is non-zero | Read |
+| `18` | item picked | Title menu (`Title_p.akb` and `Title_select_p.akb` extras sub-menu) | Read |
+| `19(val, end, start)` | | Fill byte variables `start..end` with `val` | Read |
+| `22` | | Screen effects: `0` 1.2× capture flash to white (16 frames), `1` double-vision horizontal sway (128 frames), `2(file)` zoom-in reveal (198 frames) keeping background, `3(file)` zoom-in + fade-out (198 frames), `4` screen shake (`0` capture, `1`/`3` stop, `2` start) | Read |
+| `23(step, delay, to_y, to_x, from_y, from_x)` | | Pan/scroll layer 2 viewport onto layer 0 | Read |
+| `24` | | End active scene recording (`CRecSceneMode`), increment byte `3006` (capped at 80), and commit recorded slot (`rec001..rec080`) | Read |
+| `26` | | Chapter end: clear message and speaker, reset `/Config/SceneSkip` | Read |
+| `27` | | Init: clear speaker and reset `/Config/SceneSkip` | Read |
+| `28` | | Banner/chapter marker | Read |
+| `29(id)` | bit mask | Test CG flag bit `id` in bytes `3200 + id / 8` | Read |
+| `30` to `33` | -1 leaves extras; 0 to 72 scene index | Extras screens (`CG`, `Scene`, `Music`, `RecScene`), switching between tabs internally and writing `g[19]` | Read |
+| `34` | 0 finished, 1 skipped | Ending staff roll (`staff_p.akb`, 85 s scroll over cross-fading background slideshow) | Read |
+| `40`, `41` | `41.2` returns 255 | Trial/fade helpers | Read |
+| `42(id)` | | Mark CG `id` seen in bytes `3300 + id / 8` and set bytes `3001`/`3002` | Read |
+| `50` | | Letter overlay (`CLetter`): `0` init, `1` wipe-in piece from sprite 5, `2` fade-out, `3` wipe-out | Read |
+| `60`, `61`, `9994` | 1 | Constant-1 queries | Read |
+| `810` | `810.0` returns slot id | Looping breath sprite animations (`.brt`, `0` start, `1` stop, `10` finish round and stop, `11` clear all) | Read |
+| `812` | | Layer-5 picture move/scroll overlay | Read |
+| `1005` to `1010` | | Click-wait, internal object map clear, housekeeping, and noise-wait helpers | Read |
+| `2011`, `2012` | | Mosaic transition out/in | Read |
+| `2013` | | CG zoom viewport (`x`, `y`, `scale_pct`) | Read |
+
+Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5`, and `Save.6` store and restore script `H`-variable records (`save_records: true`). `Voice.6` starts the voice loaded by `Voice.5`; the runtime already plays it at `Voice.5`.
+
