@@ -229,6 +229,7 @@ impl Session {
             let voice = s.take_voice();
             for (i, v) in s.take_bytes() {
                 self.vm.set_var_b(i, v);
+                self.play.k1_screen_bytes.push((i, v));
             }
             if let Some(file) = sound {
                 let _ = self.rt.play_sound(&file);
@@ -275,6 +276,7 @@ impl Session {
         let voice = s.take_voice();
         for (i, v) in s.take_bytes() {
             self.vm.set_var_b(i, v);
+            self.play.k1_screen_bytes.push((i, v));
         }
         for (i, v) in s.take_globals() {
             self.vm.set_g(i, v);

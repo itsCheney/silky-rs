@@ -819,6 +819,8 @@ pub struct Stage {
     talk: f32,
     /// A main timeline waiting for the one playing to end.
     queued: Option<usize>,
+    /// Held still: the motions were snapped since the last change.
+    still: bool,
 }
 
 impl Stage {
@@ -847,6 +849,7 @@ impl Stage {
             pending: 0.0,
             talk: 0.0,
             queued: None,
+            still: false,
         };
         if emote.place.is_some_and(|p| p.scene) {
             stage.character.scene_start(emote.outfit);
@@ -898,6 +901,7 @@ impl Stage {
             self.play_queued();
         }
         if *emote != self.applied {
+            self.still = false;
             self.forget();
         }
         self.applied = emote.clone();
@@ -916,10 +920,28 @@ impl Stage {
             return false;
         }
         let step = std::mem::take(&mut self.pending).min(250.0);
+        // It moves again, so holding it still has to snap it anew.
+        self.still = false;
         if self.character.progress(step).is_err() {
             return false;
         }
         self.play_queued();
+        self.forget();
+        true
+    }
+
+    /// For a model that is not to move: ends the motions that run, so
+    /// that it shows what was last asked of it. True when the picture
+    /// changed.
+    pub fn hold_still(&mut self) -> bool {
+        if self.still {
+            return false;
+        }
+        self.character.skip_all();
+        if self.character.progress(0.0).is_err() {
+            return false;
+        }
+        self.still = true;
         self.forget();
         true
     }

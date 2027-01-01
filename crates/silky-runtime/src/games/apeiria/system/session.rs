@@ -859,6 +859,29 @@ impl Session {
                 if clock.saturating_sub(l.opened) <= PASSES * super::PASS_MS + clock - before {
                     self.frame = None;
                 }
+                // きまぐれテンプテーション brings the marked message that
+                // plays into view, as the top row.
+                if kimaten && self.play.playing_marked {
+                    let marked = self
+                        .log
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, e)| e.marked && e.voice.is_some())
+                        .map(|(i, _)| i);
+                    let count = marked.clone().count();
+                    let now = count
+                        .checked_sub(self.play.voice_queue.len() + 1)
+                        .and_then(|k| marked.clone().nth(k));
+                    if let Some(i) = now.filter(|&i| l.playing != Some(i)) {
+                        l.playing = Some(i);
+                        let at = self.log.len() - 1 - i;
+                        if at < l.back || at >= l.back + l.rows {
+                            let top = at.saturating_sub(l.rows - 1);
+                            l.back = top.min(l.max_back(self.log.len()));
+                        }
+                        self.frame = None;
+                    }
+                }
                 let again =
                     l.window && self.rt.system.settings.log_voice_loop && !self.rt.voice_playing();
                 if let (true, Some(i)) = (again, l.playing) {

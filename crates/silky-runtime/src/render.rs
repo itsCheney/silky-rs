@@ -598,7 +598,14 @@ impl Renderer {
 
     /// Runs the E-mote animation for `ms`; true when a picture changed.
     /// `talking` is the mouth opening while a voice plays.
-    pub fn progress_emote(&mut self, scene: &Scene, ms: u64, talking: Option<f32>) -> bool {
+    pub fn progress_emote(
+        &mut self,
+        scene: &Scene,
+        ms: u64,
+        talking: Option<f32>,
+        // Whether standing models and CG models move.
+        (standing, cg): (bool, bool),
+    ) -> bool {
         #[cfg(feature = "emote")]
         {
             // In software about 15 frames a second, on a GPU 60.
@@ -607,7 +614,12 @@ impl Renderer {
             let mut changed = false;
             for (key, emote) in emote_order(scene) {
                 if let Some(stage) = self.emote.get_mut(&key) {
-                    if emote.visible {
+                    if !emote.visible {
+                        continue;
+                    }
+                    if emote.cg && !cg {
+                        changed |= stage.hold_still();
+                    } else if emote.cg || standing {
                         changed |= stage.progress(ms as f32, talking, interval);
                     }
                 }
@@ -616,7 +628,7 @@ impl Renderer {
         }
         #[cfg(not(feature = "emote"))]
         {
-            let _ = (scene, ms, talking);
+            let _ = (scene, ms, talking, standing, cg);
             false
         }
     }

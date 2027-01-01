@@ -174,6 +174,12 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    /// Changes a byte variable the snapshot holds, for what a host screen
+    /// wrote after it was taken.
+    pub fn set_var_b(&mut self, index: usize, value: u8) {
+        set(&mut self.bytes, index, value);
+    }
+
     /// A G variable as it was, for a save list.
     pub fn var_g(&self, index: usize) -> Value {
         self.g.get(index).cloned().unwrap_or_default()

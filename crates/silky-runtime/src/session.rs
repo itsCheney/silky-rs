@@ -126,6 +126,9 @@ pub(crate) struct InPlay {
     /// A script asked to quit (`Pause::Quit`) and its box is up; the
     /// script goes on when the box is gone and the game is not over.
     pub(crate) script_quit: bool,
+    /// きまぐれテンプテーション: the bytes its screens wrote since the newest
+    /// message was logged.
+    pub(crate) k1_screen_bytes: Vec<(usize, u8)>,
     /// 同級生 Remake: the plate as it was drawn before the flag list's
     /// jump (the original keeps that picture until the script draws the
     /// plate again), and whether it has faded out since.
@@ -436,7 +439,7 @@ impl Session {
         };
         // At a selection or an action menu, the save holds the message
         // before it (loading it shows that message, then the menu again).
-        let state = match self.state {
+        let mut state = match self.state {
             State::Text => self.rt.save_state(&self.vm),
             // The walking map: the VM waits in the panel call, which is
             // the state the original's load jumps back to.
@@ -455,6 +458,13 @@ impl Session {
             },
             _ => return Ok(()),
         };
+        // What the screens of きまぐれテンプテーション have noted since that
+        // message (what was looked at) goes with the save.
+        if self.state == State::Choice {
+            for &(i, v) in &self.play.k1_screen_bytes {
+                state.vm.set_var_b(i, v);
+            }
+        }
         let saves = saves.clone();
         let thumb = match &self.play.thumb {
             Some(t) => Some(t.clone()),
@@ -701,6 +711,8 @@ impl Session {
                                 self.log.remove(0);
                             }
                             self.logged += 1;
+                            // The entry's state holds all written so far.
+                            self.play.k1_screen_bytes.clear();
                             self.log.push(LogEntry {
                                 speaker: self.rt.scene.speaker,
                                 speaker_name: self.rt.scene.speaker_name.clone(),
@@ -3320,6 +3332,9 @@ impl Session {
             && (self.douk_system.is_some()
                 || self.is_nanairo()
                 || self.bs_deduction_up()
+                || (self.layout.is_kimaten1()
+                    && !self.log.is_empty()
+                    && (self.k1_selection_up() || !self.ui.choices.is_empty()))
                 || (self.layout.is_kimaten2()
                     && (!self.ui.actions.is_empty()
                         || self.ui.map.is_some()
@@ -4781,7 +4796,14 @@ impl Session {
         if self.play.screen.is_none() && self.renderer.progress_snow(&self.rt.scene, ms) {
             self.frame = None;
         }
-        if self.play.screen.is_none() && self.rt.system.settings.emote_animation {
+        let st = &self.rt.system.settings;
+        let animate = (st.emote_animation, st.emote_cg_animation);
+        // CG models (きまぐれテンプテーション) have their own switch.
+        if self.play.screen.is_none()
+            && (animate.0
+                || (self.layout.is_kimaten1() && animate.1)
+                || self.rt.scene.emotes.values().any(|e| e.cg))
+        {
             // Mouth of the E-mote pictures: the voice's track (command 40,
             // sub 16), 60 values a second, while the voice plays. The
             // script starts the voice before it hands over the track.
@@ -4804,7 +4826,10 @@ impl Session {
                 }
                 None => None,
             };
-            if self.renderer.progress_emote(&self.rt.scene, ms, talking) {
+            if self
+                .renderer
+                .progress_emote(&self.rt.scene, ms, talking, animate)
+            {
                 self.emote_moved = true;
                 self.frame = None;
             }

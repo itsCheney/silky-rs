@@ -131,7 +131,9 @@ The notices, the notebook's help line and the Anne viewer's rows and help line s
 
 ## Not done yet
 
-- The system screens have not been looked at, only their clicks tried headless. Also: the E-mote CG switch is kept but changes nothing; the backlog does not scroll to the line that plays marked voices; its text baseline is a guess; saving is greyed at the selection screens, where the original allows it.
+- The system screens have not been looked at, only their clicks tried headless. The backlog's text baseline is a guess.
+- A save at a selection holds the message before it. Loading shows that message and then the selection again; with several selections in a row, what the scripts set from the earlier answers is lost.
+- With the E-mote CG switch off, a CG still fades in; the original shows it at once.
 - The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
 - Effect types 5 to 8 and `1002` subs 2 to 6 are not compared with the original (`1002` sub 3 is too short to capture; only the type 6 and 8 and sub 2 frame counts were checked against the exe).
 - Notice slides and the step down are frame counts in the exe, so the original's speed follows its frame rate; the runtime does not reproduce the 100 to 200 ms stagger seen under Wine.
