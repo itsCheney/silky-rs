@@ -87,7 +87,13 @@ impl Program {
     /// The program of a game (`nanairo.exe`); an empty [`Program`] when it
     /// is missing or not a program.
     pub fn of_game(game: &silky_format::game::Game) -> Self {
-        game.file("nanairo.exe")
+        Self::of_file(game, "nanairo.exe")
+    }
+
+    /// The same from another game's program of this engine (its menu, key
+    /// table and title are laid out alike).
+    pub fn of_file(game: &silky_format::game::Game, name: &str) -> Self {
+        game.file(name)
             .and_then(|d| Pe::parse(&d).map(|pe| Self::from_pe(&pe)))
             .unwrap_or_default()
     }

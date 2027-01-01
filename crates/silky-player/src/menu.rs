@@ -1,4 +1,4 @@
-//! The window menu of the games that have one (なないろリンカネーション).
+//! The window menu of the games that have one (なないろリンカネーション, きまぐれテンプテーション).
 //!
 //! The entries, their labels and their grey and check rules come from the
 //! session; this file only puts them into the platform's own menu: on the
@@ -21,10 +21,10 @@ impl WindowMenu {
     /// Builds the menu of the session's game and puts it on the window;
     /// `None` when the game has no menu or the platform no native one.
     pub fn new(session: &Session, window: &Window) -> Option<Self> {
-        let entries = session.nanairo_menu()?;
+        let entries = session.window_menu()?;
         #[cfg(any(windows, target_os = "macos"))]
         {
-            let title = session.nanairo_window_title().unwrap_or_default();
+            let title = session.window_title().unwrap_or_default();
             let native = native::Native::new(&entries, &title, window)?;
             let menu = WindowMenu { native };
             menu.sync(session);
@@ -68,8 +68,8 @@ mod native {
     use std::cell::Cell;
 
     use muda::{CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-    use silky_runtime::games::nanairo::menu::checkable;
     use silky_runtime::games::nanairo::program::MenuEntry;
+    use silky_runtime::window_menu::checkable;
     use silky_runtime::Session;
     use winit::window::Window;
 
@@ -166,7 +166,7 @@ mod native {
 
         pub fn sync(&self, session: &Session) {
             for (id, item, last) in &self.items {
-                let s = session.nanairo_menu_item(*id);
+                let s = session.window_menu_item(*id);
                 let now = (s.enabled, s.checked);
                 if last.get() == Some(now) {
                     continue;

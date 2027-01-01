@@ -452,6 +452,25 @@ impl Session {
             self.layout.is_kimaten1() && !self.ui.skip_all && !self.play.skip_to_choice;
     }
 
+    /// Read skip or the jump stopped at unread text, which was reached
+    /// while skipping: the line is shown as any other, typed out and with
+    /// its voice (the program restarts the line after a jump, and plays
+    /// the voice of a line read skip waits at).
+    pub(crate) fn k1_restart_line(&mut self) -> Result<()> {
+        if !self.layout.is_kimaten1() {
+            return Ok(());
+        }
+        self.play.shown_ms = 0;
+        self.play.reveal_all = false;
+        self.play.shown_chars = self.revealed();
+        if !self.ctrl_held {
+            if let Some(file) = self.log.last().and_then(|e| e.voice.clone()) {
+                self.rt.replay_voice(&file)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Read skip that waits goes on at a line read before. A selection
     /// ends it unless skipping is kept after choices.
     fn k1_read_skip_goes_on(&mut self) {
@@ -623,7 +642,7 @@ impl Session {
     /// The save folder was set and the settings read.
     pub(crate) fn k1_saves_set(&mut self) {
         self.k1_take_kept();
-        self.k1_display_start();
+        self.kimaten_display_start();
     }
 
     /// A save was made in `slot`: a manual or quick save becomes the
@@ -681,7 +700,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use crate::display::{Display, Request};
-    use crate::session::Session;
+    use crate::session::{Session, State};
     use crate::ui::title::CONTINUE;
 
     /// A session of the game, or `None` without the game folder
@@ -697,6 +716,65 @@ mod tests {
     }
 
     #[test]
+    fn a_line_reached_by_skipping_gets_its_voice() {
+        let Some(mut s) = session() else { return };
+        for _ in 0..10_000 {
+            match s.state {
+                State::Title => s
+                    .press(crate::ui::Button::Title(crate::ui::title::NEW_GAME))
+                    .unwrap(),
+                State::Text if !s.log.is_empty() => {
+                    // Read skip on the next line, which is unread.
+                    s.ui.skip = true;
+                    s.proceed().unwrap();
+                    let voiced =
+                        s.state == State::Text && s.log.last().is_some_and(|e| e.voice.is_some());
+                    if voiced {
+                        break;
+                    }
+                    s.ui.skip = false;
+                }
+                State::Text => s.proceed().unwrap(),
+                _ => {}
+            }
+            s.tick(100).unwrap();
+        }
+        assert!(!s.rt.voice_playing());
+        assert!(s.play.line_skipped_to);
+        s.tick(16).unwrap();
+        assert!(!s.ui.skip && s.ui.k1_read_wait);
+        assert!(s.play.shown_ms <= 16 && !s.play.reveal_all);
+        // The voice is heard when the folder has the voices.
+        let folder = std::env::var("SILKY_KIMATEN1").unwrap();
+        if std::path::Path::new(&folder).join("voice.arc").exists() {
+            assert!(s.rt.voice_playing());
+        }
+    }
+
+    #[test]
+    fn read_skip_pressed_at_a_shown_line_leaves_it() {
+        let Some(mut s) = session() else { return };
+        for _ in 0..10_000 {
+            match s.state {
+                State::Title => s
+                    .press(crate::ui::Button::Title(crate::ui::title::NEW_GAME))
+                    .unwrap(),
+                State::Text if !s.log.is_empty() => break,
+                State::Text => s.proceed().unwrap(),
+                _ => {}
+            }
+            s.tick(100).unwrap();
+        }
+        s.tick(5000).unwrap();
+        let shown = s.play.shown_ms;
+        s.press(crate::ui::Button::Bar(crate::ui::bar::SKIP))
+            .unwrap();
+        s.tick(16).unwrap();
+        assert!(!s.ui.skip && s.ui.k1_read_wait);
+        assert!(s.play.shown_ms >= shown);
+    }
+
+    #[test]
     fn continue_follows_the_latest_save_record() {
         let Some(mut s) = session() else { return };
         s.rt.system.latest_save = None;
@@ -704,21 +782,21 @@ mod tests {
         assert!(s.ui.locked_titles.contains(&CONTINUE));
         s.k1_saved("save003");
         assert!(!s.ui.locked_titles.contains(&CONTINUE));
-        assert_eq!(s.k1_latest_slot().as_deref(), Some("save003"));
+        assert_eq!(s.rt.system.latest_save.as_deref(), Some("save003"));
         // The auto save does not count; the quick save does.
         s.k1_saved("auto01");
-        assert_eq!(s.k1_latest_slot().as_deref(), Some("save003"));
+        assert_eq!(s.rt.system.latest_save.as_deref(), Some("save003"));
         s.k1_saved("quick");
-        assert_eq!(s.k1_latest_slot().as_deref(), Some("quick"));
+        assert_eq!(s.rt.system.latest_save.as_deref(), Some("quick"));
         // Deleting another slot leaves it; deleting that one clears it.
         s.k1_save_deleted(Some("save003"));
         assert!(!s.ui.locked_titles.contains(&CONTINUE));
         s.k1_save_deleted(Some("quick"));
         assert!(s.ui.locked_titles.contains(&CONTINUE));
-        assert_eq!(s.k1_latest_slot(), None);
+        assert_eq!(s.rt.system.latest_save, None);
         s.k1_saved("save001");
         s.k1_save_deleted(None);
-        assert_eq!(s.k1_latest_slot(), None);
+        assert_eq!(s.rt.system.latest_save, None);
     }
 
     #[test]
@@ -754,7 +832,7 @@ mod tests {
     fn full_screen_is_kept_from_one_run_to_the_next() {
         let Some(mut s) = session() else { return };
         s.rt.system.settings.full_screen = true;
-        s.k1_display_start();
+        s.kimaten_display_start();
         assert_eq!(
             s.take_window_requests(),
             vec![Request::Display(Display::FullScreen)]
@@ -762,7 +840,7 @@ mod tests {
         assert_eq!(s.display().0, Display::FullScreen);
         s.display_changed(Display::Windowed);
         assert!(!s.rt.system.settings.full_screen);
-        s.k1_display_start();
+        s.kimaten_display_start();
         assert!(s.take_window_requests().is_empty());
     }
 }

@@ -574,7 +574,7 @@ impl App {
             .map(|m| m.size())
             .unwrap_or(PhysicalSize::new(0, 0));
         self.session
-            .nanairo_set_window_size((size.width, size.height), (largest.width, largest.height));
+            .set_window_size((size.width, size.height), (largest.width, largest.height));
         let (mode, before) = self.session.display();
         let minimised = w.is_minimized() == Some(true);
         let now = match mode {
@@ -625,7 +625,7 @@ impl ApplicationHandler for App {
         }
         let title = self
             .session
-            .nanairo_window_title()
+            .window_title()
             .unwrap_or_else(|| "Silky Player".to_string());
         let attrs = Window::default_attributes().with_title(title);
         // On a phone the window is the screen; iOS would take a size at its
@@ -747,10 +747,10 @@ impl ApplicationHandler for App {
                 if self.alt && !event.repeat {
                     let cmd = virtual_key(&event.logical_key).and_then(|k| {
                         self.session
-                            .nanairo_key_command(k, true, self.ctrl, self.shift)
+                            .window_key_command(k, true, self.ctrl, self.shift)
                     });
                     if let Some(cmd) = cmd {
-                        let r = self.session.nanairo_menu_command(cmd);
+                        let r = self.session.window_menu_command(cmd);
                         return self.after_input(event_loop, r);
                     }
                 }
@@ -830,7 +830,7 @@ impl ApplicationHandler for App {
         // only whole milliseconds are taken off the clock.
         let chosen = self.menu.as_ref().map(|m| m.chosen()).unwrap_or_default();
         for id in chosen {
-            let r = self.session.nanairo_menu_command(id);
+            let r = self.session.window_menu_command(id);
             self.after_input(event_loop, r);
         }
         let now = Instant::now();

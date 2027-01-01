@@ -18,6 +18,7 @@ The layouts and most tables come from the executable and the art from the game's
 - **Scene screen** (`Game.49`): actions, gauges, costume and model switches, dream mode, mosaic.
 - **In the story**: notices, cards, handwritten lines, picture changes and movies, ambient sounds, and model changes timed to the voice.
 - **アンネViewer** from the extras: きまぐれテンプテーション's screen with eight outfits.
+- **Window menu**, Alt+F4, Alt+Enter and the close button's quit question, as in [the first game](kimaten1.md#menu-bar-and-keys) but with no message menu; full screen is kept from run to run. Read.
 
 ## Notes
 
@@ -54,6 +55,7 @@ The script loads an `hg030100_*` model pair into slot 0; the player picks an act
 
 ## Not done yet
 
+- The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
 - The story commands and アンネViewer were read from the program. They have run headless, but nothing is compared with the original on screen.
 
 ## Where things are in the executable

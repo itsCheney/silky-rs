@@ -903,6 +903,7 @@ impl Session {
         self.play.town_ms = 0;
         self.play.town_input = Default::default();
         self.town_pointer_down = false;
+        self.window_menu_state.drop_pending();
         self.ui = Ui {
             has_saves: self.ui.has_saves,
             clock: self.ui.clock,

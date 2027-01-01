@@ -173,7 +173,7 @@ mod tests {
         s.pointer_move(400, 500);
         s.pointer_up(400, 500).unwrap();
         assert_eq!(s.ui.nanairo.shift, 0);
-        s.nanairo_menu_command(super::super::menu::command::FIXED_WINDOW)
+        s.window_menu_command(crate::window_menu::command::FIXED_WINDOW)
             .unwrap();
         let save = s.layout.nanairo_bar().unwrap().middle(0).unwrap();
         let (logged, chars) = (s.logged, s.play.shown_chars);
@@ -191,7 +191,7 @@ mod tests {
         let moved_save = s.layout.nanairo_bar().unwrap().middle(0).unwrap();
         assert_eq!(moved_save, (save.0, save.1 - 200));
         // Fixed again: the window stays.
-        s.nanairo_menu_command(super::super::menu::command::FIXED_WINDOW)
+        s.window_menu_command(crate::window_menu::command::FIXED_WINDOW)
             .unwrap();
         assert_eq!(s.ui.nanairo.shift, -200);
         // Never above the screen's top.

@@ -14,7 +14,6 @@ pub(crate) mod effects;
 mod ending;
 pub(crate) mod figures;
 pub mod keys;
-pub mod menu;
 pub mod mode;
 pub mod music;
 pub mod panel;

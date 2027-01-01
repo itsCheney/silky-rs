@@ -41,6 +41,7 @@ pub mod store;
 pub mod system;
 pub mod text;
 pub mod ui;
+pub mod window_menu;
 
 pub use assets::{Assets, Language};
 pub use host::{ActionButton, Config, Extras, Pause, Runtime, SaveState, Transition};

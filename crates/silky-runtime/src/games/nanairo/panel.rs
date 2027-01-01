@@ -11,11 +11,12 @@
 //! size page, and the menu's names of the two display modes. The game
 //! goes on behind it.
 
-use super::menu::{command, Display, Request};
 use super::program::Program;
+use crate::display::{Display, Request};
 use crate::render::Canvas;
 use crate::session::Session;
 use crate::text::TextRenderer;
+use crate::window_menu::command;
 
 /// The program's dialogs and controls whose texts the panel shows.
 const DIALOG: u16 = 111;
@@ -322,7 +323,7 @@ impl Panel {
 impl Session {
     /// Opens the window settings.
     pub(crate) fn nanairo_open_panel(&mut self) {
-        let m = &self.ui.nanairo.menu;
+        let m = &self.window_menu_state;
         let panel = Panel::new(m.display, m.window_size, m.largest);
         self.ui.nanairo.panel = Some(panel);
         self.ui.hover = None;
@@ -354,10 +355,10 @@ impl Session {
         match p.up(x, y) {
             Some(Part::Ok) => {
                 let requests = p.requests();
-                self.ui.nanairo.menu.display = p.mode;
+                self.window_menu_state.display = p.mode;
                 self.ui.nanairo.panel = None;
                 for r in requests {
-                    self.nanairo_push_request(r);
+                    self.window_menu_state.requests.push(r);
                 }
             }
             Some(Part::Cancel) => self.ui.nanairo.panel = None,

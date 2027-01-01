@@ -22,6 +22,7 @@ The player and `silky-run snap` run it; headless, `K1_ROUTE` reaches every endin
 - **Effects**: looping screen effects, one-shot sequences, shake, text strips. Compared: `1001` types 0 to 4 and `1002` sub 1.
 - **Extras**: CG mode (32 entries, 261 pictures), scene mode (8), music mode (24 tracks), Anne viewer.
 - **Staff roll**: both versions.
+- **Window menu**, Alt+F4, Alt+Enter, and the close button's quit question. Read; see [below](#menu-bar-and-keys).
 - Full screen is kept from run to run; F1 flips auto read.
 
 ## Buttons and menus
@@ -70,6 +71,8 @@ The exe's window has a menu bar (resource 105):
 | ヘルプ | バージョン情報 | version window |
 
 Keys (accelerator table 108): Alt+F4 quits, Alt+Enter switches full screen, F1 flips auto read. Menu 103 belongs to a debug build and is never loaded.
+
+Quit asks as soon as no box is up; back to the title and settings wait until a message or a selection waits with nothing over it. Title and settings are greyed by bits 4 and 8 of variable G 55, quit while a box is up, and the close button asks the same question as quit. The player shows the menu on Windows and macOS (none on Linux; the keys still work). Window settings, manual and version are greyed.
 
 ## Notes
 
@@ -127,7 +130,7 @@ The notices, the notebook's help line and the Anne viewer's rows and help line s
 
 ## Not done yet
 
-- No window menu and no Alt+Enter in the player.
+- The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
 - Effect types 5 to 8 and `1002` subs 2 to 6 are not compared with the original (`1002` sub 3 is too short to capture; only the type 6 and 8 and sub 2 frame counts were checked against the exe).
 - Notice slides and the step down are frame counts in the exe, so the original's speed follows its frame rate; the runtime does not reproduce the 100 to 200 ms stagger seen under Wine.
 - The y origin of a model (350 on screen) was fitted on one screenshot, not read from the exe.
@@ -135,7 +138,6 @@ The notices, the notebook's help line and the Anne viewer's rows and help line s
 - Option list text: glyph shapes differ, and headless frames leave history and load lit where the original greyed them.
 - Edged text off the three screens above (message window, option lists, balloons) still uses measured sizes.
 - A right click on the map did nothing in one Wine run although the exe cancels there; taken as a test artefact.
-- After a jump reaches an unread line the exe saves to slot 121 and reloads, restarting the line; the runtime just stops there.
 
 ## Headless routes
 

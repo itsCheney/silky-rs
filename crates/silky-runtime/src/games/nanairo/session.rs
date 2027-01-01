@@ -3,6 +3,11 @@
 use crate::session::Session;
 
 impl Session {
+    /// The program read from the game folder (なないろリンカネーション only).
+    pub fn nanairo_program(&self) -> Option<&crate::games::nanairo::program::Program> {
+        self.layout.nanairo_bar().map(|b| b.program())
+    }
+
     /// One of the game's own CG, scene or music screens is up with
     /// nothing over it.
     pub(crate) fn nanairo_mode_up(&self) -> bool {

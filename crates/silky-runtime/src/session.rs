@@ -109,9 +109,11 @@ pub struct Session {
     pub(crate) douk_system: Option<crate::games::doukyuusei::system::System>,
     /// The system screens of 景の海のアペイリア's family.
     pub(crate) ap_system: Option<crate::games::apeiria::system::System>,
-    /// きまぐれテンプテーション's display mode and the requests for the
-    /// player's window.
-    pub(crate) k1_display: crate::games::kimaten1::display::DisplayState,
+    /// The window menu's waiting commands, the display mode and the
+    /// requests for the player's window.
+    pub(crate) window_menu_state: crate::window_menu::MenuState,
+    /// The program the window menu is read from (きまぐれテンプテーション).
+    pub(crate) window_program: Option<crate::games::nanairo::program::Program>,
     /// What belongs to the game in play (see [`InPlay`]).
     pub(crate) play: InPlay,
 }
@@ -147,6 +149,9 @@ pub(crate) struct InPlay {
     /// Skip and auto modes as they were when the last selection came up.
     pub(crate) modes_at_choice: (bool, bool),
     /// Skip runs to the next selection, through unread text too.
+    /// The message on screen came up while skipping (see
+    /// `k1_restart_line`).
+    pub(crate) line_skipped_to: bool,
     pub(crate) skip_to_choice: bool,
     /// The player clicked while the message was still appearing.
     pub(crate) reveal_all: bool,
@@ -275,6 +280,7 @@ impl Session {
         let douk_system = (assets.game().title == silky_format::game::Title::Doukyuusei)
             .then(|| crate::games::doukyuusei::system::System::load(&assets, config.language).ok())
             .flatten();
+        let window_program = crate::window_menu::kimaten_program(assets.game());
         let ap_system = crate::games::apeiria::system::System::load(&assets);
         let mut renderer = Renderer::new(text, config.language);
         renderer.set_title(assets.game().title);
@@ -309,7 +315,8 @@ impl Session {
             clicked: None,
             douk_system,
             ap_system,
-            k1_display: Default::default(),
+            window_menu_state: Default::default(),
+            window_program,
             play: InPlay::default(),
         };
         s.restart()?;
@@ -642,6 +649,7 @@ impl Session {
     /// interface.
     fn start_play(&mut self) {
         self.play = InPlay::default();
+        self.window_menu_state.drop_pending();
         self.ui = Ui {
             has_saves: self.ui.has_saves,
             // The clock runs on: the system data write is timed against it.
@@ -709,6 +717,7 @@ impl Session {
                         }
                         self.state = State::Text;
                         self.ui.waiting = true;
+                        self.play.line_skipped_to = self.ui.skip;
                         self.play.shown_ms = 0;
                         self.play.reveal_all = false;
                         self.play.shown_chars = self.revealed();
@@ -1059,7 +1068,7 @@ impl Session {
     }
 
     /// Characters of the message shown so far, `None` once all are.
-    fn revealed(&self) -> Option<usize> {
+    pub(crate) fn revealed(&self) -> Option<usize> {
         let text = self.rt.scene.text.as_deref()?;
         let st = &self.rt.system.settings;
         if !st.typewriter || self.play.reveal_all || self.ui.skip || self.ctrl_skips() {
@@ -4588,7 +4597,7 @@ impl Session {
         if self.nanairo_sync_bar() {
             self.frame = None;
         }
-        self.nanairo_menu_tick()?;
+        self.window_menu_tick()?;
         if self.play.playing_marked && !self.rt.voice_playing() {
             match self.play.voice_queue.pop_front() {
                 Some(file) => self.rt.replay_voice(&file)?,
@@ -5004,6 +5013,9 @@ impl Session {
             self.ui.skip = false;
             self.play.skip_to_choice = false;
             self.frame = None;
+            if std::mem::take(&mut self.play.line_skipped_to) {
+                self.k1_restart_line()?;
+            }
         }
         if self.state == State::Text {
             self.nanairo_ctrl_shows_window();

@@ -107,8 +107,6 @@ pub struct BarState {
     pub shift: i32,
     /// A drag of the message window under way.
     pub drag: Option<super::drag::Drag>,
-    /// The window menu's state.
-    pub menu: super::menu::MenuState,
     /// The window settings panel, while it is open.
     pub panel: Option<super::panel::Panel>,
 }

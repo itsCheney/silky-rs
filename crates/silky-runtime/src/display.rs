@@ -1,7 +1,8 @@
 //! The window's display mode (windowed, full screen, minimised), for the
-//! games whose program sets it: なないろリンカネーション from its window
-//! menu and keys, きまぐれテンプテーション from the mode kept from the last
-//! run.
+//! games whose program sets it: なないろリンカネーション and
+//! きまぐれテンプテーション 1 and 2, from their window menu and keys (see
+//! [`crate::window_menu`]). The きまぐれテンプテーション games also keep
+//! full screen from one run to the next.
 //!
 //! The game keeps the mode it asked for; the player carries out what
 //! [`Session::take_window_requests`] hands back and reports a change the
@@ -32,27 +33,33 @@ pub enum Request {
 impl Session {
     /// What the player is to do with its window.
     pub fn take_window_requests(&mut self) -> Vec<Request> {
-        if self.is_nanairo() {
-            return self.nanairo_take_requests();
+        let out = std::mem::take(&mut self.window_menu_state.requests);
+        for r in &out {
+            if let Request::Display(d) = r {
+                self.window_menu_state.display = *d;
+            }
         }
-        self.k1_take_window_requests()
+        out
     }
 
     /// The display mode the game is in, and the one to go back to when
     /// the minimised window is shown again.
     pub fn display(&self) -> (Display, Display) {
-        if self.is_nanairo() {
-            return self.nanairo_display();
-        }
-        (self.k1_display(), Display::Windowed)
+        let m = &self.window_menu_state;
+        (m.display, m.before_minimised)
     }
 
     /// The player's window changed by itself (shown again after being
     /// minimised, or full screen left or entered by the system).
     pub fn display_changed(&mut self, d: Display) {
-        if self.is_nanairo() {
-            return self.nanairo_display_changed(d);
-        }
-        self.k1_display_changed(d);
+        self.window_menu_state.display = d;
+        self.keep_full_screen();
+    }
+
+    /// The player's window size and the largest one the screen takes (for
+    /// the window settings).
+    pub fn set_window_size(&mut self, current: (u32, u32), largest: (u32, u32)) {
+        self.window_menu_state.window_size = current;
+        self.window_menu_state.largest = largest;
     }
 }
