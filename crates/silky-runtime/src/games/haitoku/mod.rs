@@ -3,6 +3,7 @@
 //! See `docs/games/haitoku.md`.
 
 pub(crate) mod commands;
+pub mod config;
 pub mod effects;
 pub mod omake;
 mod session;
@@ -22,6 +23,7 @@ pub enum Pause {
 
 /// 背徳と欲望の間で's own screens.
 pub enum Screen {
+    Config(config::Config),
     Omake(omake::Omake),
     Staff(staff::Staff),
 }

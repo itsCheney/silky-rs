@@ -255,7 +255,8 @@ impl Session {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_drag(x, y),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_drag(x),
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family | ScreenOf::Haitoku) | None => false,
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_drag(x, y),
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => false,
         }
     }
 
@@ -268,7 +269,8 @@ impl Session {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_press_down(x, y),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press_down(x),
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family | ScreenOf::Haitoku) | None => {}
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_press_down(x, y),
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
         }
     }
 
@@ -277,7 +279,8 @@ impl Session {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_release(),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_release(),
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family | ScreenOf::Haitoku) | None => false,
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_release(),
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => false,
         }
     }
 
@@ -337,7 +340,7 @@ impl Session {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_press(id, x),
             Some(ScreenOf::Family) => self.family_press(id),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press(id, x, y),
-            Some(ScreenOf::Haitoku) => self.haitoku_screen_press(id),
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_press(id, x),
             None => Ok(()),
         }
     }

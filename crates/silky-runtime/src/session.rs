@@ -2750,6 +2750,15 @@ impl Session {
             self.open_shinsou_config();
             return;
         }
+        if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
+            let tab = if self.rt.system.settings.sound_page {
+                crate::games::haitoku::config::Tab::Sound
+            } else {
+                crate::games::haitoku::config::Tab::System
+            };
+            self.open_haitoku_config(tab);
+            return;
+        }
         if self.ap_system.is_some() {
             self.family_settings();
             return;
