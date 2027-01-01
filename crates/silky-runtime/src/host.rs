@@ -996,7 +996,9 @@ impl Runtime {
         let st = &self.system.settings;
         let master = if st.master_on { st.master } else { 0.0 };
         let db = self.db_volumes();
-        let v = |on: bool, x: f32| match (on, db) {
+        // With sound off altogether nothing is heard: an attenuation alone
+        // would leave it at -50 dB.
+        let v = |on: bool, x: f32| match (on && st.master_on, db) {
             (false, _) => 0.0,
             (true, true) => db_gain(x, master),
             (true, false) => x * master,
@@ -1453,6 +1455,24 @@ impl Runtime {
             }
             None => file,
         };
+        // なないろリンカネーション names its speakers by its own rule, and
+        // their volume goes into the attenuation with the voice's.
+        let nanairo = if bus == Bus::Voice
+            && self.assets.game().title == silky_format::game::Title::Nanairo
+        {
+            let Some((played, level)) =
+                crate::games::nanairo::voice::line(&self.system.settings, file)
+            else {
+                return Ok(());
+            };
+            Some((played, level))
+        } else {
+            None
+        };
+        let file = match &nanairo {
+            Some((played, _)) => played.as_str(),
+            None => file,
+        };
         let key = file.to_ascii_lowercase();
         // Some sounds the scripts play are not in the archives (in
         // きまぐれテンプテーション2 `ses_007_03a.wav` in A01.mes); the
@@ -1465,6 +1485,14 @@ impl Runtime {
             r => r?,
         };
         let gain = match bus {
+            Bus::Voice if nanairo.is_some() => {
+                let st = &self.system.settings;
+                let master = if st.master_on { st.master } else { 0.0 };
+                let level = nanairo.as_ref().map_or(1.0, |n| n.1);
+                // The bus already carries the volume without the speaker's.
+                // An attenuation cannot go above full volume.
+                db_gain(st.voice * level, master).min(1.0) / db_gain(st.voice, master)
+            }
             Bus::Voice => {
                 let st = &self.system.settings;
                 let group = (crate::games::spec(self.assets.game().title).voice_group)(file);

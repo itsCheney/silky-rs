@@ -3823,7 +3823,8 @@ impl Session {
             set_ids::RESET => {
                 let page = s.page;
                 let old = self.rt.system.settings.clone();
-                menus::reset(&mut self.rt.system.settings, page);
+                let title = self.rt.assets.game().title;
+                menus::reset(&mut self.rt.system.settings, page, title);
                 if self.layout.is_riruka() {
                     crate::games::riruka::settings::reset(&mut self.rt.system.settings, page);
                 }

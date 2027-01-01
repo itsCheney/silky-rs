@@ -65,6 +65,7 @@ A trace of the first route agrees with the original's engine calls up to past th
 - CG viewer variables (G bank): result 18, variant 17, resume flag 16, screen number 19 (0 CG, 1 scene, 2 music). Scene mode keeps its page in 17.
 - Music mode: each hand-over to another screen leaves an extra -1 on the script's stack, as here. A track loops only if its file has a `smpl` loop chunk (`25.wav`, the mode's BGM, does). The mode starts `25.wav` whenever music is on and nothing plays.
 - Volume in the original is in dB: -5000 + 5000 × (volume / 267) × (master / 267), in 1/100 dB; off is -10000. Voices add the speaker's volume (0 to 153) inside the product; `HEffect` is (volume - 267) × 35 with no master. A new install has music 200, effects 267.
+- A voice file's fourth letter is its speaker: `a e d f g b c h k m`, in the order of the settings; a new install has them at 153, 147, 153, 145, 153, 145, 149, 153, 153, 153. An `x` there is a line spoken together: the speakers' letters follow from the tenth character, those switched off are dropped from the name, and the volume is full.
 - Where the original fades the BGM to near silence and leaves it playing on entering music mode, ours stops it.
 
 ### Traps for comparisons
@@ -103,7 +104,7 @@ The original's save holds only the script variables and the save store. Scripts 
 
 - No route has been traced against the original from start to end.
 - The window menu has not been tried on Windows or macOS.
-- A speaker's own voice volume below full is a plain factor on the sound, not inside the dB product.
+- The game's own settings and sound screens are not ported; the shared settings pages stand in, and their speaker rows have not been matched to these speakers.
 - `13.9` zooms at once. The fade time of `14.5` and `14.7` is not kept.
 - The meaning of the BGM fade that the scenes' skip setting starts is not known.
 - Scene skip ending at unread text was not recorded.
@@ -226,6 +227,8 @@ Addresses in `nanairo.exe` as linked (image base 0x400000). The code itself does
 | Page fades of the three modes (16 steps in, 16 out, in the slide's timeline): music, CG, scene | 0x45a571, 0x45a711; 0x43d127, 0x43d2e7; 0x4506ac, 0x450824 |
 | Mode loop: the -1 added after the music screen | 0x472eb7 |
 | Volumes in 1/100 dB: music, effect, `HEffect`, voice | 0x474340, 0x4743e0, 0x474480, 0x474500 |
+| Voice file to speaker; chorus name; speaker volumes' defaults | 0x474f80; 0x474d50, 0x474e30; 0x475810 |
+| Settings screen (`CConfig`) and sound screen (`CSoundConfig`) vtables; sound screen's constructor and press handler | 0x506e0c, 0x5088f4; 0x467100, 0x467810 |
 | Held Ctrl: message window loop (input 0x103 from VK 0xa2 and 0xa3), its handler; text drawn at once; voice not started | 0x429290, 0x457ee0; 0x490950; 0x453b02, 0x4575c6 |
 | Timeline: start, key start (first step on the start frame), per-frame step; the task tick that runs it | 0x49da10, 0x49fad0, 0x49df60; 0x4767e0 |
 | Frame of the three modes: the four layers are made once (planes 5, 3, 5, 3 in the order made) | 0x45f170 to 0x45f24a |

@@ -1519,8 +1519,10 @@ pub fn is_slider(page: Page, id: i32) -> bool {
 }
 
 /// Puts back the defaults of one page.
-pub fn reset(st: &mut Settings, page: Page) {
+pub fn reset(st: &mut Settings, page: Page, title: silky_format::game::Title) {
     let d = Settings::default();
+    // The speakers' volumes of a new install differ by game.
+    let speakers = Settings::for_title(title).voice_group;
     match page {
         Page::System => {
             let sound = (
@@ -1567,7 +1569,7 @@ pub fn reset(st: &mut Settings, page: Page) {
             st.voice_on = d.voice_on;
             st.voice = d.voice;
             st.voice_group_on = [true; crate::system::VOICE_GROUP_SLOTS];
-            st.voice_group = [1.0; crate::system::VOICE_GROUP_SLOTS];
+            st.voice_group = speakers;
             st.cut_voice = d.cut_voice;
         }
     }

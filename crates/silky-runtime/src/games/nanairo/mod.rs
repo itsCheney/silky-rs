@@ -26,6 +26,7 @@ pub(crate) mod stage;
 pub mod toolbar;
 mod ui;
 pub mod video;
+pub(crate) mod voice;
 pub(crate) mod window;
 
 /// The `HEffect` volume a new install has, of 267; no screen of the game
@@ -60,6 +61,7 @@ pub(crate) fn defaults(s: &mut crate::system::Settings) {
     s.music = 200.0 / 267.0;
     // The effect volume starts at the bar's end (267 of 267).
     s.effects = 1.0;
+    voice::defaults(s);
     // Skip and auto stay on through a selection unless switched
     // off (`/Config/SkipContinue/Enable` and
     // `/Config/AutoContinue/Enable` read 1 when not set).
@@ -100,7 +102,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
     defaults,
-    voice_group: crate::system::Settings::voice_group_of,
+    voice_group: |file| voice::speaker(file).unwrap_or(crate::system::VOICE_GROUPS - 1),
     global_bytes: &[],
     save_records: false,
     after_load: |_, _| {},
