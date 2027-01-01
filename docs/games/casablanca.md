@@ -15,6 +15,7 @@ It runs on the Apeiria module: 4049 of its 4643 functions match `apeiria.exe`, 3
 - Extras, with this disc's pages and tables: read from the program.
 - `HEffect` channels and volume: read.
 - Staff roll, 105 s, and cutting it short: read; cutting compared.
+- Settings, sound, save, load, backlog and their dialogs, with this disc's characters: read from the program, run headless, not compared on screen.
 
 ## Notes
 
@@ -40,6 +41,12 @@ It runs on the Apeiria module: 4049 of its 4643 functions match `apeiria.exe`, 3
 - Scene mode: scenes play `FD_SCENE_NN.MES`, seen bytes 3101 to 3114. Music mode's heard bytes are not in row order.
 - Up from the next arrow of the CG screen goes nowhere, as in the original.
 
+### System screens
+
+- The program draws them with the same code as `apeiria.exe`, and the area files lay them out the same way. The [Apeiria page](apeiria.md#settings-sound-save-load-and-backlog) applies.
+- The sound page has ten characters: アペイリア, 桐島　三羽, 東　ましろ, 一　久遠, 竜宮沙羅, 正円七海, 桐原　零一, ドクター, then other men and other women.
+- Voice files are `apf_...`, so the speaker's letter is the fifth: `a b c d h k z f`, `r` or `t` for other men, `s` or `p` for other women. The slider samples are `ap_...` files, which that letter puts under no character's volume.
+
 ### Sound
 
 - `HEffect` (class 17) is a second set of effect channels with the sub commands of `Effect`, and its own volume (`/Config/HEffect/Volume`, default 90), which nothing sets.
@@ -52,7 +59,7 @@ It runs on the Apeiria module: 4049 of its 4643 functions match `apeiria.exe`, 3
 
 ## Not done yet
 
-- Settings, sound, save, load and backlog are the runtime's older screens, not the game's own.
+- The system screens were not compared on screen with the original, and what the [Apeiria page](apeiria.md#not-done-yet) lists for its screens holds here too.
 
 ## Where things are in the executable
 
@@ -90,6 +97,10 @@ Addresses in `casablanca.exe` of the build above (image base 0x400000). The code
 | Sound object: sub command switch (jump table 0x4add34) | 0x4adc70 |
 | Effect volume; `HEffect` volume | 0x495050; 0x4950f0 |
 | Character number from a name | 0x44e0a0 |
+| Settings page, sound page, its toggle and bar places | 0x450960, 0x47f000, 0x535000.. |
+| Sound page samples | 0x47cc50 |
+| Speaker's letter of a voice file to character; default voice volumes | 0x495be0; 0x496560 |
+| Chorus voice lines | 0x495ac0 |
 | Extras (`Game.30` to `Game.32`) | 0x492280 |
 | Mode open test (bytes 3002 to 3004) | 0x4706f0 |
 | CG mode: page, buttons | 0x4469c0, 0x446650 |

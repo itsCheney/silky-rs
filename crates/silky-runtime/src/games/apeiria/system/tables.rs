@@ -150,6 +150,7 @@ impl Tables {
         match title {
             Title::Kotonatsu => Some(&KOTONATSU),
             Title::Apeiria => Some(&APEIRIA),
+            Title::Casablanca => Some(&CASABLANCA),
             Title::ButterflySeeker => Some(&BUTTERFLYSEEKER),
             Title::ChaosNightmare => Some(&CHAOSNIGHTMARE),
             Title::Kanoseka => Some(&crate::games::kanoseka::system::TABLES),
@@ -223,10 +224,10 @@ impl Tables {
     }
 
     /// Where a voice file's name has the speaker's letter: after `ko_`,
-    /// `ap_` and `bs_`, and after the fan disc's `bsf_`.
+    /// `ap_` and `bs_`, and after the fan discs' `apf_` and `bsf_`.
     fn letter_at(&self) -> usize {
         match self.title {
-            Title::ChaosNightmare => 4,
+            Title::Casablanca | Title::ChaosNightmare => 4,
             _ => 3,
         }
     }
@@ -385,6 +386,84 @@ pub static KOTONATSU: Tables = Tables {
     }),
 };
 
+/// The column layout of 景の海のアペイリア and its fan disc, whose programs
+/// draw these pages alike.
+const APEIRIA_COLUMN: ColumnArt = ColumnArt {
+    save_sheet: "save_p.akb",
+    save_bg: "save_load_bg.akb",
+    sample_text_y: 461,
+    sample_box_y: 441,
+    effect_y: 790,
+    sound: SoundSheet {
+        knob_h: 39,
+        digit: (13, 18),
+        main_digits: [1020, 1033, 1046, 1059],
+        char_digits: [174, 187, 200, 213],
+        char_digits_up: 32,
+    },
+    dialog: DialogGeometry {
+        confirm_box: (565, 0, 498, 212),
+        confirm_at: (391, 254),
+        question_at: (460, 301),
+        note_box: (565, 212, 498, 288),
+        note_at: (391, 185),
+        note_question_at: (460, 263),
+    },
+    save: SaveGeometry {
+        date: Figures {
+            size: (14, 22),
+            zero: (808, 988),
+            advance: 14,
+            mark: (948, 988),
+            mark_width: 14,
+            mark_dx: 0,
+            mark_advance: 14,
+        },
+        time: Figures {
+            size: (17, 26),
+            zero: (962, 988),
+            advance: 18,
+            mark: (1132, 988),
+            mark_width: 7,
+            mark_dx: 6,
+            mark_advance: 18,
+        },
+        small_date: Figures {
+            size: (9, 14),
+            zero: (808, 1026),
+            advance: 9,
+            mark: (898, 1026),
+            mark_width: 9,
+            mark_dx: 0,
+            mark_advance: 9,
+        },
+        small_time: Figures {
+            size: (11, 16),
+            zero: (808, 1010),
+            advance: 11,
+            mark: (918, 1010),
+            mark_width: 6,
+            mark_dx: 2,
+            mark_advance: 10,
+        },
+        row_time_x: 358,
+        box_date_x: [481, 886],
+        box_time_x: [555, 960],
+        quick_filled_x: 0,
+    },
+    log: LogGeometry {
+        voice: (81, 83, 86),
+        check_x: 107,
+        to_window: (1027, 88, 76, 86),
+        arrow_x: 1105,
+        arrow_y: [59, 617],
+        thumb: (1109, 515),
+        track: false,
+        text_top: 73.0,
+        line: 42.0,
+    },
+};
+
 /// 景の海のアペイリア.
 pub static APEIRIA: Tables = Tables {
     title: Title::Apeiria,
@@ -407,81 +486,38 @@ pub static APEIRIA: Tables = Tables {
     alpha: 30,
     music: 70,
     hidden_voice: None,
-    layout: Layout::Column(ColumnArt {
-        save_sheet: "save_p.akb",
-        save_bg: "save_load_bg.akb",
-        sample_text_y: 461,
-        sample_box_y: 441,
-        effect_y: 790,
-        sound: SoundSheet {
-            knob_h: 39,
-            digit: (13, 18),
-            main_digits: [1020, 1033, 1046, 1059],
-            char_digits: [174, 187, 200, 213],
-            char_digits_up: 32,
-        },
-        dialog: DialogGeometry {
-            confirm_box: (565, 0, 498, 212),
-            confirm_at: (391, 254),
-            question_at: (460, 301),
-            note_box: (565, 212, 498, 288),
-            note_at: (391, 185),
-            note_question_at: (460, 263),
-        },
-        save: SaveGeometry {
-            date: Figures {
-                size: (14, 22),
-                zero: (808, 988),
-                advance: 14,
-                mark: (948, 988),
-                mark_width: 14,
-                mark_dx: 0,
-                mark_advance: 14,
-            },
-            time: Figures {
-                size: (17, 26),
-                zero: (962, 988),
-                advance: 18,
-                mark: (1132, 988),
-                mark_width: 7,
-                mark_dx: 6,
-                mark_advance: 18,
-            },
-            small_date: Figures {
-                size: (9, 14),
-                zero: (808, 1026),
-                advance: 9,
-                mark: (898, 1026),
-                mark_width: 9,
-                mark_dx: 0,
-                mark_advance: 9,
-            },
-            small_time: Figures {
-                size: (11, 16),
-                zero: (808, 1010),
-                advance: 11,
-                mark: (918, 1010),
-                mark_width: 6,
-                mark_dx: 2,
-                mark_advance: 10,
-            },
-            row_time_x: 358,
-            box_date_x: [481, 886],
-            box_time_x: [555, 960],
-            quick_filled_x: 0,
-        },
-        log: LogGeometry {
-            voice: (81, 83, 86),
-            check_x: 107,
-            to_window: (1027, 88, 76, 86),
-            arrow_x: 1105,
-            arrow_y: [59, 617],
-            thumb: (1109, 515),
-            track: false,
-            text_top: 73.0,
-            line: 42.0,
-        },
-    }),
+    layout: Layout::Column(APEIRIA_COLUMN),
+};
+
+/// 景の海のアペイリア ～カサブランカの騎士～: アペイリア's screens with its
+/// own characters and samples.
+pub static CASABLANCA: Tables = Tables {
+    title: Title::Casablanca,
+    voices: &[
+        voice!(b"a", "アペイリア", "ap_a9999.ogg", 95, false),
+        voice!(b"b", "桐島　三羽", "ap_b9999.ogg", 94, false),
+        voice!(b"c", "東　ましろ", "ap_c9999.ogg", 95, false),
+        voice!(b"d", "一　久遠", "ap_d9999.ogg", 97, false),
+        voice!(b"h", "竜宮沙羅", "ap_h9999.ogg", 95, false),
+        voice!(b"k", "正円七海", "ap_k9999.ogg", 95, false),
+        voice!(b"z", "桐原　零一", "ap_z9999.ogg", 100, false),
+        voice!(b"f", "ドクター", "ap_f9999.ogg", 100, false),
+        voice!(b"rt", "その他男性", "ap_r9999.ogg", 100, false),
+        voice!(b"sp", "その他女性", "ap_s9999.ogg", 100, false),
+    ],
+    // The voice files are `apf_...`, so no character slider governs the
+    // `ap_` samples: the program reads the same letter of every name.
+    samples: [
+        "casablanca_shortinst.wav",
+        "ap_a9998.ogg",
+        "seg_013b.wav",
+        "seh_000.wav",
+    ],
+    window: [0, 25, 46],
+    alpha: 30,
+    music: 70,
+    hidden_voice: None,
+    layout: Layout::Column(APEIRIA_COLUMN),
 };
 
 /// バタフライシーカー.
@@ -547,6 +583,19 @@ mod tests {
         assert_eq!(BUTTERFLYSEEKER.voice_of("bs_t0001.ogg"), None);
         assert_eq!(CHAOSNIGHTMARE.voice_of("bsf_k0001.ogg"), Some(5));
         assert_eq!(CHAOSNIGHTMARE.voice_of("bsf_s13_0001.ogg"), Some(7));
+    }
+
+    #[test]
+    fn the_fan_discs_voices_are_read_at_their_fifth_letter() {
+        assert_eq!(CASABLANCA.voice_of("apf_f0001.ogg"), Some(7));
+        assert_eq!(CASABLANCA.voice_of("apf_p0001.ogg"), Some(9));
+        assert_eq!(CASABLANCA.voice_of("ap_a9999.ogg"), None);
+        assert_eq!(
+            CASABLANCA
+                .chorus("apf_x0000_hkz.ogg", |i| i != 5)
+                .as_deref(),
+            Some("apf_x0000_hz.ogg")
+        );
     }
 
     #[test]
