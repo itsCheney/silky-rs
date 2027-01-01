@@ -293,6 +293,16 @@ pub const BUILDS: &[Build] = &[
         sha256: "0f2abc62352f2121704b0386b29acb968be1b6221eea4c3732a21bed327f0276",
         profile: &ENGINE_2017,
     },
+    // 背徳と欲望の間で ～罪悪に濡れるオンナ～ (Silky's SAKURA, 2020):
+    // Visual Studio 2013, linked 2020-01-30.
+    Build {
+        exe: "haitoku.exe",
+        version: "1.0.0.0",
+        linked: 1580374018, // 2020-01-30 08:46:58
+        size: 2155008,
+        sha256: "cf99b72a0cf35eaabc9eddb1b7f2a21d75af21320722bca7dda14ca02318f986",
+        profile: &ENGINE_2017,
+    },
     // 先輩が私の妄想にドージンする. Size and SHA-256 not recorded yet:
     // the copy read was not the file as shipped. The time stamp is that of
     // the program; the version is its version resource.

@@ -108,6 +108,10 @@ pub fn returns_value(title: Title, engine: &Engine, class: i32, sub: i32) -> boo
             // 960 (subs 1 and 4) and 1006 (sub 0) push for those subs
             // only; its module answers them.
             Title::ShinsouNoise => matches!(sub, 30..=33 | 110 | 113 | 991 | 1009),
+            // 背徳と欲望の間で: the handlers that push onto the script stack.
+            // 41 (sub 2) and 810 (subs 0 and 2) push for those subs only;
+            // its module answers them.
+            Title::Haitoku => matches!(sub, 18 | 29..=34 | 60 | 61 | 9994),
             Title::Kimaten2 => matches!(
                 sub,
                 20 | 24

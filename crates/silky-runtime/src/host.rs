@@ -426,6 +426,8 @@ pub struct Play {
     pub shinsou_reasoning: Option<crate::games::shinsounoise::reasoning::ReasoningState>,
     /// Persistent state for シンソウノイズ stage effects.
     pub(crate) shinsou_fx: crate::games::shinsounoise::effects::State,
+    /// Persistent state for 背徳と欲望の間で stage effects.
+    pub(crate) haitoku_fx: crate::games::haitoku::effects::State,
     /// What 景の海のアペイリア's `Game.12` has put up, for its CG mode.
     pub(crate) cg_track: crate::games::apeiria::omake::CgTrack,
 }
@@ -1628,6 +1630,9 @@ impl Host for Runtime {
                         if title == Title::ShinsouNoise {
                             self.play.shinsou_fx.letter_sheet =
                                 args[1].as_str().map(str::to_string);
+                        }
+                        if title == Title::Haitoku {
+                            self.play.haitoku_fx.sheet_store = args[1].as_str().map(str::to_string);
                         }
                         if title == Title::Kanoseka {
                             self.scene.kano.store = args[1].as_str().map(str::to_string);

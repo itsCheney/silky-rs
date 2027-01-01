@@ -20,6 +20,7 @@ pub mod chaosnightmare;
 pub mod doujin;
 pub mod doukyuusei;
 pub mod fuyukuru;
+pub mod haitoku;
 pub mod kanoseka;
 pub mod kimaten1;
 pub mod kimaten2;
@@ -112,6 +113,7 @@ pub(crate) fn spec(title: Title) -> &'static Spec {
         Title::Kanoseka => &kanoseka::SPEC,
         Title::Riruka => &riruka::SPEC,
         Title::ShinsouNoise => &shinsounoise::SPEC,
+        Title::Haitoku => &haitoku::SPEC,
         Title::Unknown => &UNKNOWN,
     }
 }
@@ -461,6 +463,13 @@ impl Runtime {
             if let Some(flow) = self.butterflyseeker_game(vm, command, &args) {
                 return flow;
             }
+        }
+        if title == Title::Haitoku {
+            if let Some(flow) = self.haitoku_game(vm, command, &args) {
+                return flow;
+            }
+            self.skip(format!("Game.{command}.{sub}"), vm, GAME, command);
+            return Ok(Flow::Continue);
         }
         let plain = [cmd::TITLE, cmd::LOCALIZE, cmd::SPEAKER];
         // A selection's last value is its window style (9, or -1 for the

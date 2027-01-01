@@ -128,6 +128,8 @@ pub enum Title {
     Riruka,
     /// シンソウノイズ ～受信探偵の事件簿～ (Azurite, 2016).
     ShinsouNoise,
+    /// 背徳と欲望の間で ～罪悪に濡れるオンナ～ (Silky's SAKURA, 2020).
+    Haitoku,
     /// A game not known yet: it gets the shared engine and the common
     /// `Game` commands only.
     Unknown,
@@ -174,6 +176,7 @@ impl Title {
             ("riruka.exe", Title::Riruka),
             ("shinsounoise.exe", Title::ShinsouNoise),
             ("shinsounoise_boot.exe", Title::ShinsouNoise),
+            ("haitoku.exe", Title::Haitoku),
         ] {
             if let Some(file) = files.open_file(exe)? {
                 return Ok((title, Some(file)));
