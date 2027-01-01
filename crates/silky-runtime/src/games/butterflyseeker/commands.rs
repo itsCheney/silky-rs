@@ -151,7 +151,19 @@ impl Runtime {
             return Some(flow);
         }
         use super::fillblank::Mode;
+        if c.command == CHARACTER
+            && matches!(c.sub, 0 | 3 | 4 | 10 | 12)
+            && self.play.characters_before.is_none()
+        {
+            self.play.characters_before = Some(self.scene.characters.clone());
+        }
+        if c.command == PICTURE && matches!(c.sub, 2 | 3) {
+            self.play.characters_before = None;
+        }
         match (c.command, c.sub, c.args.len()) {
+            // Side slots (1 and 2) slide 48 px in/out during fades, as in
+            // 景の海のアペイリア.
+            (CHARACTER, 2, 0) => return self.apeiria_show_characters(),
             // 0 and 3 create the screen, 2 and 5 drop it: it lives while
             // it runs.
             (SEARCH_SELECT, 0 | 2 | 3 | 5, 0) => self.done(),
@@ -283,6 +295,10 @@ impl Runtime {
                 self.play.vo_cancel = true;
                 self.done()
             }
+            // (w, h, slot): writes a zero-filled w*h*4 raw RGBA thumbnail
+            // file (`thm%03u`) during FLAGINI; this runtime keeps its own
+            // PNG thumbnails in the save store.
+            (1010, _, 3) => self.done(),
             // The runtime draws every frame anyway.
             (REDRAW, _, 0) => self.done(),
             _ => None,
@@ -475,8 +491,13 @@ impl Runtime {
             );
         }
         let Some(result) = outcome.result else {
-            if let (true, true, Some(s)) = (flash, outcome.flash, &mut self.scene.fill_blank) {
-                s.flash = Some(0);
+            if let Some(s) = &mut self.scene.fill_blank {
+                if let Some(sys) = outcome.system {
+                    s.pending_system = Some(sys);
+                }
+                if flash && outcome.flash {
+                    s.flash = Some(0);
+                }
             }
             return false;
         };
@@ -773,6 +794,9 @@ impl Runtime {
             );
         }
         let Some(result) = outcome.result else {
+            if let (Some(sys), Some(s)) = (outcome.system, &mut self.scene.case_allocation) {
+                s.pending_system = Some(sys);
+            }
             return false;
         };
         if let Some(s) = &mut self.scene.case_allocation {
@@ -783,6 +807,27 @@ impl Runtime {
         self.play.choice_status.clear();
         vm.push(result);
         true
+    }
+
+    /// Takes a system button press (0..=5) queued by SearchSelect, FillBlank,
+    /// or CaseAllocation.
+    pub(crate) fn take_deduction_system(&mut self) -> Option<usize> {
+        self.scene
+            .search_select
+            .as_mut()
+            .and_then(|s| s.pending_system.take())
+            .or_else(|| {
+                self.scene
+                    .fill_blank
+                    .as_mut()
+                    .and_then(|s| s.pending_system.take())
+            })
+            .or_else(|| {
+                self.scene
+                    .case_allocation
+                    .as_mut()
+                    .and_then(|s| s.pending_system.take())
+            })
     }
 
     fn case_allocation_mut(&mut self) -> Option<&mut super::caseallocation::CaseAllocation> {

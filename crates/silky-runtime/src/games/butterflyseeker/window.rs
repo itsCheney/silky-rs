@@ -25,11 +25,26 @@ use crate::Result;
 
 /// Sheet of the window and its buttons.
 pub const SHEET: &str = "message_p.akb";
-/// Top of the window on screen.
+/// Top of the window on screen (`/Config/MesWnd/Pos`), highest dragged top,
+/// and height of the window band.
 pub const TOP: i32 = 467;
+pub const HIGHEST_TOP: i32 = 10;
+pub const HEIGHT: i32 = 253;
 /// The alpha mask that takes the window colour, and the texture over it.
 pub const BAND: (u32, u32, u32, u32) = (0, 253, 1280, 253);
 pub const TEXTURE: (u32, u32, u32, u32) = (0, 0, 1280, 253);
+
+/// Whether `(x, y)` lies on the message window band (area `0x100`).
+pub fn on_window(ui: &Ui, x: i32, y: i32) -> bool {
+    let top = TOP + ui.window.shift;
+    (0..1280).contains(&x) && (top..top + HEIGHT).contains(&y)
+}
+
+/// Vertical shift from `TOP` when dragged from `press_y` (starting at shift
+/// `from`) to `y`, clamped to `HIGHEST_TOP..=TOP`.
+pub fn dragged(press_y: i32, from: i32, y: i32) -> i32 {
+    (TOP + from + (y - press_y)).clamp(HIGHEST_TOP, TOP) - TOP
+}
 
 /// Alpha the mask is drawn with at window opacity `opacity` (0..1): the
 /// executable subtracts the transparency setting, scaled to 255 and cut
@@ -144,7 +159,7 @@ const WAIT_ORIGIN: [(u32, u32); 2] = [(1300, 207), (1370, 207)];
 
 /// Button cells: 55 x 48, four state rows from y = 551 (normal, hover,
 /// pressed, disabled). Buttons 0 to 10 sit in a row from x = 720; the
-/// notebook button (11) and the window move handle (12) are the last two
+/// notebook button (11) and the bar button 12 are the last two
 /// columns, in that order. The hide cross (13) is a 31 x 32 cell from
 /// (1435, 551), rows 32 apart.
 const CELL: (u32, u32) = (55, 48);
@@ -210,11 +225,18 @@ impl Bar {
         Ok(Self { buttons })
     }
 
-    pub fn hit(&self, _ui: &Ui, x: i32, y: i32) -> Option<Button> {
-        // The handle that drags the window is not done.
+    fn shifted_area(id: i32, mut a: Area, shift: i32) -> Area {
+        if id == 13 {
+            a.top += shift;
+            a.bottom += shift;
+        }
+        a
+    }
+
+    pub fn hit(&self, ui: &Ui, x: i32, y: i32) -> Option<Button> {
         self.buttons
             .iter()
-            .find(|(id, a)| *id != 12 && a.contains(x, y))
+            .find(|&&(id, a)| id != 12 && Self::shifted_area(id, a, ui.window.shift).contains(x, y))
             .map(|&(id, _)| Button::Bar(button(id)))
     }
 
@@ -228,6 +250,7 @@ impl Bar {
     ) -> Result<()> {
         let sheet = assets.image(SHEET)?;
         for &(id, a) in &self.buttons {
+            let a = Self::shifted_area(id, a, ui.window.shift);
             let b = Button::Bar(button(id));
             let active = bar_active(ui, button(id));
             let mut state = ui.state(b, ui.enabled(b), active) as u32;
@@ -252,6 +275,7 @@ impl Bar {
             .iter()
             .find(|(id, _)| *id != 12 && ui.hover == Some(Button::Bar(button(*id))));
         if let (Some(tr), Some(&(id, area))) = (help, hover) {
+            let area = Self::shifted_area(id, area, ui.window.shift);
             if let Some(line) = bar_help(button(id)) {
                 draw_bar_balloon(canvas, &sheet, line, area, id == 13, tr);
             }
@@ -268,7 +292,7 @@ fn draw_wait(canvas: &mut Canvas, sheet: &Arc<Image>, ui: &Ui) {
         sheet,
         (x, y + h * frame, w, h),
         WAIT_AT.0,
-        WAIT_AT.1,
+        WAIT_AT.1 + ui.window.shift,
         false,
         255,
     );
@@ -411,5 +435,18 @@ mod tests {
             [200, 100, 50, 0]
         );
         assert_eq!(window_pixel(black, [200, 100, 50, 0], 0, 128), [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn window_drag_clamps_between_top_and_highest() {
+        assert_eq!(dragged(500, 0, 400), -100);
+        assert_eq!(dragged(500, 0, 0), HIGHEST_TOP - TOP);
+        assert_eq!(dragged(500, -100, 700), 0);
+        let mut ui = Ui::default();
+        assert!(on_window(&ui, 640, TOP));
+        assert!(!on_window(&ui, 640, TOP - 1));
+        ui.window.shift = -200;
+        assert!(on_window(&ui, 640, TOP - 200));
+        assert!(!on_window(&ui, 640, TOP - 201));
     }
 }

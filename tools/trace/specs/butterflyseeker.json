@@ -7,7 +7,10 @@
       "1": "Select", "2": "MesWnd", "3": "Shake", "10": "Font", "11": "Value", "12": "Mouse",
       "13": "Anime", "14": "Flag", "15": "Music", "16": "Effect", "17": "HEffect", "18": "Voice",
       "19": "Sprite", "20": "Screen", "21": "Script", "22": "BackLog", "23": "Movie", "24": "OneMes",
-      "25": "Xml", "26": "Ui", "27": "Save", "28": "Wait", "29": "Game"}}},
+      "25": "Xml", "26": "Ui", "27": "Save", "28": "Wait", "29": "Game"}},
+     "only": {"read": "[[ebp]+4]", "is": ["0x4b444a"]}},
+    {"at": "0x4afb8b", "result": true, "vector": "edi",
+     "only": {"read": "[ebp+4]", "is": ["0x4b444a"]}},
     {"at": "0x49d1d0", "call": "message"}
   ]
 }

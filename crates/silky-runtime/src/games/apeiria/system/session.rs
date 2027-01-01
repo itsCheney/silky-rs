@@ -32,10 +32,11 @@ impl Session {
     }
 
     pub(crate) fn family_gate(&self, from_title: bool) -> menu::Gate {
+        let locked = self.rt.assets.game().title.is_butterfly() && self.bs_replay_locked();
         menu::Gate {
-            can_save: self.can_save_here() && self.saves.is_some(),
-            has_saves: self.ui.has_saves,
-            has_log: !self.log.is_empty() && self.state == State::Text,
+            can_save: !locked && self.can_save_here() && self.saves.is_some(),
+            has_saves: !locked && self.ui.has_saves,
+            has_log: !self.log.is_empty() && (self.state == State::Text || self.bs_deduction_up()),
             from_title,
             notebook: self.vm.var_b(NOTEBOOK_FLAG) != 0,
         }

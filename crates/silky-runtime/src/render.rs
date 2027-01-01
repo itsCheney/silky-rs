@@ -1422,6 +1422,7 @@ impl Renderer {
             }
         } else if scene.text.is_some() && window && self.title.is_butterfly() {
             use butterflyseeker::window;
+            let shift = self.kanoseka_shift;
             let parts = assets.image(window::SHEET)?;
             let (color, opacity) = self.window;
             let fill = color.map(|c| (c.clamp(0.0, 1.0) * 255.0) as u8);
@@ -1438,7 +1439,7 @@ impl Renderer {
                 &img,
                 (0, 0, img.width, img.height),
                 0,
-                window::TOP,
+                window::TOP + shift,
                 false,
                 255,
             );
@@ -1447,16 +1448,23 @@ impl Renderer {
                 let img =
                     crate::games::apeiria::holo::cut(&img, window::portrait_window(body), 255);
                 let (x, y) = window::PORTRAIT_AT;
-                canvas.draw_scaled(&img, x, y, window::PORTRAIT_SCALE);
+                canvas.draw_scaled(&img, x, y + shift as f32, window::PORTRAIT_SCALE);
             }
             if text {
-                self.draw_text_at(&mut canvas, scene, None, (0, 0));
+                self.draw_text_at(&mut canvas, scene, None, (0, shift));
             }
             // The speaker's name is a row of its own above the speech; it
             // is there before the speech runs.
             let name = scene.speaker_name.as_deref();
             if let (Some((name, x, y)), Some(tr)) = (window::name_row(name), &self.text) {
-                self.draw_edged(tr, &mut canvas, name, x, y, self.text_layout.size);
+                self.draw_edged(
+                    tr,
+                    &mut canvas,
+                    name,
+                    x,
+                    y + shift as f32,
+                    self.text_layout.size,
+                );
             }
         } else if scene.text.is_some() && window && self.title == Title::Kanoseka {
             self.kanoseka_window(&mut canvas, scene, assets, text)?;

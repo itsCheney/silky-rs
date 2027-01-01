@@ -11,7 +11,7 @@ Both are linked with Visual Studio 2013 (linker 12.0) and have the engine-2017 p
 | Version | Linked (UTC) | Size | SHA-256 | Notes |
 | --- | --- | --- | --- | --- |
 | 1.0.1.0 | 2018-03-27 03:54:10 | 2,535,424 | `4eb6b44c84917f37e7e50bf1892ff71b5d91213d8a108bc1851e49929786790a` | The official update. The build tested |
-| 1.0.2.0 | 2018-04-23 10:30:16 | 2,954,240 | `455c7ae5f9e335d1e7b27ccba1f55c05f701fc7fe6cfb8919c8d0c048e080956` | The purchaser bonus scenario patch: adds `Script2.arc` and `layer3.arc`. Listed, not run yet |
+| 1.0.2.0 | 2018-04-23 10:30:16 | 2,954,240 | `455c7ae5f9e335d1e7b27ccba1f55c05f701fc7fe6cfb8919c8d0c048e080956` | The purchaser bonus scenario patch: adds `Script2.arc` and `layer3.arc`. Headless playthrough runs all routes including `S06_22.MES` to `S06_29.MES` (32,867 lines, 0 unhandled calls); extra 1.0.2.0 CG/scene/ending entries are not in the extras tables yet |
 
 The addresses below are those of 1.0.1.0.
 
@@ -19,15 +19,15 @@ The addresses below are those of 1.0.1.0.
 
 What a bullet does not call compared has not been compared on screen with the original.
 
-- Title menu, message window, speaker name row, text layout, normal choices, the notebook icon's blink and the chapter 1 effects: compared under Wine.
-- Standing characters: compared under Wine (sizes 55 and 70).
-- The overlays, pictures and screen effects the story uses (`Game.16` to `19`, `24`, `25`, `1002`, `1005`, `1007`): read from the program. The zoom of `19` was compared.
-- Search select screens (20): compared for the first question (to about a pixel). Fill-in-the-blank puzzles (21): compared for the first puzzle.
+- Title menu, message window (including vertical dragging when `/Config/MesWnd/IsMove` is 0, clamped to 10..467), speaker name row, text layout, normal choices, the notebook icon's blink and the chapter 1 effects: compared under Wine.
+- Standing characters (including the 48 px fade-in/out slide of side slots 1 and 2): compared under Wine (sizes 55 and 70).
+- The overlays, pictures and screen effects the story uses (`Game.16` to `19`, `24`, `25`, `1002`, `1005`, `1007`, `1010`): read from the program. The zoom of `19` was compared.
+- Search select screens (20), fill-in-the-blank puzzles (21) and case allocation (23): six bottom-left system buttons (config, sound, backlog, save, load, notebook) with original gray rules, plus the option bubbles' slow scale pulse. Search select compared for the first question (to about a pixel); fill-in-the-blank compared for the first puzzle.
 - Notebook (22) and case allocation (23): read from the program.
-- Extras (30 to 33): CG mode (83 entries, 675 pictures), scene mode (8 scenes), music mode (26 tracks), ending list (9). Read from the program.
+- Extras (30 to 33): CG mode (83 entries, 675 pictures), scene mode (8 scenes), music mode (26 tracks), ending list (9), with mouse wheel and arrow-key navigation. Read from the program.
 - Staff roll (990): read from the program.
 - Settings, sound, save, load and both backlogs, in this game's own look: compared under Wine. The pages match but for letter edges; the save thumbnails are smoother here, and going from the full backlog to a settings page is not animated.
-- Run under Wine with the agent ([trace.md](../trace.md)) from the start to the first notebook (Ctrl held, movies off), the original and `snap` agree on 6,000 calls, apart from the logo's wait loop and the differences under "Not done yet". The engine calls follow [engine-2017](../builds/README.md#engine-2017) with the four differences listed there; the trace probe is on that page.
+- Run under Wine with the agent ([trace.md](../trace.md)) from the start to the first notebook (Ctrl held, movies off, with the main-script `only` filter and `result` breakpoint), the original and `snap` agree on 7,281 compared calls including `Voice.5`, `Game.11` and return values, apart from the logo's sound wait loop and three `MesWnd.3` calls whose text only the runtime's trace carries. The engine calls follow [engine-2017](../builds/README.md#engine-2017) with the four differences listed there; the trace probe is on that page.
 
 ## Notes
 
@@ -62,20 +62,15 @@ silky-run snap <game folder> --lines 99999999 --plays 3 --path 1,0,0,0,1,0,0,0,0
 
 ## Not done yet
 
-- 1010 (writes a zero-filled file).
-- Moving the message window: its handle does nothing.
-- The 48 px slide of slots 1 and 2 as characters fade in or out.
-- Search select and puzzle screens: the six system buttons do nothing; the gray rules of the backlog, save and load buttons and the bubbles' slow size pulse are missing.
 - Puzzles: the look of a held cloud and the flash length are not checked.
 - Provisional: which layers the 1002 mosaic covers, and the black screen between a mosaic out and the next in when the script waits.
 - Notebook: fades, hover look, the last victim page of chapters 3 and 4, and the unlock flags of a few extra blocks are not checked. The closing sound is assumed.
-- Case allocation: whether the hover frame clears when the pointer leaves, the grow animation and the system buttons are provisional.
+- Case allocation: whether the hover frame clears when the pointer leaves and the grow animation are provisional.
 - The first line's baseline assumes the ascent of the game's font.
 - The place of the memo's letters in the save box was not compared.
-- Extras: no mouse wheel or arrow keys; click sounds, hover colours and the scene thumbnail animation are not checked.
+- Extras: click sounds, hover colours and the scene thumbnail animation are not checked; the extra CG, scene and ending entries added by 1.0.2.0 are not yet in the extras tables.
 - The staff roll's timing is not compared.
-- Trace: the original runs the previous line's `Voice.5` and `Game.11` again (the spec has no `only` filter for this build yet), and three `MesWnd.3` calls carry the line's text only in the runtime's trace.
-- Build 1.0.2.0 has not been run.
+- Trace: recorded only up to the first notebook (three `MesWnd.3` calls carry the line's text only in the runtime's trace).
 
 ## Where things are in the executable
 
