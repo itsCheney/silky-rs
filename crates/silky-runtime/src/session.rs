@@ -3008,6 +3008,10 @@ impl Session {
     }
 
     pub(crate) fn open_save_load(&mut self, mode: Mode) {
+        if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
+            self.open_haitoku_save_load(mode);
+            return;
+        }
         if self.douk_system.is_some()
             && self.open_after_fade(crate::games::doukyuusei::menu::Next::Save {
                 load: mode == Mode::Load,
@@ -3055,6 +3059,10 @@ impl Session {
     }
 
     pub(crate) fn open_backlog(&mut self) {
+        if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
+            self.open_haitoku_backlog();
+            return;
+        }
         if self.douk_system.is_some()
             && self.open_after_fade(crate::games::doukyuusei::menu::Next::Backlog)
         {

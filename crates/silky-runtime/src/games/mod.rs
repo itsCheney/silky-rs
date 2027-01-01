@@ -332,6 +332,7 @@ impl Session {
 
     pub(crate) fn game_screen_refresh(&mut self) {
         self.douk_screen_refresh();
+        self.haitoku_screen_refresh();
     }
 
     pub(crate) fn game_screen_press(&mut self, id: i32, x: i32, y: i32) -> Result<()> {
@@ -340,7 +341,7 @@ impl Session {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_press(id, x),
             Some(ScreenOf::Family) => self.family_press(id),
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press(id, x, y),
-            Some(ScreenOf::Haitoku) => self.haitoku_screen_press(id, x),
+            Some(ScreenOf::Haitoku) => self.haitoku_screen_press(id, x, y),
             None => Ok(()),
         }
     }
