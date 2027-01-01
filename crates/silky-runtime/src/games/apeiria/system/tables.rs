@@ -151,6 +151,7 @@ impl Tables {
             Title::Kotonatsu => Some(&KOTONATSU),
             Title::Apeiria => Some(&APEIRIA),
             Title::ButterflySeeker => Some(&BUTTERFLYSEEKER),
+            Title::ChaosNightmare => Some(&CHAOSNIGHTMARE),
             Title::Kanoseka => Some(&crate::games::kanoseka::system::TABLES),
             _ => None,
         }
@@ -221,24 +222,36 @@ impl Tables {
         s.punctuation_pause = self.title == Title::Kanoseka;
     }
 
-    /// The voice slider of a voice file, by the fourth character of its
+    /// Where a voice file's name has the speaker's letter: after `ko_`,
+    /// `ap_` and `bs_`, and after the fan disc's `bsf_`.
+    fn letter_at(&self) -> usize {
+        match self.title {
+            Title::ChaosNightmare => 4,
+            _ => 3,
+        }
+    }
+
+    /// The voice slider of a voice file, by the speaker's letter in its
     /// name; `None` for a file no slider governs.
     pub fn voice_of(&self, file: &str) -> Option<usize> {
-        let c = file.as_bytes().get(3)?.to_ascii_lowercase();
+        let c = file.as_bytes().get(self.letter_at())?.to_ascii_lowercase();
         self.voices.iter().position(|v| v.letters.contains(&c))
     }
 
-    /// A chorus line (`ko_x0001_fg.ogg`: the letters from the tenth
-    /// character name the speakers) without the speakers who are turned
-    /// off. `None` when nobody is left; other names come back unchanged.
+    /// A chorus line (`ko_x0001_fg.ogg`: an `x` for the speaker's letter,
+    /// and letters after the number that name the speakers) without the
+    /// speakers who are turned off. `None` when nobody is left; other names
+    /// come back unchanged.
     pub fn chorus(&self, file: &str, on: impl Fn(usize) -> bool) -> Option<String> {
         let lower = file.to_ascii_lowercase();
         let b = lower.as_bytes();
-        if b.get(3) != Some(&b'x') || b.get(8) != Some(&b'_') || !file.is_ascii() {
+        let x = self.letter_at();
+        let names = x + 6;
+        if b.get(x) != Some(&b'x') || b.get(x + 5) != Some(&b'_') || !file.is_ascii() {
             return Some(file.to_string());
         }
-        let end = file.find('.').unwrap_or(file.len()).max(9);
-        let kept: String = file[9..end]
+        let end = file.find('.').unwrap_or(file.len()).max(names);
+        let kept: String = file[names..end]
             .chars()
             .filter(|c| {
                 let l = c.to_ascii_lowercase() as u8;
@@ -251,7 +264,7 @@ impl Tables {
         if kept.is_empty() {
             return None;
         }
-        let stem = &file[..9];
+        let stem = &file[..names];
         Some(format!("{stem}{kept}.ogg"))
     }
 }
@@ -492,6 +505,29 @@ pub static BUTTERFLYSEEKER: Tables = Tables {
     layout: Layout::Strip,
 };
 
+/// バタフライシーカー カオスナイトメア: バタフライシーカー's screens with one
+/// more character.
+pub static CHAOSNIGHTMARE: Tables = Tables {
+    title: Title::ChaosNightmare,
+    voices: &[
+        voice!(b"a", "天童　優衣", "bsf_a9999.ogg", 85, false),
+        voice!(b"d", "桐生　梓", "bsf_d9999.ogg", 85, false),
+        voice!(b"b", "氷室　千歳", "bsf_b9999.ogg", 95, false),
+        voice!(b"e", "九重　透子", "bsf_e9999.ogg", 92, false),
+        voice!(b"c", "早乙女　羽矢", "bsf_c9999.ogg", 95, false),
+        voice!(b"k", "音無　凛子", "bsf_k9999.ogg", 95, false),
+        voice!(b"rfg", "その他男性", "bsf_r9999.ogg", 95, true),
+        voice!(b"shi", "その他女性", "bsf_s9999.ogg", 95, false),
+    ],
+    // The sound page has no row for the last one.
+    samples: ["op_short_inst.wav", "bsf_a9998.ogg", "seg_001c.wav", ""],
+    window: [0, 0, 0],
+    alpha: 50,
+    music: 75,
+    hidden_voice: None,
+    layout: Layout::Strip,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -509,6 +545,8 @@ mod tests {
         assert_eq!(BUTTERFLYSEEKER.voice_of("bs_d0001.ogg"), Some(1));
         assert_eq!(BUTTERFLYSEEKER.voice_of("bs_g0001.ogg"), Some(5));
         assert_eq!(BUTTERFLYSEEKER.voice_of("bs_t0001.ogg"), None);
+        assert_eq!(CHAOSNIGHTMARE.voice_of("bsf_k0001.ogg"), Some(5));
+        assert_eq!(CHAOSNIGHTMARE.voice_of("bsf_s13_0001.ogg"), Some(7));
     }
 
     #[test]
@@ -518,6 +556,12 @@ mod tests {
         assert_eq!(c(&all).as_deref(), Some("ko_x0001_fg.ogg"));
         assert_eq!(c(&|i| i != 5).as_deref(), Some("ko_x0001_g.ogg"));
         assert_eq!(c(&|_| false), None);
+        assert_eq!(
+            CHAOSNIGHTMARE
+                .chorus("bsf_x0001_abc.ogg", |i| i != 0)
+                .as_deref(),
+            Some("bsf_x0001_bc.ogg")
+        );
         assert_eq!(
             KOTONATSU.chorus("ko_a0001.ogg", |_| false).as_deref(),
             Some("ko_a0001.ogg")

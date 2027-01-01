@@ -17,6 +17,7 @@ The story was compared with the original under Wine by replaying its random play
 - **Swap puzzles** (21.3 to 21.5): drag keywords onto wrong brackets, then 確定. Screenshots of the puzzle and its tutorial match.
 - **Find puzzles** (21.6 to 21.8): click the words hidden in the text. Look not compared.
 - **Tutorials** 25(4) and 25(5).
+- **Save, load, settings, sound and backlog screens**: the first game's, with 音無　凛子 as one more voice. Run headless, not compared on screen.
 - **Slides** (`1002.3`, `1002.4`) and **staff roll**: screenshots match.
 - **Extras**: CG mode (23 entries, 224 pictures), scene mode (two scenes), music mode (26 tracks). No ending list. Read from the program, not compared.
 - **Title**: the extras panel also has 捜査手帳.
@@ -34,9 +35,8 @@ silky-run snap <game folder> --xml /Config/Movie/Play=0 --lines 9999 --path 0,1,
 
 ## Not done yet
 
-- Its own save, load, settings and backlog screens: the buttons do nothing. Quick save and the auto save points work.
 - The slides are not shortened when `/Config/DisplayEffect/Speed` is 1.
-- The extras, the find puzzle's look, the third search select and the choice page bars are not compared on screen.
+- The extras, the system screens, the find puzzle's look, the third search select and the choice page bars are not compared on screen.
 
 ## Where things are in the executable
 
@@ -75,6 +75,7 @@ Addresses in `ChaosNightmare.exe` 1.0.0.0 as linked (image base 0x400000).
 | `Game.1007`, voice-timed pictures | 0x496530 |
 | `Game.1009`, `Game.1010` | 0x496620, 0x496710 |
 | Choice list: page, click | 0x476690, 0x4759d0 |
+| Voice slider of a speaker's letter; default volumes | 0x4998a0; 0x49a210 |
 | CG mode: page, click, registration | 0x443fe0, 0x4433b0, 0x444df0 |
 | CG mode: grid, full screen | 0x447360, 0x447bc0 |
 | CG mode: picture table (224 rows of 0x24 bytes), entry table (23 rows of 0x10 bytes) | 0x6d4c80, 0x6d2b50 |
