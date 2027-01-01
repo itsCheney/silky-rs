@@ -31,14 +31,13 @@ What a bullet does not call compared has not been compared with the original.
 - Settings are the runtime's `Settings`, with this program's defaults. Voice volume goes by character (`sn_a` to `sn_h`, `sn_v`, `sn_w`, and `sn_i` for the inner voice). The 清川ひかり row of the sound page opens with byte 1000.
 - Extras unlocks: tabs by bytes 3002 plus the tab; scenes 3101 to 3112; music 3050 plus the track (39 tracks); ending cards by bytes 1003, 1002, 1004 to 1009. The CG viewer keys pure green out of event difference layers. The current tab is kept in `g[19]`.
 - A load starts the effects that stay up again (tint, breath animations, the looping screen effect, the item and table panels) from the notes the scripts keep in the `Save` store, as the library script does in the original. The original slides the two panels in again; the runtime puts them up at once. Read from the scripts, not compared.
-- The reasoning boards write `g[13]`, `g[15]`, `g[16]`, `g[17]` and `g[21]`. Free text is limited to 20 Shift-JIS bytes. A board stays up under the messages, behind the characters, as it was when its input ended.
+- The reasoning boards write `g[13]`, `g[15]`, `g[16]`, `g[17]` and `g[21]`. Free text is limited to 20 Shift-JIS bytes. A board stays up under the messages, behind the characters, as it was when its input ended. The small portrait (`Game.13.9` side 38) goes over the message window's panel and under its text.
 
 ## Not done yet
 
 - Full start-to-ending playthroughs of every route, and comparison with a trace of the original.
 - `Game.1003`, `Game.1010` (writes a zero-filled init file) and `Game.1011` (`CFuncSelect`, unused by the scripts) do nothing.
 - Settings screen: the sample window's ground is a flat colour (151, 238, 241, measured; its source picture was not found), and the help line uses the runtime's font (the original's is a pixel smaller).
-- The small portrait is drawn under the message window's panel and under the sketch panels (the original draws it over both), and the `Game.997` table panel over the characters (the original draws it behind them).
 - A few minor visual details.
 
 ## Where things are in the executable

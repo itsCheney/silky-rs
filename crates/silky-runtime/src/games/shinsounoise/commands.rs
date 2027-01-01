@@ -399,6 +399,7 @@ impl Runtime {
                     alpha: 255,
                 };
                 scene.characters.insert(c.int(3), character);
+                scene.figures.forget(c.int(3));
             }
             // (time, slot, face): another face picture of the character.
             (1, 3) => {
@@ -416,11 +417,13 @@ impl Runtime {
             // (time, slot): remove one.
             (3, 2) => {
                 scene.characters.remove(&c.int(1));
+                scene.figures.forget(c.int(1));
                 self.play.character_time = self.play.character_time.max(c.int(0));
             }
             // (time): remove all.
             (4, 1) => {
                 scene.characters.clear();
+                scene.figures.forget_all();
                 self.play.character_time = self.play.character_time.max(c.int(0));
             }
             // 13.5 and 13.6 push (slot, name): the script pushes slot
@@ -504,6 +507,7 @@ impl Runtime {
                     alpha: c.int(0).clamp(0, 255),
                 };
                 scene.characters.insert(c.int(4), character);
+                scene.figures.forget(c.int(4));
             }
             // 9 (layer, slot): character sprite depth/layer priority.
             (9, 2) => {

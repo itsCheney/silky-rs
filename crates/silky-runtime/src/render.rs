@@ -364,6 +364,7 @@ impl Renderer {
             false,
             alpha,
         );
+        self.draw_characters(canvas, scene, assets, true)?;
         if text {
             self.draw_text_at(canvas, scene, None, (0, shift));
         }
@@ -957,7 +958,73 @@ impl Renderer {
                 .draw_where(&mut canvas, &scene.effects, assets, |s| s.z < CHARACTERS);
         }
         behind(&mut canvas, assets, self.text())?;
+        // シンソウノイズ: the table panel of `Game.997` lies behind the
+        // standing characters.
+        if self.title == Title::ShinsouNoise && !scene.effects.sprites.is_empty() {
+            self.effects
+                .draw_where(&mut canvas, &scene.effects, assets, |s| {
+                    s.owner == crate::games::shinsounoise::effects::TABLE
+                });
+        }
+        self.draw_characters(&mut canvas, scene, assets, false)?;
+        if let Some(cut) = &scene.riruka.cut {
+            let img = assets.image(&cut.name)?;
+            let part = (0, 0, img.width, img.height);
+            canvas.draw_part(&img, part, cut.at.0, cut.at.1, false, cut.alpha);
+        }
+        if scene.riruka.beam.is_some() {
+            let (cx, cy, scale, alpha) = scene.riruka.beam_place();
+            if let Some(beam) = &scene.riruka.beam {
+                let img = assets.image(&beam.name)?;
+                let hw = img.width as f32 * scale / 2.0;
+                let hh = img.height as f32 * scale / 2.0;
+                canvas.draw_sprite(
+                    Some(&img),
+                    (0, 0, img.width, img.height),
+                    [[cx - hw, cy - hh], [cx + hw, cy - hh], [cx - hw, cy + hh]],
+                    [255, 255, 255, alpha],
+                    false,
+                );
+            }
+        }
+        if let Some((slot, c)) = &scene.white {
+            let img = assets.image(&c.body)?;
+            let s = c.scale as f32 / 100.0;
+            let (dx, top) = crate::games::apeiria::characters::place(*slot, &c.body, s);
+            let (w, h) = (img.width as f32 * s, img.height as f32 * s);
+            let x = self.size().0 as f32 / 2.0 + dx - w / 2.0 + c.offset.0 as f32;
+            let y = top + c.offset.1 as f32;
+            let corners = [[x, y], [x + w, y], [x, y + h]];
+            let part = (0, 0, img.width, img.height);
+            let color = [255, 255, 255, c.alpha.clamp(0, 255) as u8];
+            canvas.draw_sprite(Some(&img), part, corners, color, true);
+        }
+        if self.title.is_apeiria() {
+            self.apeiria_vo_picture(&mut canvas, scene, assets)?;
+            self.draw_panels(&mut canvas, &scene.panels, assets)?;
+            self.draw_movie_cover(&mut canvas, &scene.panels);
+        }
+        Ok(canvas)
+    }
+
+    /// シンソウノイズ: `Game.13.9` can put a figure over the message
+    /// window's panel and under its text (the small portrait).
+    fn stands_in_front(&self, scene: &Scene, slot: i32) -> bool {
+        // The panel's priority is 37; a side code is one less than a depth.
+        self.title == Title::ShinsouNoise && scene.figures.depth(slot).is_some_and(|d| d > 37)
+    }
+
+    /// The standing characters, back to front: those over the message
+    /// window or the others.
+    fn draw_characters(
+        &mut self,
+        canvas: &mut Canvas,
+        scene: &Scene,
+        assets: &mut Assets,
+        front: bool,
+    ) -> Result<()> {
         let mut chars: Vec<_> = scene.characters.iter().collect();
+        chars.retain(|(slot, _)| self.stands_in_front(scene, **slot) == front);
         chars.sort_by_key(|(slot, _)| scene.figures.depth(**slot).unwrap_or(slot_layout(**slot).1));
         for (slot, c) in chars {
             let img =
@@ -1020,44 +1087,7 @@ impl Renderer {
             }
             canvas.draw_scaled(&img, x, y, s);
         }
-        if let Some(cut) = &scene.riruka.cut {
-            let img = assets.image(&cut.name)?;
-            let part = (0, 0, img.width, img.height);
-            canvas.draw_part(&img, part, cut.at.0, cut.at.1, false, cut.alpha);
-        }
-        if scene.riruka.beam.is_some() {
-            let (cx, cy, scale, alpha) = scene.riruka.beam_place();
-            if let Some(beam) = &scene.riruka.beam {
-                let img = assets.image(&beam.name)?;
-                let hw = img.width as f32 * scale / 2.0;
-                let hh = img.height as f32 * scale / 2.0;
-                canvas.draw_sprite(
-                    Some(&img),
-                    (0, 0, img.width, img.height),
-                    [[cx - hw, cy - hh], [cx + hw, cy - hh], [cx - hw, cy + hh]],
-                    [255, 255, 255, alpha],
-                    false,
-                );
-            }
-        }
-        if let Some((slot, c)) = &scene.white {
-            let img = assets.image(&c.body)?;
-            let s = c.scale as f32 / 100.0;
-            let (dx, top) = crate::games::apeiria::characters::place(*slot, &c.body, s);
-            let (w, h) = (img.width as f32 * s, img.height as f32 * s);
-            let x = self.size().0 as f32 / 2.0 + dx - w / 2.0 + c.offset.0 as f32;
-            let y = top + c.offset.1 as f32;
-            let corners = [[x, y], [x + w, y], [x, y + h]];
-            let part = (0, 0, img.width, img.height);
-            let color = [255, 255, 255, c.alpha.clamp(0, 255) as u8];
-            canvas.draw_sprite(Some(&img), part, corners, color, true);
-        }
-        if self.title.is_apeiria() {
-            self.apeiria_vo_picture(&mut canvas, scene, assets)?;
-            self.draw_panels(&mut canvas, &scene.panels, assets)?;
-            self.draw_movie_cover(&mut canvas, &scene.panels);
-        }
-        Ok(canvas)
+        Ok(())
     }
 
     /// The opacity a picture has of its own, one byte per pixel: what
@@ -1191,6 +1221,7 @@ impl Renderer {
             let films = self.plays_films();
             let koto = self.title == Title::Kotonatsu;
             let kano = self.title == Title::Kanoseka;
+            let shinsou = self.title == Title::ShinsouNoise;
             self.effects
                 .draw_where(&mut canvas, &scene.effects, assets, |s| {
                     !(koto && s.z < crate::games::kotonatsu::effects::CHARACTERS)
@@ -1198,6 +1229,7 @@ impl Renderer {
                         && !(k1 && kimaten1::fx::is_low(s))
                         && !(nanairo && crate::games::nanairo::figures::is_under(s))
                         && !(films && crate::games::nanairo::video::is_background(s))
+                        && !(shinsou && s.owner == crate::games::shinsounoise::effects::TABLE)
                 });
         }
         if let Some(l) = &scene.koto.libretto {
@@ -1493,6 +1525,10 @@ impl Renderer {
                     TextEdge::Outline => tr.draw_bold_outlined(&mut canvas, name, x, y, z, white),
                 }
             }
+        }
+        // Without the window the figures that go over it are still drawn.
+        if self.title == Title::ShinsouNoise && !(scene.text.is_some() && window) {
+            self.draw_characters(&mut canvas, scene, assets, true)?;
         }
         if let Some(comic) = &scene.comic {
             comic.draw(&mut canvas, assets, self.text());

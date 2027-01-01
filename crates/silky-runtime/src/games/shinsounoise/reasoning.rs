@@ -197,6 +197,25 @@ impl ReasoningState {
         });
     }
 
+    /// [`ReasoningState::press`] from the input, noting what stays on the
+    /// screen when it ends.
+    fn press_input(&mut self, vm: &mut Vm, id: i32) -> bool {
+        let open = vm.var_g(21);
+        let exit = self.press(vm, id);
+        if exit {
+            self.keep(vm);
+            self.pressed = Some(id);
+            // Giving up on the seventh board leaves the open question up,
+            // though the script is told 9.
+            if let (6, 0x700, Some(shown)) = (self.chapter, id, &mut self.shown) {
+                if let Some(v) = shown.g.get_mut(21) {
+                    *v = open;
+                }
+            }
+        }
+        exit
+    }
+
     /// Those variables as a machine to draw from; `None` for a board not
     /// drawn since it was loaded.
     pub fn shown_vm(&self) -> Option<Vm> {
@@ -2593,7 +2612,7 @@ fn draw_ch67(
     let sel = vm.var_g(21).int();
     let hover = match ui.hover {
         Some(Button::Screen(id)) => id,
-        _ => -1,
+        _ => st.pressed.map_or(-1, |id| id | PRESSED),
     };
     let bg = assets.image("question_collection_b.akb")?;
     canvas.draw_part(&bg, (0, 0, bg.width, bg.height), 0, 0, false, 255);
@@ -2662,13 +2681,7 @@ fn draw_ch67(
     if mode {
         for (k, &(nx, ny)) in CH6_MODE1_NODES.iter().enumerate() {
             let id = 0x100 + k as i32;
-            let state: u32 = if sel == k as i32 {
-                2
-            } else if hover == id {
-                1
-            } else {
-                0
-            };
+            let state: u32 = if sel == k as i32 { 2 } else { lit(hover, id) };
             canvas.draw_part(
                 &parts,
                 (
@@ -2684,7 +2697,7 @@ fn draw_ch67(
             );
         }
         let sw_id = if ch6 { 0x400 } else { 0x300 };
-        let sw_state: u32 = if hover == sw_id { 1 } else { 0 };
+        let sw_state: u32 = lit(hover, sw_id);
         canvas.draw_part(
             &parts,
             (0x2ed, (sw_state + 4) * 44, 194, 44),
@@ -2695,13 +2708,7 @@ fn draw_ch67(
         );
     } else {
         for &(id, nx, ny) in &CH6_MODE0_NODES {
-            let state: u32 = if sel == id {
-                2
-            } else if hover == id {
-                1
-            } else {
-                0
-            };
+            let state: u32 = if sel == id { 2 } else { lit(hover, id) };
             canvas.draw_part(
                 &parts,
                 (
@@ -2720,13 +2727,7 @@ fn draw_ch67(
             }
         }
         if ch6 {
-            let n7_state: u32 = if sel == 7 {
-                2
-            } else if hover == 7 {
-                1
-            } else {
-                0
-            };
+            let n7_state: u32 = if sel == 7 { 2 } else { lit(hover, 7) };
             canvas.draw_part(
                 &parts,
                 (0x3af, n7_state * 44, 194, 44),
@@ -2735,13 +2736,7 @@ fn draw_ch67(
                 false,
                 255,
             );
-            let ph_state: u32 = if sel == 8 {
-                2
-            } else if hover == 0x200 {
-                1
-            } else {
-                0
-            };
+            let ph_state: u32 = if sel == 8 { 2 } else { lit(hover, 0x200) };
             canvas.draw_part(
                 &parts,
                 (0x3af, (ph_state + 4) * 44, 194, 44),
@@ -2752,7 +2747,7 @@ fn draw_ch67(
             );
         }
         let sw_id = if ch6 { 0x300 } else { 0x200 };
-        let sw_state: u32 = if hover == sw_id { 1 } else { 0 };
+        let sw_state: u32 = lit(hover, sw_id);
         canvas.draw_part(
             &parts,
             (0x2ed, sw_state * 44, 194, 44),
@@ -2794,7 +2789,7 @@ fn draw_ch67(
         }
         // The flip button stays on a question that is solved.
         if sel == 4 {
-            let state: u32 = if hover == 0xc00 { 1 } else { 0 };
+            let state: u32 = lit(hover, 0xc00);
             canvas.draw_part(
                 &parts,
                 (0x471, state * 152, 152, 152),
@@ -2810,10 +2805,8 @@ fn draw_ch67(
                     let id = 0xa00 + k as i32;
                     let state: u32 = if vm.var_b(20 + k) != 0 {
                         3
-                    } else if hover == id {
-                        1
                     } else {
-                        0
+                        lit(hover, id)
                     };
                     canvas.draw_part(
                         &tq2,
@@ -2834,13 +2827,7 @@ fn draw_ch67(
                 let has = !vm_str(vm, (sel - 2) as usize).is_empty();
                 (has, has)
             };
-            let ans_state: u32 = if !ans_enabled {
-                3
-            } else if hover == 0x500 {
-                1
-            } else {
-                0
-            };
+            let ans_state: u32 = if !ans_enabled { 3 } else { lit(hover, 0x500) };
             canvas.draw_part(
                 &parts,
                 (0x245, ans_state * 75 + 0x88, 107, 75),
@@ -2850,13 +2837,7 @@ fn draw_ch67(
                 255,
             );
             let clr_id = if sel == 0 { 0xb00 } else { 0x800 };
-            let clr_state: u32 = if !clr_enabled {
-                3
-            } else if hover == clr_id {
-                1
-            } else {
-                0
-            };
+            let clr_state: u32 = if !clr_enabled { 3 } else { lit(hover, clr_id) };
             canvas.draw_part(
                 &tq2,
                 (0x3e9, clr_state * 30, 30, 30),
@@ -2866,7 +2847,7 @@ fn draw_ch67(
                 255,
             );
             if !ch6 {
-                let h_state: u32 = if hover == 0x600 { 1 } else { 0 };
+                let h_state: u32 = lit(hover, 0x600);
                 canvas.draw_part(
                     &parts,
                     (0x245, h_state * 34, 62, 34),
@@ -2875,7 +2856,7 @@ fn draw_ch67(
                     false,
                     255,
                 );
-                let g_state: u32 = if hover == 0x700 { 1 } else { 0 };
+                let g_state: u32 = lit(hover, 0x700);
                 canvas.draw_part(
                     &parts,
                     (0x283, g_state * 34, 106, 34),
@@ -2891,7 +2872,7 @@ fn draw_ch67(
     // Chapter 6 persistent hint/give-up buttons.
     if ch6 {
         if vm.var_b(1010) == 1 {
-            let h_state: u32 = if hover == 0x600 { 1 } else { 0 };
+            let h_state: u32 = lit(hover, 0x600);
             canvas.draw_part(
                 &parts,
                 (0x245, h_state * 34, 62, 34),
@@ -2901,7 +2882,7 @@ fn draw_ch67(
                 255,
             );
         }
-        let g_state: u32 = if hover == 0x700 { 1 } else { 0 };
+        let g_state: u32 = lit(hover, 0x700);
         canvas.draw_part(
             &parts,
             (0x283, g_state * 34, 106, 34),
@@ -2916,7 +2897,7 @@ fn draw_ch67(
     if ch6 && !mode && sel == 8 {
         for (k, &label) in CH7_PHONE_CARDS.iter().enumerate() {
             let id = 0xe00 + k as i32;
-            let state: u32 = if hover == id { 1 } else { 0 };
+            let state: u32 = lit(hover, id);
             let y = 118 + k as i32 * 160;
             canvas.draw_part(&tq2, (0, state * 136 + 0xb0, 613, 136), 476, y, false, 255);
             if let Some(tr) = text {
@@ -2937,7 +2918,7 @@ fn draw_ch67(
         let labels = [q2_hint, CH7_SMS_HINT];
         for (k, &label) in labels.iter().enumerate() {
             let id = 0xd00 + k as i32;
-            let state: u32 = if hover == id { 1 } else { 0 };
+            let state: u32 = lit(hover, id);
             let y = 118 + k as i32 * 160;
             canvas.draw_part(
                 &tq2,
@@ -3821,14 +3802,7 @@ impl Session {
 
     pub(crate) fn press_shinsou_reasoning(&mut self, id: i32) -> crate::Result<()> {
         let exit = match &mut self.rt.play.shinsou_reasoning {
-            Some(st) => {
-                let exit = st.press(&mut self.vm, id);
-                if exit {
-                    st.keep(&self.vm);
-                    st.pressed = Some(id);
-                }
-                exit
-            }
+            Some(st) => st.press_input(&mut self.vm, id),
             None => true,
         };
         self.frame = None;
@@ -3923,6 +3897,12 @@ mod tests {
         vm.bytes[55] = 1;
         let shown = st.shown_vm().expect("kept");
         assert_eq!((shown.var_g(21).int(), shown.var_b(55)), (0, 0));
+        // Giving up on the seventh board keeps the open question on it.
+        let mut st = ReasoningState::new(6);
+        vm.set_g(21, 3);
+        assert!(st.press_input(&mut vm, 0x700));
+        assert_eq!(vm.var_g(21).int(), 9);
+        assert_eq!(st.shown_vm().expect("kept").var_g(21).int(), 3);
         // The pressed control is lit apart from the hovered one.
         assert_eq!((lit(0x500, 0x500), lit(0x500 | PRESSED, 0x500)), (1, 2));
     }
