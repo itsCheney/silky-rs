@@ -413,3 +413,70 @@ impl Session {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::games::butterflyseeker::search::SearchSelect;
+    use crate::screens::LogEntry;
+    use crate::{Config, Language};
+
+    /// A session on a search select screen, over a game folder with an
+    /// empty script and one message in the log.
+    fn on_search_select(name: &str) -> (Session, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("silky-bs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ButterflySeeker.exe"), b"").unwrap();
+        // No offset tables and one `ret`.
+        let empty: &[u8] = &[0; 9];
+        let scripts = silky_format::arc::build(&[("start.mes", empty)]);
+        std::fs::write(dir.join("script.arc"), scripts).unwrap();
+        // The window and title layouts, with no areas.
+        let none: &[u8] = &[0; 4];
+        let data = silky_format::arc::build(&[
+            ("title.area", none),
+            ("title2.area", none),
+            ("mes_o.area", none),
+        ]);
+        std::fs::write(dir.join("data.arc"), data).unwrap();
+        let game = silky_format::game::Game::open(&dir).unwrap();
+        let config = Config {
+            language: Language::Japanese,
+            ..Default::default()
+        };
+        let mut s = Session::new(game, config, None, "start.mes").unwrap();
+        s.log.push(LogEntry {
+            speaker: None,
+            speaker_name: None,
+            speaker_hero: false,
+            text: Default::default(),
+            voice: None,
+            state: s.rt.save_state(&s.vm),
+            marked: false,
+        });
+        let mut select = SearchSelect::default();
+        select.shown = true;
+        s.rt.scene.search_select = Some(select);
+        s.state = State::Choice;
+        (s, dir)
+    }
+
+    #[test]
+    fn backlog_opens_over_a_deduction_screen() {
+        let (mut s, dir) = on_search_select("log");
+        s.family_backlog(false);
+        assert!(s.play.screen.is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bubbles_keep_pulsing_after_the_fade_in() {
+        let (mut s, dir) = on_search_select("pulse");
+        s.tick(1000).unwrap();
+        let before = s.rt.scene.search_select.clone();
+        s.tick(160).unwrap();
+        assert_ne!(s.rt.scene.search_select, before);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

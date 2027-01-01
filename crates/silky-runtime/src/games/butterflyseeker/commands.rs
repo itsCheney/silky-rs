@@ -152,7 +152,7 @@ impl Runtime {
         }
         use super::fillblank::Mode;
         if c.command == CHARACTER
-            && matches!(c.sub, 0 | 3 | 4 | 10 | 12)
+            && matches!(c.sub, 0 | 1 | 3 | 4 | 10 | 12 | 14)
             && self.play.characters_before.is_none()
         {
             self.play.characters_before = Some(self.scene.characters.clone());

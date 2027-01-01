@@ -4825,8 +4825,10 @@ impl Session {
                 self.fill_blank_done()?;
             }
         }
+        // The bubbles go on pulsing once the screen has faded in.
+        let choosing = self.search_select_active();
         if let Some(s) = self.rt.scene.search_select.as_mut().filter(|s| s.shown) {
-            if !s.ready() {
+            if choosing || !s.ready() {
                 s.advance(ms);
                 self.base = None;
                 self.frame = None;

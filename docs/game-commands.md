@@ -236,7 +236,7 @@ Accepted with nothing to do: `13.18`, `993` apart from `993.1`, `1003`, `961.1`,
 | `1006.11` | | Clear the list | Read |
 | `1007.0(file)`, `1007.1` | | Pictures that change with the voice line (`.vo`), end | Read |
 | `1009` | 1 or 0 | Asks whether the window is skipping | Read |
-| `1010(a, b, c)` | | Writes a zero-filled file. Not carried out yet | Read |
+| `1010(a, b, c)` | | Writes a zero-filled thumbnail file. Nothing to do: the runtime keeps its own thumbnails | Read |
 | `10008` | | Redraw: nothing to do, the runtime draws every frame | Read |
 
 Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5` and `Save.6` keep and give back records of the script's string variables (see [games/butterflyseeker.md](games/butterflyseeker.md)). `BackLog.0` to `BackLog.2`, `MesWnd.1`, `Font.0`, `Font.1`, `OneMes.0`, `OneMes.2` and `Ui.2` to `Ui.4` do nothing, and so does `MesWnd.3` when no line is waiting.

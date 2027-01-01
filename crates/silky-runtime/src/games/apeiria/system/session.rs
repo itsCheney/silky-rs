@@ -179,7 +179,9 @@ impl Session {
         if self.kanoseka_screens() {
             return self.kn_open(Page::Log);
         }
-        if self.log.is_empty() || self.state != State::Text {
+        // Over a message, or a deduction screen of バタフライシーカー.
+        let over = self.state == State::Text || self.bs_deduction_up();
+        if self.log.is_empty() || !over {
             return;
         }
         if !matches!(
