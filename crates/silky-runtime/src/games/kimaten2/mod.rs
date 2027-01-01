@@ -29,6 +29,8 @@ pub enum Pause {
     /// The costume screen from アンネの部屋 (`Game.51`, with its mode);
     /// answer with [`crate::Runtime::answer_action`].
     Costume(i32),
+    /// A hint on a button, which then opens its screen.
+    Hint(i32),
     /// H mode (`Game.49`, see [`hmode`]); the scripts go on when it ends.
     HMode,
 }
@@ -54,6 +56,17 @@ pub struct Kept {
     pub sheet: Option<String>,
     /// The handwritten lines on screen.
     pub letters: Option<effects::Letters>,
+    /// The slash marks and the darkening over the picture shown.
+    pub slashed: bool,
+    pub shade: Option<i32>,
+}
+
+impl Kept {
+    /// A change of picture takes the marks off it.
+    pub fn clear_marks(&mut self) {
+        self.slashed = false;
+        self.shade = None;
+    }
 }
 
 /// Speakers in the row order of `name_p.akb` (rows 42 pixels high).
@@ -240,7 +253,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     voice_group: voice_group_of,
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
     save_records: false,
-    after_load: |rt, _| effects::restore_page(&mut rt.scene),
+    after_load: |rt, _| effects::restore(&mut rt.scene),
     layout: load_layout,
     star_thumbs: false,
     savenote: false,

@@ -1195,6 +1195,17 @@ impl Renderer {
         text: bool,
     ) -> Result<Canvas> {
         let mut lo = i32::MIN;
+        // きまぐれテンプテーション2's picture changes, slash marks and
+        // darkening are part of the picture.
+        let k2 = self.title == Title::Kimaten2;
+        if k2 {
+            self.effects.draw_where(
+                &mut canvas,
+                &scene.effects,
+                assets,
+                crate::games::kimaten2::effects::is_under_models,
+            );
+        }
         #[cfg(feature = "emote")]
         self.draw_emotes(&mut canvas, scene, assets, &mut lo);
         self.k1_low(
@@ -1225,6 +1236,7 @@ impl Renderer {
             self.effects
                 .draw_where(&mut canvas, &scene.effects, assets, |s| {
                     !(koto && s.z < crate::games::kotonatsu::effects::CHARACTERS)
+                        && !(k2 && crate::games::kimaten2::effects::is_under_models(s))
                         && !(kano && s.z < crate::games::kanoseka::effects::CHARACTERS)
                         && !(k1 && kimaten1::fx::is_low(s))
                         && !(nanairo && crate::games::nanairo::figures::is_under(s))

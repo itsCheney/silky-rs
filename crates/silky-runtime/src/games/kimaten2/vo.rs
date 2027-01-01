@@ -17,10 +17,13 @@
 //! - 0 and 1 (796 and 804 bytes) change the two-dimensional characters,
 //!   which this game does not load; they are passed over.
 //!
-//! The program lets a new model fade in over 12 frames; here it is there at
-//! once. A line left before its time makes what is left of it at once.
+//! A new model fades in over 12 frames. A line left before its time makes what is left of it at once.
 
 use crate::games::fuyukuru::vo::Step;
+use crate::games::kimaten1::effects::{self as models, Fade};
+
+/// The key the companion's model is drawn under.
+const COMPANION: i32 = i32::MIN;
 use crate::scene::{Emote, Place, Scene};
 
 const HEAD: usize = 16;
@@ -153,6 +156,18 @@ impl Pose {
     }
 }
 
+/// A new model fades in under `key` over 12 frames as the one it replaces
+/// fades out.
+fn cross_fade(scene: &mut Scene, key: i32, old: Option<Emote>) {
+    const FRAMES: i32 = 12;
+    if let Some(old) = old {
+        let gk = models::leave(scene, key, old);
+        models::fade(&mut scene.effects, gk, Fade::Out(FRAMES));
+        models::bind(scene, gk);
+    }
+    models::fade(&mut scene.effects, key, Fade::In(FRAMES));
+}
+
 impl Change {
     /// Makes the change in the scene.
     pub fn apply(&self, scene: &mut Scene) {
@@ -162,7 +177,8 @@ impl Change {
                 let Some(e) = &mut scene.emote else {
                     return;
                 };
-                if e.files != *files {
+                let old = (e.files != *files).then(|| e.clone());
+                if old.is_some() {
                     *e = Emote {
                         files: files.clone(),
                         visible: e.visible,
@@ -170,6 +186,9 @@ impl Change {
                     };
                 }
                 pose.set(e);
+                if let Some(old) = old.filter(|e| e.visible) {
+                    cross_fade(scene, COMPANION, Some(old));
+                }
             }
             Change::Stand {
                 slot,
@@ -177,8 +196,10 @@ impl Change {
                 files,
                 pose,
             } => {
+                let old = scene.emotes.get(slot).cloned();
                 let e = scene.emotes.entry(*slot).or_default();
-                if e.files != *files || e.place.map(|p| p.scale) != Some(*scale) {
+                let changed = e.files != *files || e.place.map(|p| p.scale) != Some(*scale);
+                if changed {
                     *e = Emote {
                         files: files.clone(),
                         visible: true,
@@ -187,8 +208,12 @@ impl Change {
                     };
                 }
                 pose.set(e);
+                if changed {
+                    cross_fade(scene, *slot, old.filter(|e| e.visible));
+                }
             }
             Change::Picture { name, layers } => {
+                scene.k2.clear_marks();
                 scene.background = Some(crate::assets::with_ext(name));
                 scene.effects.background_changed();
                 scene.overlays = layers

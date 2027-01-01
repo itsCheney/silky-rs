@@ -167,6 +167,8 @@ pub(crate) struct InPlay {
     /// The control of its system screens pressed last; it stays pressed under
     /// the question it opened.
     pub(crate) strip_held: Option<i32>,
+    /// きまぐれテンプテーション2's button hint.
+    pub(crate) hint: Option<crate::games::kimaten2::session::Hint>,
     /// きまぐれテンプテーション2's H mode, over the game.
     pub(crate) hmode: Option<crate::games::kimaten2::hmode::HMode>,
     /// 同級生 Remake's walking map: the input held and the time towards
@@ -1470,6 +1472,11 @@ impl Session {
             self.press_done = true;
             return Ok(());
         }
+        // A click ends a button hint's flashing.
+        if self.tick_hint(true)? {
+            self.press_done = true;
+            return Ok(());
+        }
         // The notebook takes its own clicks (including when opened over a
         // deduction screen).
         if self.notebook_active() {
@@ -2174,6 +2181,12 @@ impl Session {
         if let Some(done) = self.game_screen_enter() {
             return done;
         }
+        // Enter clicks in アンネViewer.
+        if self.viewer_up() {
+            let (x, y) = self.ui.pointer;
+            self.pointer_down(x, y)?;
+            return self.pointer_up(x, y);
+        }
         // The replay question of きまぐれテンプテーション: Enter presses
         // the button under the pointer, and nothing else.
         if self.k1_replay_up() {
@@ -2227,6 +2240,16 @@ impl Session {
             }
         }
         self.proceed()
+    }
+
+    /// アンネViewer of either きまぐれテンプテーション takes the input.
+    fn viewer_up(&self) -> bool {
+        self.play.dialog.is_none()
+            && self.play.screen.is_none()
+            && matches!(
+                self.ui.k1_menu.as_ref().or(self.ui.k1.as_ref()),
+                Some(crate::games::kimaten1::Screen::Viewer(_))
+            )
     }
 
     /// Arrow keys on 同級生 Remake's dialogs, name entry and notices: the
@@ -4577,6 +4600,7 @@ impl Session {
         if self.layout.is_kimaten2() {
             self.refresh_archive_flags();
             self.advance_recording();
+            self.tick_hint(false)?;
         }
         if !self.global_byte_ranges().is_empty() {
             self.store_global_bytes();
@@ -5551,6 +5575,44 @@ mod k1_wait_tests {
 
     /// きまぐれテンプテーション2's jump covers the screen with `skip.akb`
     /// and ends at a scene start marker (`Game.10` sub 4). Needs the game
+    /// A button hint flashes, opens its screen and lets the script go on
+    /// when that closes. Needs the game folder in `SILKY_KIMATEN2`.
+    #[test]
+    fn kimaten2_button_hint_opens_its_screen() {
+        let Ok(game) = std::env::var("SILKY_KIMATEN2") else {
+            return;
+        };
+        let game = silky_format::game::Game::open(&game).unwrap();
+        let config = Config {
+            language: Language::Japanese,
+            ..Default::default()
+        };
+        let mut s = Session::new(game, config, None, "start.mes").unwrap();
+        for _ in 0..10_000 {
+            match s.state {
+                State::Title => s.press(Button::Title(title::NEW_GAME)).unwrap(),
+                State::Text if !s.log.is_empty() => break,
+                State::Text => s.proceed().unwrap(),
+                _ => {}
+            }
+            s.tick(100).unwrap();
+        }
+        for button in [bar::COSTUME, bar::NOTEBOOK, bar::COLLECTION] {
+            s.open_kimaten2_pause(crate::games::kimaten2::Pause::Hint(button));
+            let plain = s.frame().unwrap().rgba.clone();
+            s.tick(100).unwrap();
+            assert_eq!(s.ui.flash.map(|f| (f.button, f.lit)), Some((button, true)));
+            assert_ne!(s.frame().unwrap().rgba, plain);
+            for _ in 0..25 {
+                s.tick(100).unwrap();
+            }
+            assert!(s.play.screen.is_some() && s.ui.flash.is_none());
+            s.close_screen();
+            s.tick(100).unwrap();
+            assert!(s.play.hint.is_none());
+        }
+    }
+
     /// folder in `SILKY_KIMATEN2`.
     #[test]
     fn kimaten2_jump_shows_its_picture_and_ends_at_a_scene_start() {

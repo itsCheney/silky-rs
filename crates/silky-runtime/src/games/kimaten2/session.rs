@@ -8,7 +8,7 @@ use crate::games::kimaten2::Screen as K2Screen;
 use crate::games::GameScreen;
 use crate::screens::Screen;
 use crate::session::{Session, State};
-use crate::ui::Button;
+use crate::ui::{bar, Button, Flash};
 
 use crate::games::kimaten2::archive::{self};
 use crate::Result;
@@ -120,11 +120,12 @@ impl Session {
     pub(crate) fn slide_bar(&mut self, before: u64) {
         use crate::ui::{BAR_DROP, BAR_SHOW_Y, BAR_STEP_MS};
         self.ui.menu_lock = self.rt.system.settings.menu_lock;
-        let target = if self.ui.menu_lock || self.ui.pointer.1 >= BAR_SHOW_Y {
-            0
-        } else {
-            BAR_DROP
-        };
+        let target =
+            if self.ui.menu_lock || self.ui.flash.is_some() || self.ui.pointer.1 >= BAR_SHOW_Y {
+                0
+            } else {
+                BAR_DROP
+            };
         let steps = (self.ui.clock / BAR_STEP_MS - before / BAR_STEP_MS) as i32;
         let d = self.ui.bar_drop;
         let to = if target > d {
@@ -179,7 +180,62 @@ pub(crate) fn wheel_extras(e: &mut crate::menus::ExtrasScreen, up: bool) -> bool
     true
 }
 
+/// How long one half of a hint's flash lasts, and the halves there are.
+const FLASH_MS: u64 = 400;
+const FLASHES: u64 = 5;
+
+/// A button hint: the button flashes, then its screen opens, and the script
+/// goes on when that closes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Hint {
+    button: i32,
+    since: u64,
+    opened: bool,
+}
+
 impl Session {
+    /// Moves a button hint on: `skip` (a click) ends the flashing at once.
+    /// True while the hint takes the input.
+    pub(crate) fn tick_hint(&mut self, skip: bool) -> Result<bool> {
+        let Some(mut hint) = self.play.hint else {
+            return Ok(false);
+        };
+        if hint.opened {
+            if self.play.screen.is_none() {
+                self.play.hint = None;
+                self.state = State::Busy;
+                self.run()?;
+            }
+            return Ok(false);
+        }
+        let half = self.ui.clock.saturating_sub(hint.since) / FLASH_MS;
+        if !skip && half < FLASHES {
+            let flash = Some(Flash {
+                button: hint.button,
+                lit: half % 2 == 0,
+            });
+            if self.ui.flash != flash {
+                self.ui.flash = flash;
+                self.frame = None;
+            }
+            return Ok(true);
+        }
+        hint.opened = true;
+        self.play.hint = Some(hint);
+        self.ui.flash = None;
+        self.frame = None;
+        match hint.button {
+            bar::COSTUME => {
+                let vm = &self.vm;
+                let c = CostumeScreen::new(|i| vm.var_b(i));
+                self.play.screen = Some(Screen::Game(GameScreen::Kimaten2(K2Screen::Costume(c))));
+            }
+            bar::NOTEBOOK => self.open_archive(Book::Notebook),
+            _ => self.open_archive(Book::Items),
+        }
+        Ok(true)
+    }
+
     /// A voice line that is left makes the rest of its changes at once.
     pub(crate) fn kimaten2_flush_vo(&mut self) {
         let rest = std::mem::take(&mut self.play.vo_steps);
@@ -222,6 +278,22 @@ impl Session {
                 self.base = None;
             }
             super::Pause::HMode => self.open_hmode(),
+            super::Pause::Hint(button) => {
+                self.refresh_archive_flags();
+                self.play.hint = Some(Hint {
+                    button,
+                    since: self.ui.clock,
+                    opened: false,
+                });
+                self.ui.waiting = false;
+                self.ui.skip = false;
+                self.ui.auto = false;
+                self.play.skip_to_choice = false;
+                self.ui.hover = None;
+                self.state = State::Choice;
+                self.base = None;
+                self.frame = None;
+            }
             super::Pause::Costume(mode) => {
                 let vm = &self.vm;
                 let mut c = CostumeScreen::with_mode(|i| vm.var_b(i), mode);

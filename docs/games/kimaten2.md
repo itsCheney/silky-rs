@@ -54,10 +54,7 @@ The script loads an `hg030100_*` model pair into slot 0; the player picks an act
 
 ## Not done yet
 
-- The commands added for the story and アンネViewer were read from the program. The story ones have run headless on parts of three routes; アンネViewer and `Game.1002.5` have not run, and nothing is compared with the original.
-- `Game.10` 15, 19 and 20, which flash a button as a hint, and `Game.40.100`, an effect on a standing model, are not carried out. Neither are `Game.10` 5 and 14 and `Game.40.31`, which seem to only clear things away.
-- Models a `.vo` file puts up appear at once instead of fading in. The format's records for two-dimensional characters are passed over; none of the game's 70 files has one.
-- The `Game.1002` changes draw over standing models, and its slash marks and darkening do not come back after a load.
+- The story commands and アンネViewer were read from the program. They have run headless, but nothing is compared with the original on screen.
 
 ## Where things are in the executable
 
@@ -97,6 +94,7 @@ Addresses in `kimaten2.exe` of the build above. The code itself does not name th
 | Costume screen: open, set up, click, draw, close | 0x4795b0, 0x479740, 0x479920, 0x479e20, 0x479700 |
 | Sprite animation task (runs once more than its 15 ms have passed) | 0x4186f0 |
 | E-mote: `Pass` on both files (driver vtable +0x110), used by the fourth tool | 0x456d20 |
+| `Game.10` button hints (15; 19 and 20); `Game.40.100` white flash | 0x4a2280; 0x4c0fbd, 0x4c10ec; 0x4573b0 |
 | `Game.13`, `14`, `34` (アンネViewer object) | 0x4c1930, 0x4bf955, 0x45f3a0 |
 | `Game.35`: handler, line with rule and without | 0x4c4fd0, 0x4941d0, 0x494530 |
 | `Game.44`: handler, strip build; `Game.47`: handler, animation | 0x4c7170, 0x48d530; 0x4c7350, 0x4917d0 |

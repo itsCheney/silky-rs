@@ -1113,6 +1113,8 @@ fn snap(
                     }
                 }
                 // Headless: H mode is left at once with its finish button.
+                // A button hint flashes and opens its screen; nothing to do.
+                Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::Hint(_)))) => {}
                 Some(Pause::Game(GamePause::Kimaten2(kimaten2::Pause::HMode))) => {
                     println!("H mode (finished at once)")
                 }

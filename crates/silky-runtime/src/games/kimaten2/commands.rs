@@ -6,7 +6,9 @@ use silky_vm::{Flow, Value, Vm};
 
 use crate::audio::Bus;
 use crate::games::cmd::{PICTURE, SELECT, SPEAKER, TITLE};
+use crate::games::kimaten1::effects::{self as models, Fade};
 use crate::host::{ActionButton, Runtime};
+use crate::ui::bar;
 
 /// Commands handled as in the common set (30 to 32 open the CG, scene and
 /// music modes, see [`super::omake`]). Its other commands are its own;
@@ -84,6 +86,17 @@ impl Runtime {
         self.done()
     }
 
+    fn kimaten2_flash(&mut self, slot: i32, frames: i32) {
+        if let Some(old) = self.scene.k1fx.before.remove(&slot) {
+            let gk = models::leave(&mut self.scene, slot, old);
+            models::fade(&mut self.scene.effects, gk, Fade::WhiteOut(frames));
+            models::bind(&mut self.scene, gk);
+        }
+        if self.scene.emotes.contains_key(&slot) {
+            models::fade(&mut self.scene.effects, slot, Fade::WhiteIn(frames));
+        }
+    }
+
     pub(crate) fn kimaten2_game(
         &mut self,
         vm: &mut Vm,
@@ -95,10 +108,13 @@ impl Runtime {
         // one.
         let rest = &args[..args.len().saturating_sub(1)];
         let n = |i: usize| rest.get(i).map(Value::int).unwrap_or(0);
+        // Faded-out models go.
+        models::sweep(&mut self.scene);
         match command {
             // The change of picture that follows needs the one shown now.
             PICTURE if sub == 0 => {
                 self.play.k2.before = self.scene.background.clone();
+                self.scene.k2.clear_marks();
                 None
             }
             CHARACTER if matches!(sub, 2 | 4) => self.done(),
@@ -246,6 +262,29 @@ impl Runtime {
                 self.handled += 1;
                 Some(Ok(self.transition(t, None)))
             }
+            // A hint flashes a button and then opens its screen.
+            EMOTE if matches!(sub, 15 | 19 | 20) && args.len() == 1 => {
+                if self.scene_skip() {
+                    return self.done();
+                }
+                let button = match sub {
+                    15 => bar::COSTUME,
+                    19 => bar::NOTEBOOK,
+                    _ => bar::COLLECTION,
+                };
+                self.handled += 1;
+                self.wait_for(super::Pause::Hint(button))
+            }
+            // These take away what is not there here: a button hint's
+            // leftovers, the bar's pictures, the mouth tracks' cache.
+            EMOTE if matches!(sub, 5 | 14) && args.len() == 1 => self.done(),
+            EMOTES if sub == 31 && args.len() == 1 => self.done(),
+            // (slot, frames): the model the slot had flashes white and
+            // fades out as the one it has now flashes in.
+            EMOTES if sub == 100 && args.len() == 3 => {
+                self.kimaten2_flash(args[0].int(), args[1].int().max(1));
+                self.done()
+            }
             EMOTES if self.kimaten2_emotes(args, sub, vm) => self.done(),
             _ => None,
         }
@@ -378,6 +417,11 @@ impl Runtime {
         }
         let old = self.play.k2.before.clone();
         let new = self.scene.background.clone().unwrap_or_default();
+        match sub {
+            3 => self.scene.k2.slashed = true,
+            5 => self.scene.k2.shade = Some(n(1)),
+            _ => {}
+        }
         let st = &mut self.scene.effects;
         match sub {
             0 | 1 => effects::letterbox(st, old.as_deref(), &new, n(0), sub == 1),
@@ -472,6 +516,10 @@ impl Runtime {
                 let scale = n(args.len() - 4);
                 self.play.character_time = self.play.character_time.max(n(args.len() - 5));
                 let place = crate::scene::Place::standing(last, scale, a);
+                // The model the slot had stays for the flash that may follow.
+                if let Some(old) = self.scene.emotes.get(&last).filter(|e| e.visible) {
+                    self.scene.k1fx.before.insert(last, old.clone());
+                }
                 let files = [a.clone(), b.clone()];
                 self.scene.emotes.insert(
                     last,

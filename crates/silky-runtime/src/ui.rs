@@ -193,6 +193,8 @@ pub struct Ui {
     /// The voice of the message plays again each time it ends
     /// (きまぐれテンプテーション2's voice loop button).
     pub loop_voice: bool,
+    /// きまぐれテンプテーション2: the button a hint is flashing.
+    pub flash: Option<Flash>,
     /// なないろリンカネーション: the state its button bar is drawn from.
     pub nanairo: crate::games::nanairo::toolbar::BarState,
     /// A message waits for a click: the indicator animates.
@@ -339,6 +341,13 @@ pub struct Ui {
     pub tooltips: bool,
 }
 
+/// A button that a hint flashes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Flash {
+    pub button: i32,
+    pub lit: bool,
+}
+
 /// Button state, as the row of the sprite sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum State {
@@ -350,6 +359,11 @@ pub(crate) enum State {
 
 impl Ui {
     pub(crate) fn state(&self, b: Button, enabled: bool, active: bool) -> State {
+        if let (Button::Bar(id), Some(f)) = (b, self.flash) {
+            if f.button == id {
+                return if f.lit { State::Pressed } else { State::Normal };
+            }
+        }
         if !enabled {
             State::Disabled
         } else if self.pressed == Some(b) || active {
@@ -1834,6 +1848,17 @@ impl Kimaten2 {
             };
             c.draw_at(canvas, &sheet, ui, active, drop);
         }
+        // A hint on the notebook or the collection brings up the small
+        // buttons.
+        if ui
+            .flash
+            .is_some_and(|f| matches!(f.button, bar::NOTEBOOK | bar::COLLECTION))
+        {
+            let small = assets.image("select_p.akb")?;
+            for c in &self.action_bar {
+                c.draw(canvas, &small, ui, false);
+            }
+        }
         if ui.waiting {
             // Hearts, or the speaker frames while the voice plays; each
             // set loops from its first frame, 150 ms a frame.
@@ -1873,11 +1898,26 @@ impl Kimaten2 {
         tr: &TextRenderer,
         language: Language,
     ) {
-        let Some(Button::Bar(id)) = ui.hover else {
+        // A hint's balloon stays up whatever the pointer is on.
+        let hovered = match (ui.flash, ui.hover) {
+            (Some(f), _) => Some(f.button),
+            (None, Some(Button::Bar(id))) => Some(id),
+            _ => None,
+        };
+        let Some(id) = hovered else {
             return;
         };
         let menu = if ui.side_menu { &self.menu[..] } else { &[] };
-        let Some(cell) = menu.iter().chain(&self.bar).find(|c| c.id == id) else {
+        let small: &[Cell] = match ui.flash {
+            Some(f) if matches!(f.button, bar::NOTEBOOK | bar::COLLECTION) => &self.action_bar,
+            _ => &[],
+        };
+        let Some(cell) = small
+            .iter()
+            .chain(menu)
+            .chain(&self.bar)
+            .find(|c| c.id == id)
+        else {
             return;
         };
         // Side menu entries that are off show none.
@@ -1891,8 +1931,8 @@ impl Kimaten2 {
             bar::SKIP if ui.skip && !ui.skip_all => Some("既読文章スキップを停止します"),
             bar::AUTO if ui.auto => Some("文章の自動再生を停止します"),
             bar::LOOP_VOICE if ui.loop_voice => Some("音声のループ再生を停止します"),
-            bar::NOTEBOOK if !ui.notebook => Some("未解放"),
-            bar::COLLECTION if !ui.collection => Some("未解放"),
+            bar::NOTEBOOK if !ui.notebook && ui.flash.is_none() => Some("未解放"),
+            bar::COLLECTION if !ui.collection && ui.flash.is_none() => Some("未解放"),
             _ => None,
         };
         let line = |index| self.help.as_ref()?.line(language, index);

@@ -187,7 +187,27 @@ pub fn write(st: &mut Stage, letters: &mut Letters, sheet: &str, line: Line) {
 }
 
 /// Puts the page of a loaded save back up.
-pub fn restore_page(scene: &mut crate::scene::Scene) {
+pub fn restore(scene: &mut crate::scene::Scene) {
+    if scene.k2.slashed {
+        for (picture, ..) in SLASHES {
+            let st = &mut scene.effects;
+            let s = Sprite::new(st.id(), EFFECT, Look::picture(picture), EFFECT_Z).shown();
+            st.until_background.push(s.id);
+            st.play(vec![Step::Add(s)]);
+        }
+    }
+    if let Some(percent) = scene.k2.shade {
+        darken(&mut scene.effects, percent, 1);
+    }
+    restore_page(scene);
+}
+
+/// Whether a sprite belongs to the picture, under the E-mote models.
+pub fn is_under_models(s: &Sprite) -> bool {
+    matches!(s.owner, EFFECT | SHADE)
+}
+
+fn restore_page(scene: &mut crate::scene::Scene) {
     let sheet = scene.k2.sheet.clone().unwrap_or_default();
     let Some(letters) = &mut scene.k2.letters else {
         return;
@@ -404,7 +424,7 @@ mod tests {
         scene.k2.letters = Some(page.clone());
         let saved = serde_json::to_string(&scene).unwrap();
         let mut scene: crate::scene::Scene = serde_json::from_str(&saved).unwrap();
-        restore_page(&mut scene);
+        restore(&mut scene);
         assert_eq!(scene.effects.sprites.len(), 2);
         assert_eq!(scene.effects.sprites[1].look, st.sprites[1].look);
         close_page(&mut st, page);
