@@ -360,6 +360,8 @@ pub struct Play {
     pub cursor: crate::games::doukyuusei::cursor::Cursor,
     /// The screen of きまぐれテンプテーション that is up.
     pub k1: Option<crate::games::kimaten1::Screen>,
+    /// きまぐれテンプテーション2's own commands.
+    pub k2: crate::games::kimaten2::Live,
     /// The notices of きまぐれテンプテーション (`Game.44`): strips over the
     /// scene that the script does not wait for.
     pub k1_notices: crate::games::kimaten1::Notices,
@@ -922,6 +924,10 @@ impl Runtime {
     /// the end card) when the result is 1.
     pub fn answer_movie(&mut self, vm: &mut Vm, played: bool) {
         self.audio.stop(Bus::Music, MOVIE_AUDIO);
+        // きまぐれテンプテーション2's own movie command returns nothing.
+        if std::mem::take(&mut self.play.k2.movie) {
+            return;
+        }
         vm.push(played as i32);
     }
 
@@ -1626,7 +1632,11 @@ impl Host for Runtime {
                     // draw their cells from; it never shows itself.
                     let store =
                         title == Title::Nanairo && layer == crate::games::nanairo::SHEET_STORE;
+                    let store = store || (title == Title::Kimaten2 && layer == 5);
                     if engine.sheet_store == Some(layer) || store {
+                        if title == Title::Kimaten2 {
+                            self.scene.k2.sheet = args[1].as_str().map(str::to_string);
+                        }
                         if title == Title::ShinsouNoise {
                             self.play.shinsou_fx.letter_sheet =
                                 args[1].as_str().map(str::to_string);

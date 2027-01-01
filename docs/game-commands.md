@@ -107,7 +107,7 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 
 ## きまぐれテンプテーション2
 
-`games/kimaten2/commands.rs`. The commands not listed here or in the common set are reported. Those that return a value were read from the executable: 24, 34, 44, 959, 990, 1006, 1009 and 1010 are not carried out yet.
+`games/kimaten2/commands.rs`. The commands not listed here or in the common set are reported. Those that return a value were read from the executable: 24, 30 to 32, 34, 42, 43, 51, 110, 959, 990 and 1009 always, 44 (sub 4) and 1006 (sub 0) for one sub only. The scripts never call 24, 959 or 990.
 
 | Call | Returns | Does | Source |
 | --- | --- | --- | --- |
@@ -126,6 +126,29 @@ Commands of ふゆから、くるる。 general enough to try on a game not know
 | `42` | button, or -1 | Action menu from bytes 0 to 6 | Compared |
 | `43(voice set, back, which map)` | place | Map | Compared |
 | `49` | | Interactive scene screen | Read |
+| `13.2`, `13.4` | | Apply and remove standing pictures; none is ever loaded, so nothing to do | Read |
+| `14` | | Auto save point | Read |
+| `34` | -1 | アンネViewer | Read |
+| `35.0`, `35.2`, `35.3` | | Handwriting over the dimmed screen: open the page (128 frames), close it (128), wipe the lines away (rule 35, 64); waits | Read |
+| `35.1(rule, frames, h, w, y, x, screen y, screen x)` | | Write a line of the sheet in sprite 5 through a rule, or fade it in when the rule is -1; waits | Read |
+| `44.0(text)`, `44.1`, `44.2`, `44.3` | | Notices: queue a string, show the queue, take the strips down, clear the queue | Read |
+| `44.4` | 0 or 1 | Whether strips are still up | Read |
+| `47.0(card)`, `47.1(card, card)`, `47.2(card, card, card)` | | Cards of `item_ic.akb`, the last one leftmost: 12 frames in, 128 held, 12 out; waits | Read |
+| `50.0(percent, file)`, `50.1(percent)` | | Play a sound on effect channel 3; fade it to another volume over about 6 s. The percent scales decibels (0 is 50 dB under 100) | Read |
+| `52(number, name)` | | Mark the eight variants of a scene picture as seen (`name_00` to `name_31`, with layer `_number` unless -1) | Read |
+| `961.1(channel)` | | Stop a long voice; the scripts start none | Read |
+| `993.1`, `1003.1`, `1003.4`, `1010` | | Nothing to do here: they stop or take down what was never started, or write a blank thumbnail | Read |
+| `989`, `999` | | Do nothing in the program | Read |
+| `1002.0(frames)`, `1002.1(frames)` | | Change to the new picture: the middle band fades in while bars of it close in from the edges, or open out from the band; waits | Read |
+| `1002.2(file)` | | Movie over the screen; waits | Read |
+| `1002.3` | | Slash marks cut into the screen through rules 0 and 52; waits | Read |
+| `1002.4(direction)` | | The new picture slides in from the right (0) or left; waits | Read |
+| `1002.5(frames, percent)` | | Darken the picture; waits | Read |
+| `1005.0` | | Zoom, white flash, then the new picture | Read |
+| `1006.0` | 0 | Never reached by the scripts | Read |
+| `1006.11` | | Clear an animation list no script fills | Read |
+| `1007.0(file)`, `1007.1` | | Changes of models and pictures a set time into a voice line (`.vo`, this game's own format); drop what is left | Read |
+| `1009` | 1 or 0 | Asks whether the scene is being skipped | Read |
 
 ## なないろリンカネーション
 

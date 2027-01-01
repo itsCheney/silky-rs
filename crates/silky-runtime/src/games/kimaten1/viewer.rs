@@ -22,6 +22,11 @@
 //! buttons fade out or in over 16 frames when they are hidden or brought
 //! back, and a model that is swapped fades out over 12 frames before the
 //! new one fades in over 12.
+//!
+//! きまぐれテンプテーション2 has the same screen as `Game.34` (see
+//! [`Viewer::open_second`]): eight outfits, its own sheet coordinates and
+//! unlock bytes, no question before unlocking, and the model placed as its
+//! standing ones are.
 
 use std::cell::Cell;
 
@@ -40,6 +45,29 @@ pub const OUTFIT_FIRST: usize = 3010;
 pub const OUTFITS: usize = 12;
 /// What the screen answers when it is left.
 pub const LEAVE: i32 = -1;
+/// きまぐれテンプテーション2: outfits, the byte that opens each, what
+/// unlocking everything sets, and its background.
+const SECOND_OUTFITS: usize = 8;
+const SECOND_GATES: [usize; SECOND_OUTFITS] = [3007, 3007, 3007, 3007, 3012, 3007, 3013, 3007];
+const SECOND_UNLOCKS: [usize; 5] = [3005, 3007, 3011, 3012, 3013];
+const SECOND_BACKGROUND: &str = "BG040000.akb";
+const SECOND_NAMES: [&str; SECOND_OUTFITS] = [
+    "タイプＡ",
+    "タイプＡ裸",
+    "タイプＢ",
+    "タイプＢ裸",
+    "タイプＣ",
+    "タイプＣ裸",
+    "タイプＤ",
+    "タイプＤ裸",
+];
+/// Its size before the slider is used, and the slider's range after.
+const SECOND_SIZE_START: i32 = 51;
+const SECOND_SIZE_MIN: i32 = 35;
+const SECOND_SIZE_RANGE: f32 = 65.0;
+/// The costume bytes a loaded model writes there.
+const FORM_BYTE: usize = 701;
+const OUTFIT_BYTE: usize = 708;
 /// The music that starts when none plays.
 pub const BGM: &str = "kima_07.wav";
 /// The background picture of the screen.
@@ -246,6 +274,10 @@ pub struct Viewer {
     /// The help line stays on the outfit last pointed at while the pointer
     /// is over a locked one.
     help_id: Cell<Option<i32>>,
+    /// The screen of きまぐれテンプテーション2.
+    second: bool,
+    /// Its slider has been used.
+    sized: bool,
 }
 
 /// The timeline the `n`th motion of the list plays.
@@ -322,6 +354,41 @@ impl Viewer {
             saved: None,
             dirty: true,
             help_id: Cell::new(None),
+            second: false,
+            sized: false,
+        }
+    }
+
+    /// きまぐれテンプテーション2's screen.
+    pub fn open_second(areas: Vec<Area>, bytes: impl Fn(usize) -> u8) -> Self {
+        let mut v = Self::open(areas, Vec::new(), |_| 0);
+        v.second = true;
+        for (i, u) in v.unlocked.iter_mut().enumerate() {
+            *u = SECOND_GATES.get(i).is_some_and(|&b| bytes(b) == 1);
+        }
+        // The first outfit is loaded without asking.
+        v.unlocked[0] = true;
+        v
+    }
+
+    fn outfits(&self) -> usize {
+        if self.second {
+            SECOND_OUTFITS
+        } else {
+            OUTFITS
+        }
+    }
+
+    fn is_outfit(&self, id: i32) -> bool {
+        (0..self.outfits() as i32).contains(&id)
+    }
+
+    /// The model's size in percent.
+    fn size(&self) -> i32 {
+        match (self.second, self.sized) {
+            (false, _) => size_percent(self.zoom),
+            (true, false) => SECOND_SIZE_START,
+            (true, true) => SECOND_SIZE_MIN + (self.zoom * SECOND_SIZE_RANGE) as i32,
         }
     }
 
@@ -331,23 +398,42 @@ impl Viewer {
         const NUMBERS: [&str; OUTFITS] = [
             "00", "01", "02", "03", "10", "11", "20", "21", "30", "31", "40", "41",
         ];
-        let base = format!("t{}{}", if set == 0 { 'a' } else { 'b' }, NUMBERS[outfit]);
+        Self::files_of(set, NUMBERS[outfit])
+    }
+
+    fn files(&self) -> [String; 2] {
+        const SECOND: [&str; SECOND_OUTFITS] = ["10", "11", "20", "21", "30", "31", "40", "41"];
+        if self.second {
+            Self::files_of(self.set, SECOND[self.outfit])
+        } else {
+            Self::model_files(self.set, self.outfit)
+        }
+    }
+
+    fn files_of(set: usize, number: &str) -> [String; 2] {
+        let base = format!("t{}{number}", if set == 0 { 'a' } else { 'b' });
         [format!("{base}_h0007.psb"), format!("{base}_h0813.psb")]
     }
 
     /// Where the model stands: slot 0, its size from the slider and its
     /// height from the size and the slider.
     pub fn place(&self) -> Place {
-        let pct = size_percent(self.zoom);
+        let pct = self.size();
+        let drop = (self.zoom * DROP[self.set]) as i32;
+        if self.second {
+            let mut place = Place::standing(SLOT, pct, &self.files()[0]);
+            place.y += drop;
+            return place;
+        }
         let s = pct as f32 / 100.0;
-        let y = (s * 400.0 + (1.0 - s) * -50.0) as i32 + (self.zoom * DROP[self.set]) as i32;
+        let y = (s * 400.0 + (1.0 - s) * -50.0) as i32 + drop;
         super::emote::place(0, y, pct)
     }
 
     /// The model as the scene shows it.
     pub fn emote(&self) -> Emote {
         Emote {
-            files: Self::model_files(self.set, self.outfit),
+            files: self.files(),
             face: Some((self.face as i32, i32::from(self.blush))),
             sub: Some(self.pose),
             pose: self.live,
@@ -369,7 +455,12 @@ impl Viewer {
             emotes: std::mem::take(&mut scene.emotes),
             emote: scene.emote.take(),
         }));
-        scene.background = Some(BACKGROUND.to_string());
+        let background = if self.second {
+            SECOND_BACKGROUND
+        } else {
+            BACKGROUND
+        };
+        scene.background = Some(background.to_string());
         // The first model fades in like any other.
         self.reload = true;
         self.sync_scene(scene);
@@ -383,6 +474,10 @@ impl Viewer {
         }
         if std::mem::take(&mut self.reload) {
             self.dirty = false;
+            if self.second {
+                self.bytes.push((OUTFIT_BYTE, (self.outfit % 2) as u8));
+                self.bytes.push((FORM_BYTE, (self.outfit / 2 + 1) as u8));
+            }
             let old = scene.emotes.remove(&SLOT).filter(|e| e.visible);
             match old {
                 Some(old) => {
@@ -493,7 +588,7 @@ impl Viewer {
     /// A locked outfit cannot be pressed.
     pub fn enabled(&self, id: i32) -> bool {
         match id {
-            0..=11 => self.unlocked[id as usize],
+            0..=11 => self.is_outfit(id) && self.unlocked[id as usize],
             _ => true,
         }
     }
@@ -518,7 +613,7 @@ impl Viewer {
             return Click::None;
         }
         match id {
-            0..=11 if self.unlocked[id as usize] => {
+            0..=11 if self.enabled(id) => {
                 self.sound = Some(OK_SOUND);
                 self.outfit = id as usize;
                 self.reload_model();
@@ -551,7 +646,11 @@ impl Viewer {
             }
             UNLOCK => {
                 self.sound = Some(OK_SOUND);
-                self.dialog = true;
+                if self.second {
+                    self.unlock_all();
+                } else {
+                    self.dialog = true;
+                }
             }
             _ => {}
         }
@@ -632,9 +731,14 @@ impl Viewer {
     }
 
     fn unlock_all(&mut self) {
-        for i in 0..OUTFITS {
+        for i in 0..self.outfits() {
             self.unlocked[i] = true;
-            self.bytes.push((OUTFIT_FIRST + i, 1));
+        }
+        if self.second {
+            self.bytes.extend(SECOND_UNLOCKS.map(|b| (b, 1)));
+        } else {
+            self.bytes
+                .extend((0..OUTFITS).map(|i| (OUTFIT_FIRST + i, 1)));
         }
     }
 
@@ -645,8 +749,14 @@ impl Viewer {
         }
         match id {
             ZOOM => {
-                let v = (x - ZOOM_GRIP).clamp(0, ZOOM_SPAN - 1);
+                let last = if self.second {
+                    ZOOM_SPAN
+                } else {
+                    ZOOM_SPAN - 1
+                };
+                let v = (x - ZOOM_GRIP).clamp(0, last);
                 self.zoom = v as f32 / 256.0;
+                self.sized = true;
                 self.dirty = true;
             }
             SCROLLBAR => match &mut self.bar {
@@ -755,7 +865,7 @@ impl Viewer {
             self.help_id.set(None);
             return None;
         };
-        if (0..OUTFITS as i32).contains(&id) && !self.unlocked[id as usize] {
+        if self.is_outfit(id) && !self.unlocked[id as usize] {
             return self.help_id.get().and_then(|i| self.help_for(i));
         }
         self.help_id.set(Some(id));
@@ -764,6 +874,7 @@ impl Viewer {
 
     fn help_for(&self, id: i32) -> Option<String> {
         match id {
+            0..=11 if self.second => SECOND_NAMES.get(id as usize).map(|n| n.to_string()),
             0..=11 => Some(OUTFIT_NAMES[id as usize].to_string()),
             FACE..=0x10d => Some(format!(
                 "表情：{}",
@@ -780,7 +891,11 @@ impl Viewer {
             return Ok(());
         }
         let sheet = assets.image("viewer_p.akb")?;
-        let tab = assets.image("tab_p.akb")?;
+        let tab = assets.image(if self.second {
+            "viewer_s_p.akb"
+        } else {
+            "tab_p.akb"
+        })?;
         let calm = Look {
             hover: None,
             pressed: None,
@@ -794,7 +909,7 @@ impl Viewer {
         part(canvas, (467, 672, 243, 243), (245, 21));
         let (col, row) = (
             (self.outfit % 4) as u32,
-            (self.set * 3 + self.outfit / 4) as u32,
+            (self.set * if self.second { 2 } else { 3 } + self.outfit / 4) as u32,
         );
         canvas.draw_part(
             &tab,
@@ -806,12 +921,17 @@ impl Viewer {
         );
         part(canvas, (0, 672, 316, 68), (670, 620));
         part(canvas, (710, 672, 444, 105), (834, 8));
-        part(canvas, (1712, 0, 261, 487), (1003, 131));
-        part(canvas, (1690, 0, 20, 440), (1236, 158));
+        let (panel, track) = if self.second {
+            (1954, 1934)
+        } else {
+            (1712, 1690)
+        };
+        part(canvas, (panel, 0, 261, 487), (1003, 131));
+        part(canvas, (track, 0, 20, 440), (1236, 158));
         part(canvas, (710, 777, 373, 20), (613, 695));
         part(canvas, (710, 797, 157, 36), (245, 272));
         // The outfits.
-        for i in 0..OUTFITS {
+        for i in 0..self.outfits() {
             let at = ((i % 2) as i32 * 112, (i / 2) as i32 * 112 + 23);
             let st = if !self.unlocked[i] {
                 3
@@ -840,8 +960,13 @@ impl Viewer {
             }
         }
         let st = self.state(look, POSE);
-        let sx = if self.set == 0 { 1517 } else { 1344 };
-        part(canvas, (sx, st * 183, 173, 183), (290, 504));
+        let (sx, px) = match (self.second, self.set) {
+            (false, 0) => (1517, 290),
+            (false, _) => (1344, 290),
+            (true, 0) => (1415, 386),
+            (true, _) => (896, 386),
+        };
+        part(canvas, (sx, st * 183, 173, 183), (px, 504));
         // The slider.
         let st = self.state(look, ZOOM);
         part(
@@ -881,18 +1006,28 @@ impl Viewer {
         let y = BAR_TOP + (self.scroll as i32 * BAR_HEIGHT) / (SCROLL_MAX as i32);
         part(canvas, (432, 672 + st * 50, 35, 50), (BAR_X, y));
         // Buttons.
-        let st = self.state(look, BACK);
-        part(canvas, (1344, 549 + st * 57, 78, 57), (1172, 660));
-        let st = self.state(look, HIDE);
-        part(canvas, (1422, 549 + st * 57, 78, 57), (1081, 660));
-        let st = self.state(look, UNLOCK);
-        part(canvas, (1188, 672 + st * 64, 71, 64), (999, 655));
+        if self.second {
+            let st = self.state(look, BACK);
+            part(canvas, (1316, 549 + st * 86, 85, 86), (1178, 631));
+            let st = self.state(look, HIDE);
+            part(canvas, (1252, 549 + st * 64, 64, 64), (1098, 653));
+            let st = self.state(look, UNLOCK);
+            part(canvas, (1188, 549 + st * 64, 64, 64), (1018, 653));
+        } else {
+            let st = self.state(look, BACK);
+            part(canvas, (1344, 549 + st * 57, 78, 57), (1172, 660));
+            let st = self.state(look, HIDE);
+            part(canvas, (1422, 549 + st * 57, 78, 57), (1081, 660));
+            let st = self.state(look, UNLOCK);
+            part(canvas, (1188, 672 + st * 64, 71, 64), (999, 655));
+        }
         let st = if self.blush {
             3
         } else {
             self.state(look, BLUSH)
         };
-        part(canvas, (1154, 672 + st * 33, 34, 33), (358, 273));
+        let blush_top = if self.second { 549 } else { 672 };
+        part(canvas, (1154, blush_top + st * 33, 34, 33), (358, 273));
         if let (Some(tr), Some(line)) = (look.text, self.help(look.hover)) {
             super::glyph::draw(
                 tr,

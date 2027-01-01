@@ -112,23 +112,11 @@ pub fn returns_value(title: Title, engine: &Engine, class: i32, sub: i32) -> boo
             // 41 (sub 2) and 810 (subs 0 and 2) push for those subs only;
             // its module answers them.
             Title::Haitoku => matches!(sub, 18 | 29..=34 | 60 | 61 | 9994),
+            // 44 (sub 4) and 1006 (sub 0) push for one sub only; its module
+            // answers those.
             Title::Kimaten2 => matches!(
                 sub,
-                20 | 24
-                    | 30
-                    | 31
-                    | 32
-                    | 34
-                    | 42
-                    | 43
-                    | 44
-                    | 51
-                    | 110
-                    | 959
-                    | 990
-                    | 1006
-                    | 1009
-                    | 1010
+                20 | 24 | 30 | 31 | 32 | 34 | 42 | 43 | 51 | 110 | 959 | 990 | 1009
             ),
         };
     }

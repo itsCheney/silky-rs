@@ -180,6 +180,24 @@ pub(crate) fn wheel_extras(e: &mut crate::menus::ExtrasScreen, up: bool) -> bool
 }
 
 impl Session {
+    /// A voice line that is left makes the rest of its changes at once.
+    pub(crate) fn kimaten2_flush_vo(&mut self) {
+        let rest = std::mem::take(&mut self.play.vo_steps);
+        if rest.is_empty() {
+            return;
+        }
+        for (_, step) in rest {
+            step.apply(&mut self.rt.scene);
+        }
+        self.rt.register_cg(&mut self.vm);
+        // A transition that follows starts from the changed picture.
+        let had_base = self.base.take().is_some();
+        self.frame = None;
+        if had_base {
+            let _ = self.frame();
+        }
+    }
+
     pub(crate) fn open_kimaten2_pause(&mut self, pause: super::Pause) {
         match pause {
             super::Pause::Actions => {

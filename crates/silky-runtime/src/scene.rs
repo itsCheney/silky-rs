@@ -380,6 +380,9 @@ pub struct Scene {
     /// 缶詰少女ノ終末世界: the effects that stay up.
     #[serde(default)]
     pub kano: crate::games::kanoseka::effects::Kept,
+    /// きまぐれテンプテーション2: the handwritten lines that stay up.
+    #[serde(default)]
+    pub k2: crate::games::kimaten2::Kept,
     /// Screen shake offset in pixels.
     pub shake: (i32, i32),
     /// Current message text.

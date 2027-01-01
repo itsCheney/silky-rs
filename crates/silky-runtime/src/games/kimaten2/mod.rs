@@ -8,10 +8,12 @@
 
 pub mod archive;
 pub(crate) mod commands;
+pub mod effects;
 pub mod hmode;
 pub mod omake;
 mod render;
 pub(crate) mod session;
+pub mod vo;
 
 pub use commands::SHARED_COMMANDS;
 
@@ -32,6 +34,27 @@ pub enum Pause {
 }
 
 use std::collections::HashMap;
+
+/// State of its own commands in the game in play.
+#[derive(Debug, Clone, Default)]
+pub struct Live {
+    /// The background before the last change, for the picture changes of
+    /// `Game.1002`.
+    pub before: Option<String>,
+    /// A `Game.1002` movie plays; its end leaves nothing on the stack.
+    pub movie: bool,
+}
+
+/// What of its effects a save keeps.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Kept {
+    /// The picture in sprite 5, which never shows: the sheet of the
+    /// handwritten lines.
+    pub sheet: Option<String>,
+    /// The handwritten lines on screen.
+    pub letters: Option<effects::Letters>,
+}
 
 /// Speakers in the row order of `name_p.akb` (rows 42 pixels high).
 pub const NAMES: [&str; 20] = [
@@ -217,7 +240,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     voice_group: voice_group_of,
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
     save_records: false,
-    after_load: |_, _| {},
+    after_load: |rt, _| effects::restore_page(&mut rt.scene),
     layout: load_layout,
     star_thumbs: false,
     savenote: false,

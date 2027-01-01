@@ -90,7 +90,7 @@ impl Runtime {
     }
 
     /// The areas of one of the `.area` files, `None` if it is missing.
-    fn k1_areas(&self, name: &str) -> Option<Vec<silky_format::area::Area>> {
+    pub(crate) fn k1_areas(&self, name: &str) -> Option<Vec<silky_format::area::Area>> {
         silky_format::area::parse(&self.assets.data(&name.to_ascii_uppercase()).ok()?).ok()
     }
 

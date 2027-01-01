@@ -16,6 +16,8 @@ The layouts and most tables come from the executable and the art from the game's
 - **Extras**: CG (29 entries, 268 pictures), scene (6) and music (29 tracks) modes.
 - **E-mote**: Anneliese beside the protagonist and as standing models, with mouth movement to the voice.
 - **Scene screen** (`Game.49`): actions, gauges, costume and model switches, dream mode, mosaic.
+- **In the story**: notices, cards, handwritten lines, picture changes and movies, ambient sounds, and model changes timed to the voice.
+- **アンネViewer** from the extras: きまぐれテンプテーション's screen with eight outfits.
 
 ## Notes
 
@@ -52,7 +54,9 @@ The script loads an `hg030100_*` model pair into slot 0; the player picks an act
 
 ## Not done yet
 
-- `Game` 24, 34, 44, 959, 990, 1006, 1009 and 1010, which return a value in the executable, are not carried out. Whether the scripts need them is not recorded.
+- The commands added for the story and アンネViewer were read from the program and not yet run with the game's files or compared.
+- Models a `.vo` file puts up appear at once instead of fading in, and its changes of two-dimensional characters are passed over.
+- The `Game.1002` changes draw over standing models, and its slash marks and darkening do not come back after a load.
 
 ## Where things are in the executable
 
@@ -92,6 +96,13 @@ Addresses in `kimaten2.exe` of the build above. The code itself does not name th
 | Costume screen: open, set up, click, draw, close | 0x4795b0, 0x479740, 0x479920, 0x479e20, 0x479700 |
 | Sprite animation task (runs once more than its 15 ms have passed) | 0x4186f0 |
 | E-mote: `Pass` on both files (driver vtable +0x110), used by the fourth tool | 0x456d20 |
+| `Game.13`, `14`, `34` (アンネViewer object) | 0x4c1930, 0x4bf955, 0x45f3a0 |
+| `Game.35`: handler, line with rule and without | 0x4c4fd0, 0x4941d0, 0x494530 |
+| `Game.44`: handler, strip build; `Game.47`: handler, animation | 0x4c7170, 0x48d530; 0x4c7350, 0x4917d0 |
+| `Game.50`: handler, volume fade; `Game.52`: handler, CG table | 0x4c74d0, 0x450df0; 0x4c76e0, 0x575c58 |
+| `Game.1002`: dispatch, subs 0 to 5 | 0x47b360; 0x47b3f0, 0x47b890, 0x47bd30, 0x47c190, 0x47c7b0, 0x47cb00 |
+| `Game.1005`; `.vo` loader and leaving a line | 0x4c33f0; 0x47e2a0, 0x47eb80 |
+| アンネViewer: press, draw, model load, outfit bytes | 0x45f950, 0x4607c0, 0x462170, 0x54abc0 |
 
 Addresses in the `emotedriver.dll` that comes with it:
 

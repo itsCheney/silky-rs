@@ -290,6 +290,17 @@ impl Mixer {
         });
     }
 
+    /// Takes the sound on a channel to `gain` over `ms` milliseconds; it
+    /// goes on playing.
+    pub fn fade_to(&self, bus: Bus, channel: i32, gain: f32, ms: u32) {
+        let frames = (self.rate as u64 * ms as u64 / 1000).max(1) as f32;
+        self.with(|s| {
+            if let Some(t) = s.tracks.get_mut(&(bus, channel)) {
+                t.rise = Some(((gain - t.gain) / frames, gain));
+            }
+        });
+    }
+
     /// Whether a channel plays, or waits for its sound to be decoded.
     pub fn is_playing(&self, bus: Bus, channel: i32) -> bool {
         self.with(|s| {
@@ -335,7 +346,7 @@ impl Mixer {
                         }
                     } else if let Some((d, target)) = t.rise {
                         t.gain += d;
-                        if t.gain >= target {
+                        if (d >= 0.0 && t.gain >= target) || (d < 0.0 && t.gain <= target) {
                             t.gain = target;
                             t.rise = None;
                         }

@@ -8,6 +8,9 @@
 //! in, stays four seconds, and slides out; the next one of a batch starts
 //! when the one before has arrived, and the older ones step down to make
 //! room.
+//!
+//! きまぐれテンプテーション2 moves them the same way with smaller pieces of
+//! its own `message_p.akb` ([`Notices::second`]).
 
 use crate::assets::Assets;
 use crate::render::Canvas;
@@ -24,6 +27,11 @@ const STACK_STEP: i32 = 50;
 const HEIGHT: u32 = 48;
 const CAP: (u32, u32, u32, u32) = (90, 680, 44, HEIGHT);
 const MIDDLE: (u32, u32, u32, u32) = (134, 680, 24, HEIGHT);
+/// きまぐれテンプテーション2's cap and middle piece, and where its text
+/// starts.
+const SECOND_CAP: (u32, u32, u32, u32) = (170, 736, 35, 35);
+const SECOND_MIDDLE: (u32, u32, u32, u32) = (205, 736, 24, 35);
+const SECOND_TEXT: (i32, i32) = (35, 7);
 /// A full-width character is 20 pixels, and the strip is 68 wider than its
 /// text cells.
 const CELL: i32 = 20;
@@ -130,6 +138,8 @@ fn sjis_len(s: &str) -> usize {
 /// The queue of notices and the strips that are up.
 #[derive(Debug, Clone, Default)]
 pub struct Notices {
+    /// Draw them as きまぐれテンプテーション2 does.
+    pub second: bool,
     queue: Vec<String>,
     toasts: Vec<Toast>,
     active: bool,
@@ -253,20 +263,28 @@ impl Notices {
             if t.phase == Phase::Waiting {
                 continue;
             }
-            canvas.draw_part(&sheet, CAP, t.x, t.y, false, 255);
+            let (cap, middle, (left, top)) = if self.second {
+                (SECOND_CAP, SECOND_MIDDLE, SECOND_TEXT)
+            } else {
+                (CAP, MIDDLE, (TEXT_LEFT, TEXT_TOP))
+            };
+            canvas.draw_part(&sheet, cap, t.x, t.y, false, 255);
             // The original copies the pieces over each other into the
             // strip's own picture (24 wide at a 20 pixel pitch), so only
             // the last one keeps its full width; blending the overlaps
             // would leave seams.
             for i in 0..=t.cells {
-                let w = if i == t.cells { MIDDLE.2 } else { CELL as u32 };
-                let part = (MIDDLE.0, MIDDLE.1, w, MIDDLE.3);
-                canvas.draw_part(&sheet, part, t.x + TEXT_LEFT + i * CELL, t.y, false, 255);
+                let w = if i == t.cells { middle.2 } else { CELL as u32 };
+                let part = (middle.0, middle.1, w, middle.3);
+                // The second game's last piece sits one pixel further on.
+                let extra = i32::from(self.second && i == t.cells);
+                let x = t.x + left + i * CELL + extra;
+                canvas.draw_part(&sheet, part, x, t.y, false, 255);
             }
             if let Some(tr) = text {
                 // Shorter strings sit toward the right edge of the strip.
-                let left = t.x + TEXT_LEFT + (t.cells - t.own) * CELL;
-                let top = t.y + TEXT_TOP;
+                let left = t.x + left + (t.cells - t.own) * CELL;
+                let top = t.y + top;
                 super::glyph::draw(
                     tr,
                     canvas,

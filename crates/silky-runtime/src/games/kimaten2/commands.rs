@@ -13,6 +13,37 @@ use crate::host::{ActionButton, Runtime};
 /// those not below are reported as not carried out.
 pub const SHARED_COMMANDS: [i32; 7] = [SPEAKER, PICTURE, SELECT, TITLE, 30, 31, 32];
 
+/// Standing pictures; only the two calls the scripts reach with nothing
+/// loaded.
+const CHARACTER: i32 = 13;
+/// Auto save point.
+const AUTO_SAVE: i32 = 14;
+/// アンネViewer.
+const VIEWER: i32 = 34;
+/// Handwritten lines.
+const LETTERS: i32 = 35;
+/// Notices sliding in from the right.
+const NOTICE: i32 = 44;
+/// Evidence cards.
+const CARDS: i32 = 47;
+/// Ambient sound on effect channel 3.
+const AMBIENCE: i32 = 50;
+const AMBIENCE_CHANNEL: i32 = 3;
+/// Marks a scene picture and its variants as seen.
+const SEEN: i32 = 52;
+/// Voices that the next message does not cut.
+const LONG_VOICE: i32 = 961;
+const LONG_VOICE_CHANNELS: i32 = 200;
+/// Picture changes.
+const CHANGE: i32 = 1002;
+/// Zoom, white flash, then the new picture.
+const FLUSH: i32 = 1005;
+/// Animations from files.
+const ANIMATION: i32 = 1006;
+/// Model changes timed to the voice line.
+const VOICE_MODELS: i32 = 1007;
+/// Asks whether the scene is being skipped.
+const SKIPPING: i32 = 1009;
 /// E-mote model in the message window.
 const EMOTE: i32 = 10;
 /// E-mote standing models by slot.
@@ -36,7 +67,108 @@ impl Runtime {
         sub: i32,
         args: &[Value],
     ) -> Option<silky_vm::Result<Flow>> {
+        // The sub command is the last argument of the commands that have
+        // one.
+        let rest = &args[..args.len().saturating_sub(1)];
+        let n = |i: usize| rest.get(i).map(Value::int).unwrap_or(0);
         match command {
+            // The change of picture that follows needs the one shown now.
+            PICTURE if sub == 0 => {
+                self.play.k2.before = self.scene.background.clone();
+                None
+            }
+            CHARACTER if matches!(sub, 2 | 4) => self.done(),
+            AUTO_SAVE => {
+                self.play.auto_save = true;
+                self.done()
+            }
+            VIEWER => self.kimaten2_viewer(vm),
+            LETTERS => self.kimaten2_letters(rest, sub),
+            NOTICE => {
+                self.play.k1_notices.second = true;
+                if self.scene_skip() && matches!(sub, 0 | 1 | 3) {
+                    return self.done();
+                }
+                match sub {
+                    0 => self.play.k1_notices.push(rest.first()?.as_str()?),
+                    1 => self.play.k1_notices.show(),
+                    2 => self.play.k1_notices.clear(),
+                    3 => self.play.k1_notices.clear_queue(),
+                    4 => vm.push(self.play.k1_notices.busy() as i32),
+                    _ => return None,
+                }
+                self.done()
+            }
+            CARDS => {
+                let cards: Vec<i32> = rest.iter().map(Value::int).collect();
+                if usize::try_from(sub).ok().map(|s| s + 1) != Some(cards.len()) {
+                    return None;
+                }
+                super::effects::cards(&mut self.scene.effects, &cards);
+                self.effect_wait()
+            }
+            AMBIENCE => self.kimaten2_ambience(rest, sub),
+            // (number, name): no sub command.
+            SEEN => {
+                let number = args.first()?.int();
+                let name = args.get(1)?.as_str()?.to_string();
+                for (a, b) in (0..4).flat_map(|a| (0..2).map(move |b| (a, b))) {
+                    let background = format!("{name}_{a}{b}.akb");
+                    let layer = (number != -1).then(|| format!("{name}_{a}{b}_{number:02}.akb"));
+                    super::omake::register_cg(
+                        &mut vm.bytes,
+                        &background,
+                        layer.iter().map(String::as_str),
+                    );
+                    vm.set_var_b(super::omake::CG_ANY, 1);
+                }
+                self.done()
+            }
+            // (channel) stops a long voice; the scripts start none.
+            LONG_VOICE if sub == 1 => {
+                self.audio.stop(Bus::Voice, LONG_VOICE_CHANNELS + n(0));
+                self.done()
+            }
+            CHANGE => self.kimaten2_change(rest, sub),
+            FLUSH if sub == 0 => {
+                if self.scene_skip() {
+                    return self.done();
+                }
+                self.scene.zoom = Some(120);
+                self.play.then = Some(crate::host::FollowUp::FlushWhite);
+                self.handled += 1;
+                Some(Ok(self.transition(1, None)))
+            }
+            // With the scene skip on it returns nothing.
+            ANIMATION if sub == 0 => {
+                if !self.scene_skip() {
+                    vm.push(0);
+                }
+                self.done()
+            }
+            ANIMATION if sub == 11 => self.done(),
+            // (file): see [`super::vo`].
+            VOICE_MODELS if matches!(sub, 0 | 1) => {
+                self.play.vo_steps = match (sub, rest.first().and_then(Value::as_str)) {
+                    (0, Some(file)) if !self.scene_skip() => self
+                        .assets
+                        .data(&file.to_ascii_uppercase())
+                        .map(|b| super::vo::parse(&b))
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                };
+                self.done()
+            }
+            SKIPPING => {
+                vm.push(self.scene_skip() as i32);
+                self.done()
+            }
+            // 989 and 999 do nothing in the program. 993.1 stops a shake
+            // that never started, 1003.1 and .4 take down a text layer that
+            // was never made, and 1010 writes a blank thumbnail file.
+            989 | 999 | 1010 => self.done(),
+            993 if sub == 1 => self.done(),
+            1003 if matches!(sub, 1 | 4) => self.done(),
             ACTION_MENU => {
                 self.play.actions = (0..7)
                     .filter_map(|i| {
@@ -92,6 +224,143 @@ impl Runtime {
             EMOTES if self.kimaten2_emotes(args, sub, vm) => self.done(),
             _ => None,
         }
+    }
+
+    /// `Game.34`: アンネViewer, きまぐれテンプテーション's screen with this
+    /// game's outfits. It answers -1.
+    fn kimaten2_viewer(&mut self, vm: &mut Vm) -> Option<silky_vm::Result<Flow>> {
+        use crate::games::kimaten1::{viewer, Screen};
+        let Some(areas) = self.k1_areas("anneviewer.area") else {
+            self.note_unhandled("missing anneviewer.area".to_string());
+            vm.push(viewer::LEAVE);
+            return self.done();
+        };
+        let mut screen = viewer::Viewer::open_second(areas, |i| vm.var_b(i));
+        screen.enter(&mut self.scene);
+        if !self.audio.is_playing(Bus::Music, 0) {
+            let _ = self.play_music(viewer::BGM);
+        }
+        self.play.k1 = Some(Screen::Viewer(Box::new(screen)));
+        self.wait_for(crate::games::GamePause::Kimaten1)
+    }
+
+    /// `Game.35`: lines of the sheet in sprite 5 written over the dimmed
+    /// screen. 0 opens the page, 1 writes a line (rule or -1, frames,
+    /// height, width, y, x on the sheet, y, x on screen), 2 closes it, 3
+    /// empties it. Nothing with the scene skip on.
+    fn kimaten2_letters(&mut self, args: &[Value], sub: i32) -> Option<silky_vm::Result<Flow>> {
+        use super::effects;
+        if self.scene_skip() {
+            return self.done();
+        }
+        let n = |i: usize| args.get(i).map(Value::int).unwrap_or(0);
+        let sheet = self.scene.k2.sheet.clone().unwrap_or_default();
+        let st = &mut self.scene.effects;
+        match (sub, args.len()) {
+            (0, 0) => self.scene.k2.letters = Some(effects::open_page(st, &sheet)),
+            (1, 8) => {
+                let u = |i: usize| n(i).max(0) as u32;
+                let line = effects::Line {
+                    rule: n(0),
+                    frames: n(1),
+                    part: (u(5), u(4), u(3), u(2)),
+                    at: (n(7), n(6)),
+                };
+                let letters = self.scene.k2.letters.get_or_insert_with(Default::default);
+                effects::write(st, letters, &sheet, line);
+            }
+            (2, 0) => {
+                if let Some(letters) = self.scene.k2.letters.take() {
+                    effects::close_page(st, letters);
+                }
+            }
+            (3, 0) => {
+                if let Some(letters) = &mut self.scene.k2.letters {
+                    effects::turn_page(st, letters, &sheet);
+                }
+            }
+            _ => return None,
+        }
+        self.effect_wait()
+    }
+
+    /// `Game.50`: sub 0 (percent, file) plays a sound on effect channel 3,
+    /// sub 1 (percent) takes it to another volume over a few seconds. The
+    /// percent scales the volume in decibels: 100 is the effect volume, 0
+    /// is 50 dB under it.
+    fn kimaten2_ambience(&mut self, args: &[Value], sub: i32) -> Option<silky_vm::Result<Flow>> {
+        /// The original steps 128 times, 50 ms apart.
+        const FADE_MS: u32 = 128 * 50;
+        let percent = args.first()?.int().clamp(0, 100);
+        let gain = 10f32.powf((percent - 100) as f32 * 2.5 / 100.0);
+        match (sub, args.len()) {
+            (0, 2) => {
+                let file = args[1].as_str()?.to_string();
+                if self.audio.enabled() {
+                    match self.assets.read(Kind::Effect, &file) {
+                        Ok(data) => {
+                            // It loops when the file says where.
+                            let looping = silky_format::wav::parse(&data)
+                                .is_ok_and(|w| w.loop_frames.is_some());
+                            self.audio.play_later(
+                                Bus::Effect,
+                                AMBIENCE_CHANNEL,
+                                looping,
+                                gain,
+                                move || {
+                                    Ok(std::sync::Arc::new(crate::audio::Pcm::from_wav(&data)?))
+                                },
+                            );
+                        }
+                        Err(_) => self.note_unhandled(format!("missing {file}")),
+                    }
+                }
+            }
+            (1, 1) => self
+                .audio
+                .fade_to(Bus::Effect, AMBIENCE_CHANNEL, gain, FADE_MS),
+            _ => return None,
+        }
+        self.done()
+    }
+
+    /// `Game.1002`, the picture changes; all of them wait and none draws
+    /// with the scene skip on. 0 and 1 (frames) are the letterbox changes,
+    /// 2 (file) a movie over the screen, 3 slash marks, 4 (direction) a
+    /// slide, 5 (frames, percent) a darkening.
+    fn kimaten2_change(&mut self, args: &[Value], sub: i32) -> Option<silky_vm::Result<Flow>> {
+        use super::effects;
+        let count = match sub {
+            3 => 0,
+            5 => 2,
+            0..=4 => 1,
+            _ => return None,
+        };
+        if args.len() != count {
+            return None;
+        }
+        if self.scene_skip() {
+            return self.done();
+        }
+        let n = |i: usize| args.get(i).map(Value::int).unwrap_or(0);
+        if sub == 2 {
+            self.play.movie = Some(args[0].as_str()?.to_string());
+            self.play.movie_layer = false;
+            self.play.k2.movie = true;
+            self.handled += 1;
+            self.play.pause = Some(crate::host::Pause::Movie);
+            return Some(Ok(Flow::Yield));
+        }
+        let old = self.play.k2.before.clone();
+        let new = self.scene.background.clone().unwrap_or_default();
+        let st = &mut self.scene.effects;
+        match sub {
+            0 | 1 => effects::letterbox(st, old.as_deref(), &new, n(0), sub == 1),
+            3 => effects::slashes(st),
+            4 => effects::slide(st, old.as_deref(), &new, n(0) != 0),
+            _ => effects::darken(st, n(1), n(0)),
+        }
+        self.effect_wait()
     }
 
     /// E-mote model in the message window (command 10): 6 load the two
@@ -301,9 +570,7 @@ impl Runtime {
             return;
         };
         let layers = self.scene.overlays.values().map(String::as_str);
-        if super::omake::register_cg(&mut vm.bytes, bg, layers).is_some() {
-            vm.set_var_b(super::omake::CG_ANY, 1);
-        }
+        super::omake::register_cg(&mut vm.bytes, bg, layers);
     }
 }
 

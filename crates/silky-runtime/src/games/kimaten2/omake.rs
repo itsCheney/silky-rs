@@ -138,6 +138,12 @@ pub fn register_cg<'a>(
     let i = CG_IMAGES
         .iter()
         .position(|row| row.len() == names.len() && row.iter().zip(&names).all(|(a, b)| a == b))?;
+    // Any match opens the CG page, seen before or not.
+    for flag in [CG_UNLOCKED, CG_ANY] {
+        if let Some(b) = bytes.get_mut(flag) {
+            *b = 1;
+        }
+    }
     let at = CG_SEEN + i / 8;
     if at >= bytes.len() || bytes[at] & (1 << (i % 8)) != 0 {
         return None;

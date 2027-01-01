@@ -658,6 +658,9 @@ impl Session {
         if self.state == State::Text && self.menus.is_apeiria() {
             self.apeiria_flush_vo();
         }
+        if self.state == State::Text && self.layout.is_kimaten2() {
+            self.kimaten2_flush_vo();
+        }
         let mut budgets = 0;
         loop {
             let stop = if self.rt.follow_up(&mut self.vm) {
@@ -938,6 +941,9 @@ impl Session {
             let due: Vec<_> = self.play.vo_steps.drain(..n).collect();
             for (_, step) in due {
                 step.apply(&mut self.rt.scene);
+            }
+            if self.layout.is_kimaten2() {
+                self.rt.register_cg(&mut self.vm);
             }
             self.base = None;
             self.frame = None;

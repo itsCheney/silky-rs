@@ -49,6 +49,8 @@ pub enum Step {
     },
     /// きまぐれテンプテーション's E-mote changes ([`crate::games::kimaten1::vo`]).
     Emote(crate::games::kimaten1::vo::Change),
+    /// きまぐれテンプテーション2's ([`crate::games::kimaten2::vo`]).
+    EmoteSecond(crate::games::kimaten2::vo::Change),
 }
 
 impl Step {
@@ -113,6 +115,7 @@ impl Step {
                 holo.faces = faces;
             }
             Step::Emote(change) => change.apply(scene),
+            Step::EmoteSecond(change) => change.apply(scene),
         }
     }
 }
