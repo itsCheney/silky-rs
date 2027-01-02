@@ -275,9 +275,18 @@ impl Saves {
     /// [`Saves::push_auto`] expects; saves from before it are in any order.
     pub(crate) fn order_auto(&self) {
         let name = |n| format!("auto{n:02}");
-        let mut found: Vec<(u64, u32)> = (1..=self.auto_slots)
-            .filter_map(|n| Some((self.read(&name(n)).ok()?.saved_at, n)))
-            .collect();
+        let mut found: Vec<(u64, u32)> = Vec::new();
+        for n in 1..=self.auto_slots {
+            if !self.path(&name(n)).exists() {
+                continue;
+            }
+            // A file that does not read stays where it is: renaming over it
+            // would lose it.
+            let Ok(file) = self.read(&name(n)) else {
+                return;
+            };
+            found.push((file.saved_at, n));
+        }
         found.sort_by_key(|&(at, n)| (std::cmp::Reverse(at), n));
         if found.iter().zip(1..).all(|(&(_, n), to)| n == to) {
             return;
