@@ -13,7 +13,7 @@ use crate::screens::{Mode, Screen};
 use crate::session::{Session, State};
 use crate::system::Settings;
 use crate::ui::title::{BACK, EXTRAS};
-use crate::ui::Button;
+use crate::ui::{bar, Button};
 use crate::Result;
 
 impl Session {
@@ -322,6 +322,58 @@ impl Session {
 }
 
 impl Session {
+    /// The selection is up.
+    pub(crate) fn shinsou_choosing(&self) -> bool {
+        self.is_shinsou() && self.state == State::Choice && !self.ui.choices.is_empty()
+    }
+
+    /// A secondary click at a selection does what it does at a message.
+    pub(crate) fn shinsou_choice_secondary(&mut self) -> Result<()> {
+        use crate::system::RightClick;
+        self.frame = None;
+        if std::mem::take(&mut self.ui.window_hidden) {
+            self.base = None;
+            return Ok(());
+        }
+        match self.rt.system.settings.right_click {
+            RightClick::HideWindow => {
+                self.ui.window_hidden = true;
+                self.ui.hover = None;
+                self.base = None;
+            }
+            RightClick::Auto => self.press(Button::Bar(bar::AUTO))?,
+            RightClick::Skip => self.press(Button::Bar(bar::SKIP))?,
+            // A screen that cannot come up gives way to the settings.
+            RightClick::Load if self.ui.has_saves => self.open_save_load(Mode::Load),
+            RightClick::Save if self.can_save_here() && self.saves.is_some() => {
+                self.open_save_load(Mode::Save)
+            }
+            RightClick::Settings | RightClick::Load | RightClick::Save => self.open_settings(),
+        }
+        Ok(())
+    }
+
+    /// An option was picked.
+    pub(crate) fn shinsou_choice_sound(&mut self) {
+        // A game folder without its sounds stays silent.
+        let _ = self.rt.play_sound("ses_001.ogg");
+    }
+
+    /// A page bar of the selection.
+    pub(crate) fn shinsou_turn_choices(&mut self, id: i32) {
+        use crate::games::doukyuusei::select::NEXT;
+        self.shinsou_choice_sound();
+        let last = super::choice::pages(self.ui.choices.len()) - 1;
+        self.ui.choice_page = match id == NEXT {
+            true => (self.ui.choice_page + 1).min(last),
+            false => self.ui.choice_page.saturating_sub(1),
+        };
+        // The bar now under the pointer shows its hover.
+        let (x, y) = self.ui.pointer;
+        self.ui.hover = self.hit(x, y);
+        self.frame = None;
+    }
+
     pub(crate) fn open_shinsou_pause(&mut self, pause: super::Pause) {
         use super::Pause;
         match pause {
@@ -706,7 +758,7 @@ mod tests {
     use crate::games::shinsounoise::Screen as ShinsouScreen;
     use crate::games::GameScreen;
     use crate::save::Saves;
-    use crate::ui::{bar, title};
+    use crate::ui::title;
     use crate::{Config, Language};
 
     /// シンソウノイズ's own settings screen: opened from the title menu

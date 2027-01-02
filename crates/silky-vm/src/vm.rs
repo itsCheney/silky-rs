@@ -593,6 +593,11 @@ impl Vm {
         set(&mut self.h, index, v.into());
     }
 
+    /// Byte of the untyped store (`ld.r8`).
+    pub fn var_r8(&self, index: usize) -> u8 {
+        self.raw.get(index).copied().unwrap_or(0)
+    }
+
     /// Byte variable (`ld.b`).
     pub fn var_b(&self, index: usize) -> u8 {
         self.bytes.get(index).copied().unwrap_or(0)

@@ -565,3 +565,39 @@ fn the_backlog_reaches_seventy_two_messages_and_opens_at_a_choice() {
     assert_eq!(s.state, State::Choice);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_selection_of_ten_pages_and_keeps_the_backlog() {
+    let (mut s, dir) = in_game("choice");
+    logged(&mut s, 1);
+    s.state = State::Choice;
+    s.ui.choices = (0..10).map(|i| format!("{i}")).collect();
+    s.ui.choice_status = Vec::new();
+    // The first page's bars, then the bar below them.
+    s.pointer_move(640, 80);
+    assert_eq!(s.ui.hover, Some(Button::Choice(0)));
+    s.pointer_move(640, 420);
+    let next = s.ui.hover.unwrap();
+    click(&mut s, 640, 420);
+    click(&mut s, 640, 420);
+    assert_eq!(s.ui.choice_page, 2);
+    s.pointer_move(640, 80);
+    assert_eq!(s.ui.hover, Some(Button::Choice(8)));
+    assert!(matches!(next, Button::ChoicePage(_)));
+    click(&mut s, 640, 40);
+    assert_eq!(s.ui.choice_page, 1);
+    // The backlog's button still works.
+    click(&mut s, 672, 690);
+    settle(&mut s);
+    assert!(backlog(&s).is_some());
+    s.secondary_click().unwrap();
+    settle(&mut s);
+    assert!(backlog(&s).is_none());
+    // The right-click setting: hide, and back.
+    s.secondary_click().unwrap();
+    assert!(s.ui.window_hidden);
+    s.secondary_click().unwrap();
+    assert!(!s.ui.window_hidden);
+    assert_eq!(s.state, State::Choice);
+    let _ = std::fs::remove_dir_all(&dir);
+}

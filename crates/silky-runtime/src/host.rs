@@ -2097,6 +2097,10 @@ impl Host for Runtime {
                 if class == native::SELECT && sub == 2 && args.is_empty() {
                     self.play.choices = std::mem::take(&mut vm.option_labels);
                     self.play.choice_status.clear();
+                    if title == Title::ShinsouNoise {
+                        self.play.choice_status =
+                            crate::games::shinsounoise::choice::status(vm, self.play.choices.len());
+                    }
                     if title == Title::Doukyuusei {
                         self.play.choices = self.doukyuusei_options(vm);
                         self.play.choice_status = self.doukyuusei_status(vm);

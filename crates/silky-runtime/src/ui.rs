@@ -2449,6 +2449,20 @@ impl Layout {
             }
             return r.hit(ui, x, y);
         }
+        if !ui.choices.is_empty() && self.shinsou {
+            use crate::games::shinsounoise::{choice, window};
+            // The window's buttons stay in use.
+            if ui.window_hidden {
+                return None;
+            }
+            return match choice::hit(ui.choices.len(), ui.choice_page, x, y) {
+                Some(choice::Hit::Bar(i)) => {
+                    ui.enabled(Button::Choice(i)).then_some(Button::Choice(i))
+                }
+                Some(h) => Some(choice::button(h)),
+                None => window::hit(ui, x, y),
+            };
+        }
         if !ui.choices.is_empty() && self.kimaten2.is_none() {
             let bars = ChoiceBars::new(&ui.choices);
             return (0..bars.count)
@@ -2685,6 +2699,12 @@ impl Layout {
             }
         } else if let (false, Some(r)) = (ui.choices.is_empty(), &self.ring) {
             r.bars.draw(canvas, assets, ui, text)?;
+        } else if !ui.choices.is_empty() && self.shinsou {
+            if !ui.window_hidden {
+                let name = crate::games::shinsounoise::window::sheet_name(ui.shinsou_sheet);
+                let sheet = assets.image(name)?;
+                crate::games::shinsounoise::choice::draw(canvas, &sheet, ui, text);
+            }
         } else if !ui.choices.is_empty() && self.kimaten2.is_none() {
             let sheet = assets.image("message_p.akb")?;
             let bars = ChoiceBars::new(&ui.choices);

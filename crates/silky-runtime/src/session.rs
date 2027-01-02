@@ -2116,6 +2116,9 @@ impl Session {
         if self.nanairo_cancel()? {
             return Ok(());
         }
+        if self.shinsou_choosing() {
+            return self.shinsou_choice_secondary();
+        }
         if self.state != State::Text {
             return Ok(());
         }
@@ -2908,7 +2911,7 @@ impl Session {
         self.run()
     }
 
-    fn open_settings(&mut self) {
+    pub(crate) fn open_settings(&mut self) {
         if self.douk_system.is_some() {
             self.open_douk_settings(crate::games::doukyuusei::config::Page::System1);
             return;
@@ -3387,7 +3390,7 @@ impl Session {
     /// Whether `open_system` would open its screen now.
     pub(crate) fn can_open(&self, sys: room::Sys) -> bool {
         let at_panel = self.douk_system.is_some() && self.state == State::Choice;
-        let ready = self.state == State::Text || at_panel;
+        let ready = self.state == State::Text || at_panel || self.shinsou_choosing();
         match sys {
             room::Sys::Settings | room::Sys::Load => true,
             room::Sys::Save => self.can_save_here() && self.saves.is_some(),
@@ -4409,6 +4412,7 @@ impl Session {
                     Click::None => {}
                 }
             }
+            Button::ChoicePage(id) if self.is_shinsou() => self.shinsou_turn_choices(id),
             Button::ChoicePage(id) => {
                 // The arrows play the OK sound and do not answer.
                 let _ = self.rt.play_sound(crate::games::doukyuusei::name::OK_SOUND);
@@ -4421,6 +4425,9 @@ impl Session {
                 self.frame = None;
             }
             Button::Choice(i) => {
+                if self.is_shinsou() {
+                    self.shinsou_choice_sound();
+                }
                 // バタフライシーカー: a click on a bar plays the OK sound.
                 if (self.rt.assets.game().title.is_butterfly() || self.menus.is_apeiria())
                     && !self.ui.choices.is_empty()
@@ -4435,9 +4442,15 @@ impl Session {
                 self.ui.choices.clear();
                 self.ui.choice_status.clear();
                 let (skip, auto) = self.play.modes_at_choice;
+                // シンソウノイズ: a mode switched on at the selection
+                // stays.
+                let now = match self.is_shinsou() {
+                    true => (self.ui.skip, self.ui.auto),
+                    false => (false, false),
+                };
                 let st = &self.rt.system.settings;
-                self.ui.skip = skip && st.keep_skip_after_choices;
-                self.ui.auto = auto && st.keep_auto_after_choices;
+                self.ui.skip = (skip && st.keep_skip_after_choices) || now.0;
+                self.ui.auto = (auto && st.keep_auto_after_choices) || now.1;
                 self.rt.answer_choice(&mut self.vm, i);
                 self.nanairo_choice_made();
                 self.run()?;

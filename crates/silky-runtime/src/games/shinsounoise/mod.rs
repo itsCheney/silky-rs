@@ -1,6 +1,7 @@
 //! シンソウノイズ ～受信探偵の事件簿～ (Azurite, 2016).
 
 pub mod ability;
+pub mod choice;
 pub mod commands;
 pub mod config;
 pub mod effects;
