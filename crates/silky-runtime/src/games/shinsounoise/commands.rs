@@ -380,6 +380,38 @@ impl Runtime {
         self.done()
     }
 
+    /// Runs the character in `slot` along `path`, offsets from where it
+    /// ends up, with `time` frames from each point to the next. The next
+    /// commit waits for it. Nothing moves while the window is skipping.
+    fn shinsou_move(&mut self, slot: i32, time: i32, path: &[(i32, i32)]) {
+        let frame_ms = (16.0 * self.system.settings.effect_scale()) as u64;
+        if self.scene_skip() || time <= 0 || frame_ms == 0 {
+            return;
+        }
+        let time = time.min(600);
+        let steps: Vec<(i32, i32)> = path
+            .windows(2)
+            .flat_map(|w| {
+                let ((x0, y0), (x1, y1)) = (w[0], w[1]);
+                (1..=time).map(move |i| (x0 + (x1 - x0) * i / time, y0 + (y1 - y0) * i / time))
+            })
+            .collect();
+        // The first frame shows where it starts from.
+        if let Some(&first) = path.first() {
+            self.scene.jolts.insert(slot, first);
+        }
+        let frames = time * (path.len() as i32 - 1);
+        self.play.character_time = self.play.character_time.max(frames);
+        self.play.shinsou_moved = true;
+        self.play.jolts.push((
+            slot,
+            crate::host::Jolt {
+                steps,
+                step_ms: frame_ms,
+            },
+        ));
+    }
+
     /// `Game.13` of シンソウノイズ. Its numbers differ from the common
     /// set: 0 makes a character, 1 gives it another face, 3 and 4 remove,
     /// 5 the main face picture, 6 a second overlay picture (both pushed
@@ -413,8 +445,17 @@ impl Runtime {
             // Apply the changes over the longest time given.
             (2, 0) => {
                 let t = std::mem::take(&mut self.play.character_time);
+                let moved = std::mem::take(&mut self.play.shinsou_moved);
                 self.handled += 1;
-                return Some(Ok(self.transition(t, None)));
+                let flow = self.transition(t, None);
+                // A fade from the last frame would show a moving
+                // character twice.
+                if moved {
+                    if let Some(crate::host::Pause::Transition(t)) = &mut self.play.pause {
+                        t.live = true;
+                    }
+                }
+                return Some(Ok(flow));
             }
             // (time, slot): remove one.
             (3, 2) => {
@@ -466,34 +507,30 @@ impl Runtime {
                     ch.offset.1 += c.int(0);
                 }
             }
-            // 13.10 (time, kind, slot): a lunge/step motion
-            // (presets dx -400 / 0 / +400 by kind).
+            // 13.10 (time, kind, slot): the character in `slot` slides to
+            // the place of slot `kind` (0 middle, 1 left, 2 right) and is
+            // that slot's character from then on.
             (10, 3) => {
-                let ms = c.int(0).clamp(8, 300) as u64;
-                let dx = match c.int(1) {
-                    1 => -32,
-                    2 => 32,
-                    _ => 0,
+                let (time, to, from) = (c.int(0), c.int(1), c.int(2));
+                if !(0..=2).contains(&to) {
+                    return self.done();
+                }
+                let Some(mut ch) = scene.characters.remove(&from) else {
+                    return self.done();
                 };
-                let steps = if dx == 0 {
-                    vec![(0, -12), (0, -20), (0, -8), (0, 0)]
-                } else {
-                    vec![(dx / 2, -6), (dx, 0), (dx, 0), (0, 0)]
-                };
-                self.play
-                    .jolts
-                    .push((c.int(2), crate::host::Jolt { steps, step_ms: ms }));
+                let x = |slot| crate::render::slot_layout(slot).0 as i32;
+                let away = (x(from) - x(to) + ch.offset.0, ch.offset.1);
+                ch.offset = (0, 0);
+                scene.characters.insert(to, ch);
+                scene.figures.move_side(from, to);
+                self.shinsou_move(to, time, &[away, (0, 0)]);
             }
-            // 13.11 (time, dy, dx, slot): 4-keyframe position shake
-            // (steps between (+dx, -dy) and (-dx, -dy)).
+            // 13.11 (time, dy, dx, slot): up and to one side and back, then
+            // the other side, `time` frames each way.
             (11, 4) => {
-                let ms = c.int(0).clamp(1, 200) as u64;
-                let dy = c.int(1);
-                let dx = c.int(2);
-                let steps = vec![(dx, -dy), (0, 0), (-dx, -dy), (0, 0)];
-                self.play
-                    .jolts
-                    .push((c.int(3), crate::host::Jolt { steps, step_ms: ms }));
+                let (time, dy, dx, slot) = (c.int(0), c.int(1), c.int(2), c.int(3));
+                let path = [(0, 0), (dx, -dy), (0, 0), (-dx, -dy), (0, 0)];
+                self.shinsou_move(slot, time, &path);
             }
             // 13.12 (alpha, ?, size, name, slot): create character with alpha.
             (12, 5) => {
@@ -661,13 +698,50 @@ mod tests {
             2
         );
 
+        // 13.10 (time, kind, slot) slides the character to another slot's
+        // place, and 13.2 waits for it without fading.
+        s.rt.play.jolts.clear();
+        s.rt.play.character_time = 0;
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 10,
+            args: vec![Value::Int(16), Value::Int(0), Value::Int(2)],
+        });
+        assert!(!s.rt.scene.characters.contains_key(&2));
+        assert_eq!(s.rt.scene.characters[&0].offset, (0, 0));
+        let (slot, jolt) = &s.rt.play.jolts[0];
+        assert_eq!((*slot, jolt.steps.len()), (0, 16));
+        assert_eq!(s.rt.scene.jolts[&0], (300, 0));
+        assert_eq!(jolt.steps.last(), Some(&(0, 0)));
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 2,
+            args: vec![],
+        });
+        assert!(matches!(
+            s.rt.play.pause,
+            Some(crate::host::Pause::Transition(t)) if t.live && t.ms == 266
+        ));
+        // 13.11 goes (32, -8), back, (-32, -8), back.
+        s.rt.play.jolts.clear();
+        s.rt.shinsounoise_character(&Call {
+            command: 13,
+            sub: 11,
+            args: vec![Value::Int(16), Value::Int(8), Value::Int(32), Value::Int(0)],
+        });
+        let steps = &s.rt.play.jolts[0].1.steps;
+        assert_eq!(steps.len(), 64);
+        assert_eq!(
+            [steps[15], steps[31], steps[47], steps[63]],
+            [(32, -8), (0, 0), (-32, -8), (0, 0)]
+        );
         // 13.9 (layer, slot): depth override stored in scene.figures.
         s.rt.shinsounoise_character(&Call {
             command: 13,
             sub: 9,
-            args: vec![Value::Int(7), Value::Int(2)],
+            args: vec![Value::Int(7), Value::Int(3)],
         });
-        assert_eq!(s.rt.scene.figures.depth(2), Some(8));
+        assert_eq!(s.rt.scene.figures.depth(3), Some(8));
     }
 
     /// `UI.1` 259 and 258 are Ctrl and Shift held, kept across a load and

@@ -88,6 +88,14 @@ impl Figures {
         self.sides.insert(slot, side);
     }
 
+    /// A figure's side code goes with it to another slot.
+    pub fn move_side(&mut self, from: i32, to: i32) {
+        match self.sides.remove(&from) {
+            Some(side) => self.sides.insert(to, side),
+            None => self.sides.remove(&to),
+        };
+    }
+
     /// The place a slot's figure stands at.
     pub fn place(&self, slot: i32) -> i32 {
         self.places.get(&slot).copied().unwrap_or(slot)

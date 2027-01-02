@@ -421,6 +421,8 @@ pub struct Play {
     /// 景の海のアペイリア: the script ended the voice line's picture change
     /// (command 1007, sub 1); the session drops what is waiting.
     pub(crate) vo_cancel: bool,
+    /// シンソウノイズ: a character move is waiting for the next commit.
+    pub(crate) shinsou_moved: bool,
     /// Size of the screen quake to start (command 993, sub 2).
     pub(crate) quake_mode: i32,
     /// The staff roll (景の海のアペイリア ～カサブランカの騎士～,

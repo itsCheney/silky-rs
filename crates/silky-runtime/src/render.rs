@@ -20,7 +20,7 @@ pub use crate::canvas::Canvas;
 
 /// Horizontal offset of a character slot from the screen centre, and its
 /// stacking order (higher is drawn later), from the engine's slot table.
-fn slot_layout(slot: i32) -> (f32, i32) {
+pub(crate) fn slot_layout(slot: i32) -> (f32, i32) {
     match slot {
         0 => (0.0, 3),
         1 => (-300.0, 2),
