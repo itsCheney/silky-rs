@@ -49,6 +49,7 @@ Put per-play state in `Play` (`host.rs`) or `InPlay` (`session.rs`), which are m
 
 ### Saving at a selection
 Several games can save while the options are up. Check: the save loads back onto the selection, no wait is left over after loading, the thumbnail is fresh, and loading does not take a second auto save (きまぐれテンプテーション, なないろ, シンソウノイズ).
+- The loaded screen is shown without the run loop, so clear `play.pause` after making the call again, or the next yield takes it (きまぐれテンプテーション). Do not require a backlog line to save there.
 
 ### Auto saves, names and times
 - Manual save names must be the ones Continue and the title look for (`save###`), and times local (背徳).
@@ -78,3 +79,6 @@ Unlock flags and kept byte ranges must be listed in the game's `SPEC`, and some 
 ## Checking work
 - Passing tests and a clean trace show the calls match, not that the screen is right. Several faults above passed tests and were found by playing: open every button on every screen and come back out.
 - A change to shared code (`session.rs`, `ui.rs`, `screens.rs`, `render.rs`) reaches every game. Look at the title lists and `is_*` branches around it.
+- Against the original: compare the same screen side by side, and check rectangles from `.area` files against the art, which a game may not follow (きまぐれテンプテーション2 backlog rows). A Wine screenshot shows one moment: note anything that moves.
+- Title sprites (sparkles) may be additive and stay above screens opened from the title (きまぐれテンプテーション). If a faint effect looks wrong, measure pixel differences to tell alpha blend from add.
+- `tick()` returns early while a screen or box is up: anything animating over them must ask for a redraw before that.
