@@ -157,6 +157,7 @@ impl SaveLoad {
             grid: GRID,
             saving: self.saving,
             delete_mode: self.delete_mode,
+            no_delete: false,
             top: self.top,
         }
     }

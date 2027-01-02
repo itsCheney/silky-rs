@@ -93,10 +93,16 @@ pub fn top_at(v: View, y: i32) -> usize {
     (rows as usize).min(family::max_top(v.grid, v.saving))
 }
 
+/// Whether there is a numbered or quick save.
+pub(crate) fn deletable(records: &Records) -> bool {
+    (0..MANUAL + QUICK).any(|i| records.get(i).is_some())
+}
+
 /// The family's rule, except that this game cannot delete auto saves from
-/// its list, and offers to delete only while a numbered or quick save exists.
+/// its list, and offers to delete only while a numbered or quick save exists
+/// and one existed when the page came up.
 pub fn enabled(v: View, records: &Records, id: i32) -> bool {
-    let deletable = || (0..MANUAL + QUICK).any(|i| records.get(i).is_some());
+    let deletable = || !v.no_delete && deletable(records);
     match id {
         ids::DELETE_MODE => deletable(),
         ids::DELETE_ALL => deletable() && !v.delete_mode,
@@ -313,6 +319,7 @@ mod tests {
             },
             saving,
             delete_mode: false,
+            no_delete: false,
             top,
         };
         assert_eq!(thumb_top(view(true, 46)), 575);

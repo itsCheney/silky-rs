@@ -317,6 +317,7 @@ mod tests {
             },
             saving,
             delete_mode: false,
+            no_delete: false,
             top,
         }
     }

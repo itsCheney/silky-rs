@@ -137,6 +137,7 @@ impl Session {
         m.scroll = 0;
         m.delete_mode = false;
         m.records = records;
+        m.no_delete = !crate::games::kimaten1::system::saveload::deletable(&m.records);
         m.top = saveload::open_top(m.grid, page == Page::Save, m.records.newest_manual());
     }
 
@@ -1109,6 +1110,7 @@ pub(crate) fn view(m: &MenuScreen) -> saveload::View {
         grid: m.grid,
         saving: m.page == Page::Save,
         delete_mode: m.delete_mode,
+        no_delete: m.no_delete,
         top: m.top,
     }
 }

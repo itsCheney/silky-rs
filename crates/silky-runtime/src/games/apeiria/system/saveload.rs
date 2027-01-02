@@ -162,6 +162,8 @@ pub struct View {
     pub grid: Grid,
     pub saving: bool,
     pub delete_mode: bool,
+    /// The page came up with nothing to delete.
+    pub no_delete: bool,
     pub top: usize,
 }
 
@@ -602,6 +604,7 @@ mod tests {
             grid: LIST,
             saving,
             delete_mode: false,
+            no_delete: false,
             top,
         }
     }
