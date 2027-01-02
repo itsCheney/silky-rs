@@ -329,9 +329,29 @@ impl Runtime {
             1008 => return self.shinsou_fx_cmd(c),
             // Handwritten letters (`Game.960`).
             960 => return self.shinsou_letter(vm, c),
-            // 1009 asks whether the window is skipping; 1003, 1010 and 1011
-            // are engine-internal / init zero-file / unused helpers let pass.
-            1003 | 1009..=1011 => {
+            // A narration line over the whole screen: 3 brings it in and 4
+            // takes it away, over the frames pushed last; 0 to 2 set it up
+            // and tear it down. The library sets its top in global 51.
+            1003 => match c.sub {
+                0..=2 => self.scene.shinsou_narration = None,
+                3 => {
+                    if let Some(text) = self.play.pending_text.take() {
+                        self.scene.shinsou_narration = Some((text, vm.var_g(51).int()));
+                        self.handled += 1;
+                        return Some(Ok(self.transition(c.int(2), None)));
+                    }
+                }
+                4 => {
+                    if self.scene.shinsou_narration.take().is_some() {
+                        self.handled += 1;
+                        return Some(Ok(self.transition(c.int(0), None)));
+                    }
+                }
+                _ => return None,
+            },
+            // 1009 asks whether the window is skipping; 1010 and 1011 are
+            // init zero-file / unused helpers let pass.
+            1009..=1011 => {
                 if c.command == 1009 {
                     vm.push(i32::from(self.scene_skip()));
                 }
@@ -784,6 +804,69 @@ mod tests {
         let g = s.vm.var_g(55).int();
         s.vm.set_g(55, g | crate::games::nanairo::keys::NO_CTRL);
         assert_eq!((poll(&mut s, 259), poll(&mut s, 258)), (0, 0));
+    }
+
+    /// The library's narration calls put the line on the screen and take
+    /// it off again.
+    #[test]
+    fn shinsounoise_narration_lines_show() {
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = Game::open(&folder).unwrap();
+        let mut s = Session::new(
+            game,
+            Config {
+                language: Language::Japanese,
+                ..Default::default()
+            },
+            None,
+            "start.mes",
+        )
+        .unwrap();
+        let call = |s: &mut Session, sub, args: &[i32]| {
+            let c = Call {
+                command: 1003,
+                sub,
+                args: args.iter().map(|&v| Value::Int(v)).collect(),
+            };
+            s.rt.play.pause = None;
+            s.rt.shinsounoise_game(&mut s.vm, &c).unwrap().unwrap();
+            s.rt.play.pause
+        };
+        s.vm.set_g(51, 318);
+        s.rt.play.pending_text = Some("narration".into());
+        let frames = |p| match p {
+            Some(crate::host::Pause::Transition(t)) => t.ms,
+            _ => 0,
+        };
+        assert_eq!(frames(call(&mut s, 3, &[4, -1, 128])), 2133);
+        assert_eq!(
+            s.rt.scene.shinsou_narration,
+            Some(("narration".into(), 318))
+        );
+        assert!(s.rt.play.pending_text.is_none());
+        // It is drawn where the library put it, and centred.
+        if let Ok(font) = std::fs::read("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") {
+            let tr = crate::text::TextRenderer::new(&[font]).unwrap();
+            let mut r = crate::render::Renderer::new(Some(tr), Language::Japanese);
+            r.set_title(silky_format::game::Title::ShinsouNoise);
+            let shown = r.render(&s.rt.scene, &mut s.rt.assets).unwrap();
+            let mut blank = s.rt.scene.clone();
+            blank.shinsou_narration = None;
+            let blank = r.render(&blank, &mut s.rt.assets).unwrap();
+            let changed: Vec<(usize, usize)> = (0..1280 * 720)
+                .filter(|i| shown.rgba[i * 4..i * 4 + 4] != blank.rgba[i * 4..i * 4 + 4])
+                .map(|i| (i % 1280, i / 1280))
+                .collect();
+            assert!(changed.len() > 100);
+            assert!(changed.iter().all(|&(_, y)| (318..360).contains(&y)));
+            let left = changed.iter().map(|p| p.0).min().unwrap();
+            let right = changed.iter().map(|p| p.0).max().unwrap();
+            assert!((left as i32 + right as i32 - 1280).abs() < 8);
+        }
+        assert_eq!(frames(call(&mut s, 4, &[128])), 2133);
+        assert!(s.rt.scene.shinsou_narration.is_none());
     }
 
     #[test]

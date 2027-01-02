@@ -386,6 +386,24 @@ impl Renderer {
         Ok(())
     }
 
+    /// シンソウノイズ's narration: each line centred on the screen, the
+    /// first one's top at `top`.
+    fn draw_shinsou_narration(&self, canvas: &mut Canvas, text: &str, top: i32) {
+        let Some(tr) = &self.text else {
+            return;
+        };
+        let l = self.text_layout;
+        let plain = silky_vm::split_ruby(text).0;
+        tr.with_fixed_cells(l.wide_advance, |tr| {
+            for (i, line) in plain.split('\n').enumerate() {
+                let x = (canvas.width as f32 - tr.width(line, l.size)) / 2.0;
+                // The baseline lies this far below the top of a cell.
+                let y = top as f32 + l.size * 0.9 + i as f32 * l.line;
+                self.draw_edged(tr, canvas, line, x, y, l.size);
+            }
+        });
+    }
+
     /// Draws one line of message text with the title's edge.
     pub(crate) fn draw_edged(
         &self,
@@ -1211,6 +1229,8 @@ impl Renderer {
         window: bool,
         text: bool,
     ) -> Result<Canvas> {
+        // A narration line has the screen to itself.
+        let window = window && scene.shinsou_narration.is_none();
         let mut lo = i32::MIN;
         // きまぐれテンプテーション2's picture changes, slash marks and
         // darkening are part of the picture.
@@ -1605,6 +1625,9 @@ impl Renderer {
         if let Some(c) = scene.cover {
             let rgb = [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255];
             canvas.fill(0, 0, canvas.width, canvas.height, rgb);
+        }
+        if let Some((line, top)) = &scene.shinsou_narration {
+            self.draw_shinsou_narration(&mut canvas, line, *top);
         }
         if let Some(name) = &scene.flash {
             canvas.fill(0, 0, canvas.width, canvas.height, [0, 0, 0, 255]);

@@ -205,6 +205,10 @@ pub struct Scene {
     /// `Game.10.6` and `Game.10.7` switch it).
     #[serde(default)]
     pub shinsou_sheet: i32,
+    /// シンソウノイズ: a narration line over the whole screen and the top
+    /// of its text (command 1003).
+    #[serde(skip)]
+    pub shinsou_narration: Option<(String, i32)>,
     /// Position of the background's top left corner (command 12, sub 4),
     /// for close-ups of event pictures.
     pub background_offset: (i32, i32),
