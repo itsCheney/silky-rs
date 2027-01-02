@@ -73,7 +73,7 @@ The exe's window has a menu bar (resource 105):
 
 Keys (accelerator table 108): Alt+F4 quits, Alt+Enter switches full screen, F1 flips auto read. Menu 103 belongs to a debug build and is never loaded.
 
-Quit asks as soon as no box is up; back to the title and settings wait until a message or a selection waits with nothing over it. Title and settings are greyed by bits 4 and 8 of variable G 55, quit while a box is up, and the close button asks the same question as quit. The player shows the menu on Windows and macOS (none on Linux; the keys still work). Window settings, manual and version are greyed.
+Quit asks as soon as no box is up; back to the title and settings wait until a message or a selection waits with nothing over it. Title and settings are greyed by bits 4 and 8 of variable G 55, quit while a box is up, and the close button asks the same question as quit. The player shows the menu on Windows and macOS (none on Linux; the keys still work). The version entry shows the text of dialog 120 and the manual entry opens `manual/man_01.html` from the game folder; window settings is greyed.
 
 ## Notes
 
@@ -132,13 +132,12 @@ The notices, the notebook's help line and the Anne viewer's rows and help line s
 
 ## Not done yet
 
-- The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
+- The menu's window settings entry (a Windows dialog) is not carried out, and the menu has not been tried on Windows or macOS.
 - Effect types 5 to 8 and `1002` subs 2 to 6 are not compared with the original (`1002` sub 3 is too short to capture; only the type 6 and 8 and sub 2 frame counts were checked against the exe).
 - Notice slides and the step down are frame counts in the exe, so the original's speed follows its frame rate; the runtime does not reproduce the 100 to 200 ms stagger seen under Wine.
 - The y origin of a model (350 on screen) was fitted on one screenshot, not read from the exe.
 - The fold bar's 15 ms step is inferred, not read directly.
 - Edged text off the notices, notebook and Anne viewer (message window, option lists, balloons) still uses measured sizes; balloon text is a little thinner than the original's.
-- The original lights the save page's delete buttons only once the page is opened again after a save; here they light at once.
 - A right click on the map did nothing in one Wine run although the exe cancels there; taken as a test artefact.
 
 ## Headless routes

@@ -10,7 +10,7 @@ All 64 scripts and 712 images decode. The player and `silky-run snap` run the in
 
 The layouts and most tables come from the executable and the art from the game's sheets. The title menu, message window, side menu, settings, save and backlog pages, action menu, map and standing models are compared with the original under Wine; the rest is read from the program.
 
-- **Interface**: title menu, message window, button bar with tooltips, side menu, selections, action menu, both maps.
+- **Interface**: title menu with its drifting sparkles (`prism.akb`, also over the screens opened from it), message window, button bar with tooltips, side menu, selections, action menu, both maps.
 - **System screens**: backlog, save and load, settings and yes/no dialog in the game's look, with its help lines (`.HLG`) and nine voice groups. Saving also works at selections, the action menu and the map (it holds the message before them).
 - **Costume screen**, **notebook** and **collection**, also from the extras page.
 - **Extras**: CG (29 entries, 268 pictures), scene (6) and music (29 tracks) modes.
@@ -18,7 +18,7 @@ The layouts and most tables come from the executable and the art from the game's
 - **Scene screen** (`Game.49`): actions, gauges, costume and model switches, dream mode, mosaic.
 - **In the story**: notices, cards, handwritten lines, picture changes and movies, ambient sounds, and model changes timed to the voice.
 - **アンネViewer** from the extras: きまぐれテンプテーション's screen with eight outfits.
-- **Window menu**, Alt+F4, Alt+Enter and the close button's quit question, as in [the first game](kimaten1.md#menu-bar-and-keys) but with no message menu; full screen is kept from run to run. Read.
+- **Window menu**, Alt+F4, Alt+Enter and the close button's quit question, as in [the first game](kimaten1.md#menu-bar-and-keys) but with no message menu; full screen is kept from run to run. The version window shows what the program's dialog holds, which names another game. Read.
 
 ## Notes
 
@@ -55,9 +55,8 @@ The script loads an `hg030100_*` model pair into slot 0; the player picks an act
 
 ## Not done yet
 
-- The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
+- The menu's window settings entry is not carried out, and the menu has not been tried on Windows or macOS.
 - The story commands and アンネViewer were read from the program. They have run headless, but are not compared with the original on screen.
-- The floating hexagons behind the settings screen are not drawn.
 - The backlog's letter spacing follows a screenshot from a PC; under Wine the original spaces its letters wider.
 
 ## Where things are in the executable

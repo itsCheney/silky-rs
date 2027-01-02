@@ -169,6 +169,11 @@ pub(crate) struct InPlay {
     pub(crate) zooms: Vec<(i32, Vec<crate::scene::ZoomStep>, u64)>,
     /// `.vo` pictures still to come: clock time and picture.
     pub(crate) vo_steps: Vec<(u64, crate::games::fuyukuru::vo::Step)>,
+    /// 同級生 Remake: face changes of the voice line still to come: clock
+    /// time, program group and index.
+    pub(crate) voice_faces: Vec<(u64, i32, i32)>,
+    /// The voice line those belong to has been playing.
+    pub(crate) voice_faces_heard: bool,
     /// Thumbnail of the game as it was when a screen opened.
     pub(crate) thumb: Option<Image>,
     /// The larger picture taken with it ([`Saves::with_cover`]).
@@ -431,6 +436,9 @@ impl Session {
         self.screens = Screens::load(&self.rt.assets, language);
         self.menus = Menus::load(&self.rt.assets, language);
         self.renderer.set_language(language);
+        if let Some(DoukPanel::Room(r)) = &mut self.ui.panel {
+            r.set_language(&self.rt.assets, language);
+        }
         if self.douk_system.is_some() {
             self.douk_system =
                 crate::games::doukyuusei::system::System::load(&self.rt.assets, language).ok();
@@ -1016,6 +1024,13 @@ impl Session {
                 .map(|(at, step)| (now + at as u64, step))
                 .collect();
         }
+        if let Some(changes) = self.rt.play.voice_faces.take() {
+            self.play.voice_faces_heard = false;
+            self.play.voice_faces = changes
+                .into_iter()
+                .map(|(at, group, index)| (now + at as u64, group, index))
+                .collect();
+        }
         self.play.jolts.extend(
             self.rt
                 .play
@@ -1043,6 +1058,17 @@ impl Session {
     fn play_effects(&mut self) {
         let clock = self.ui.clock;
         self.rt.sequence_voices();
+        if !self.play.voice_faces.is_empty() {
+            let playing = self.rt.voice_playing();
+            // Without its voice (off, or over) the line's face changes
+            // without waiting.
+            if !self.rt.system.settings.voice_on || (self.play.voice_faces_heard && !playing) {
+                self.finish_voice_faces();
+            } else {
+                self.play.voice_faces_heard |= playing;
+                self.play_voice_faces(clock);
+            }
+        }
         if self.menus.is_apeiria() {
             self.apeiria_play_vo(clock);
         } else if self
@@ -1316,6 +1342,25 @@ impl Session {
         }
     }
 
+    /// Starts the voice line's face programs that are due by `clock`. One
+    /// that has ended starts again, as long as the message is up.
+    fn play_voice_faces(&mut self, clock: u64) {
+        for i in 0..self.play.voice_faces.len() {
+            let (at, group, index) = self.play.voice_faces[i];
+            if at <= clock {
+                self.rt.start_voice_face(group, index);
+            }
+        }
+    }
+
+    /// Goes to the line's last face and drops its changes.
+    fn finish_voice_faces(&mut self) {
+        if let Some((_, group, index)) = self.play.voice_faces.pop() {
+            self.rt.start_voice_face(group, index);
+        }
+        self.play.voice_faces.clear();
+    }
+
     /// Goes on from the current message.
     pub(crate) fn advance(&mut self) -> Result<()> {
         // The doujinshi screen puts the rest of a bubble's words up first.
@@ -1330,6 +1375,8 @@ impl Session {
             return Ok(());
         }
         if self.state == State::Text {
+            // Closing the message ends the voice line's faces at once.
+            self.finish_voice_faces();
             self.ui.waiting = false;
             self.run()?;
         }
@@ -3212,7 +3259,7 @@ impl Session {
             return Ok(());
         }
         let d = if up { -1 } else { 1 };
-        let (choosing, shinsou) = (self.shinsou_choosing(), self.is_shinsou());
+        let choosing = self.shinsou_choosing();
         match &mut self.play.screen {
             Some(Screen::SaveLoad(s)) => s.scroll_by(d),
             Some(Screen::Settings(s)) => {
@@ -3312,9 +3359,12 @@ impl Session {
                 self.room_system(room::Sys::Backlog);
                 return Ok(());
             }
-            // きまぐれテンプテーション2 and リルカは幾重に夜を彩る: down goes on like a click.
-            None if (self.layout.is_kimaten2() || self.menus.is_riruka() || shinsou)
-                && self.state == State::Text =>
+            // Down on a message goes on like Enter: the rest of a line still
+            // typing comes up first.
+            None if !up
+                && (self.state == State::Text
+                    || self.state == State::Busy
+                        && self.play.busy.as_ref().is_some_and(|b| b.key_wait)) =>
             {
                 return self.proceed();
             }
@@ -3463,8 +3513,13 @@ impl Session {
                 r.end
             };
             for i in r.start..end {
-                let v = kept.get(at).copied().unwrap_or(0);
+                let mut v = kept.get(at).copied().unwrap_or(0);
                 at += 1;
+                if self.rt.assets.game().title == silky_format::game::Title::Doukyuusei
+                    && crate::games::doukyuusei::COMMENT_FLAGS.contains(&i)
+                {
+                    v = v.max(self.vm.var_b(i));
+                }
                 if self.vm.var_b(i) != v {
                     self.vm.set_var_b(i, v);
                 }
@@ -5109,6 +5164,10 @@ impl Session {
                 self.frame = None;
             }
         }
+        // The sparkles never stop, over the screens and boxes too.
+        if self.ui.title.is_some() && self.layout.is_kimaten2() {
+            self.frame = None;
+        }
         if self.play.screen.is_some() || self.play.dialog.is_some() {
             return Ok(self.frame.is_none());
         }
@@ -5310,7 +5369,7 @@ impl Session {
             return Ok(true);
         }
         if self.ui.title.is_some()
-            && (self.layout.is_kimaten2() || self.layout.is_fuyukuru())
+            && self.layout.is_fuyukuru()
             && before < self.ui.title_shown + crate::ui::TITLE_JUMP_MS
         {
             self.frame = None;
@@ -5499,6 +5558,15 @@ impl Session {
                 )?;
             }
             self.nanairo_draw_panel(&mut frame);
+            if self.ui.title.is_some() && self.layout.is_kimaten2() {
+                let opened = self.ui.clock.saturating_sub(self.ui.title_opened);
+                crate::games::kimaten1::title::draw_prism(
+                    &mut frame,
+                    &mut self.rt.assets,
+                    self.ui.title_opened,
+                    opened,
+                )?;
+            }
             // The game's own pointer is above everything.
             self.sync_cursor();
             if self.rt.play.cursor.shown() {

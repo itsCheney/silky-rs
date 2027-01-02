@@ -10,16 +10,17 @@ It is an adventure in a town: the hero spends a summer break going from place to
 
 "Compared" means checked against the original; the rest was read from the program.
 
-- Text in English and Chinese: the message window and its buttons, name plate, speaker icons, backlog. Chinese text not compared.
+- Text in English and Chinese: the message window and its buttons, name plate, speaker icons, backlog. Chinese message text compared.
 - Title menu, first-start petal intro, movies.
-- Name entry: the grid, typing, input method, paste, focus moves. Keys, paste and focus not compared.
-- The room screen with look mode, menu, hints, mouse pointers and keys. Look mode and arrows from no focus compared.
+- Name entry: the grid, typing, input method, paste, focus moves. Keys and focus moves on the grid compared, paste not.
+- The room screen with look mode, menu, hints, mouse pointers and keys. Look mode, the plate after a look, the hint bar after a language change and arrows from no focus compared.
 - Selections with marks, paging and keys. Badges of marks 2 and 3 compared, except in replay.
 - Walking maps: walking with keys and mouse, places, the map jump page, place labels.
 - Status plate, menu button, easy and classic mode, the hours dial, character picker, notices, the "comment unlocked" pop-up.
 - Flag list and calendar with its jumps. The jump's transition compared.
+- Faces that change in the middle of a voice line.
 - Faces and standing characters in conversations, the pan over tall pictures, the train in Misa's scenes.
-- Save and load (also on walking maps) with comments. The clear button and dialog keys compared; comment text and caret not.
+- Save and load (also on walking maps) with comments. The clear button, dialog keys, comment text and caret compared.
 - Both settings pages and the sound page.
 - Extras: album, memory reel, music mode, comments page.
 
@@ -41,7 +42,9 @@ It is an adventure in a town: the hero spends a summer break going from place to
 
 ### Pan, faces and train
 
-- `Game.33` (`E09.MES`, `KAORI_X.MES`; `pan.rs`) pushes step in pixels, step delay (ms), end y, end x, start y, start x, and pans a 1920 x 2160 picture on layer 1. A screen speed other than the first makes the step four times larger. The original skips the pan when "skip scenes" is on; the runtime has no such setting. The argument order of E09's `Sprite.3` call before it is inferred from the script's values, not the engine's sprite code.
+- `Game.33` (`E09.MES`, `KAORI_X.MES`; `pan.rs`) pushes step in pixels, step delay (ms), end y, end x, start y, start x, and pans a 1920 x 2160 picture on layer 1. A screen speed other than the first makes the step four times larger. The argument order of E09's `Sprite.3` call before it is inferred from the script's values, not the engine's sprite code.
+- "Skip scenes" (`/Config/SceneSkip`) would drop the pan and the voice faces, but nothing in this build turns it on: there is no control for it, and `MAIN.MES` sets it to 0.
+- `Game.35(file, 0)` reads a `.vo` file (a count, then entries of time in ms, `Anime` group, index, -1): faces that change while the line is spoken. Closing the message, or the voice ending, applies the last one at once. Sub 1 drops them.
 - Faces run through the engine's `Anime` class from `.ax` files: 10 groups of 32 programs, then from byte 1280 cells of seven numbers (kind, source x, y, width, height, screen x, y), then the programs. Cells come from sprite 5 and stay until the background is reloaded; kind 3 restores the background first. While a `Game.13` picture object is up, cells draw onto it.
 - `Game.34(index, group, name)` starts the program unless it already runs; the name is unused. `Anime.10` and `Anime.12` do not wait here. Object fades are a cross-fade of the screen here; the original fades while the script goes on.
 - `Game.39` (subs 0 to 5): make, remove, bring in, send off, park, draw background. The moves wait and a click does not cut them. The message window stays over the train. Code in `train.rs`, `unlocked.rs`.
@@ -51,6 +54,7 @@ It is an adventure in a town: the hero spends a summer break going from place to
 - "Continue" and "Quick Load" are gray without a save.
 - The main script calls the intro (`Game.31`) once while byte 8014 is 0. Input does not skip it. It takes 386 passes; a pass is a tick of the original's timer (over 15 ms), here 1/60 s.
 - The name is NUL-terminated UTF-8 at raw byte 18500 (100 bytes); the default stands when empty. `Flag.5(count, start, file)` reads raw bytes from a flag file and `Flag.9` writes them; memory scenes start with `Flag.5(100, 18500, 0)`.
+- `Flag.3`, `5`, `7`, `9`, `11` and `14` are carried out here; `Flag.11` keeps all bytes, as the engine's does. The kept ranges below are not changed by these calls.
 - The name holds 10 columns (English) or 5 characters (Chinese). A name equal to one of 142 cast names is refused.
 - Typed and pasted text arrive through `Session::text_input`, `preedit` and `paste`. English typing takes only `0-9A-Za-z`, at the end. English paste is filtered to the program's character table, Chinese paste is not. Paste overwrites in place with the original's mixed limits of 5 and 10 in both languages.
 - One focus is shared by mouse and arrows. Tabs, kana kinds, scrolls and bar areas have no picture here but take focus and do nothing, as in the original (e.g. Down from the grid's left columns).
@@ -101,21 +105,21 @@ It is an adventure in a town: the hero spends a summer break going from place to
 ### Settings and extras
 
 - A new install starts music at 55 %, effects at 70 %. A voice file belongs to a character by its first letter.
-- Ending flags (bytes 1720 to 1899) and picture, scene and music flags (4000 to 6999) are kept across games.
+- Ending flags (bytes 1720 to 1899), picture, scene and music flags (4000 to 6999) and comment flags (3479 to 3485) are kept across games, as soon as they are set.
 - With `update.arc` present the program sets `/R18` to 1, which picks the picture tables, page counts and `_r18` sheets. The script variants are chosen by the scripts (`OMAKE.MES`), not the program.
 - Extras tabs answer 100 with the page in global 12. Album and reel picks answer with girl, place and page in globals 10, 13 and 17. Back answers -1.
 - Music: four discs, 58 tracks, flags from byte 4100; any album ending opens all. The record label does not spin here.
 - Comments page: eight messages, the first always open, the others by bytes 3475 to 3482.
+- The original writes bytes 3479 to 3485 to its system file when the hero's computer is opened. 3475 to 3477 are never written there, so those three messages last one game, there and here.
 
 ## Not done yet
 
 - Not compared: the message window's fade over system screens (its interpolation, whether the menu buttons go with it, whether it returns at once after a key-opened screen).
-- Not compared: save card text, caret colour, input method composition (comment field and name entry). East Asian widths are approximated.
-- Name entry: the Japanese kana and kanji pages (not in this build); keys, paste and focus moves not compared.
-- Chinese text not compared: the real faces and 700/900 weights, the width table (common wide and ambiguous ranges only), a missing half-width character, hint bar wrapping, the English grid of name entry.
-- Calls that change nothing here: `Game.10` subs 12 to 14 and 17 to 27, `Select.0(-1)`, `Game.20(24)` with a `.pal` file (not a sub command in this build), `Game.27(0)`, `Game.35` (marks for "skip scenes").
-- The "skip scenes" setting.
-- Comments page unlocks (bytes 3475 to 3482) lie outside the kept ranges, so they last only one game.
+- Not compared: input method composition (comment field and name entry), paste in name entry. East Asian widths are approximated.
+- Name entry: the Japanese kana and kanji pages (not in this build).
+- Chinese text not compared: the real faces and 700/900 weights (the settings sample line looks bolder in the original), the width table (common wide and ambiguous ranges only), a missing half-width character, hint bar wrapping, the English grid of name entry.
+- Calls that change nothing here: `Game.10` subs 12 to 14 and 17 to 27, `Select.0(-1)`, `Game.20(24)` with a `.pal` file (not a sub command in this build), `Game.27(0)`.
+- Not carried out: `Flag.0`, `1`, `2` and `6`. The scripts around the hero's computer call `1` and `2` with file 999.
 - The plain selection (`Game.17(1)`) is not compared; it runs the same code as look mode.
 - Selection badges in replay are not seen in the original (memory replays have no selections).
 
@@ -231,7 +235,9 @@ Addresses in the program as it runs (the Steam wrapper unpacks it at its own ima
 | `Game.30` notice dialog | 0x4ba070 |
 | `Game.34` face, `Game.13` pictures, a picture laid in | 0x4e26f5, 0x4e3ae0, 0x48a510 |
 | `Game.13` object made, faded out | 0x48a340, 0x4899b0 |
-| `Game.27` mouse pointer, `Game.35` scene marks, `Game.36` character picker | 0x4ba9c0, 0x4e5df0, 0x48b610 |
+| `Game.27` mouse pointer, `Game.35` voice faces, `Game.36` character picker | 0x4ba9c0, 0x4e5df0, 0x48b610 |
+| Voice faces (`CFaceVoice`): class vtable, per-frame update, finish, called from the message window | 0x595178; 0x49bc50; 0x49bc00, 0x49bd30; 0x4b71d2, 0x4b78ed |
+| `Flag` class (`CFuncFlag`): vtable; subs 3, 7, 11 | 0x591e78; 0x456470, 0x456af0, 0x457170 |
 | Map jump page: yabuki and school place tables (7 ints a row) | 0x58fdf0, 0x58fac0 |
 | Map jump page: mode switch and its jump table, shared draw, set-up of the town, yabuki and the school (1F, 2F, 3F and 4F) | 0x4d9890, 0x4d997c, 0x4d9ce0, 0x4da4a0, 0x4da990, 0x4dacd0, 0x4daf90, 0x4db2a0 |
 | Map jump face pin tables: town, yabuki and school | 0x5c7e18, 0x5c7ea8, 0x5c7ee8 |

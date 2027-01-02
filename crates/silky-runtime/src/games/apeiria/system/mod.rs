@@ -113,6 +113,10 @@ pub struct MenuScreen {
     /// First row of the save or load list.
     pub top: usize,
     pub delete_mode: bool,
+    /// きまぐれテンプテーション: the save or load page came up with no save it
+    /// could delete, so its delete buttons stay grey until it comes up
+    /// again.
+    pub no_delete: bool,
     /// Opened from the title menu.
     pub from_title: bool,
     /// Control held down with the pointer: a slider or a scroll track.
@@ -136,6 +140,7 @@ impl MenuScreen {
             scroll: 0,
             top: 0,
             delete_mode: false,
+            no_delete: false,
             from_title,
             dragging: None,
             grip: 0,

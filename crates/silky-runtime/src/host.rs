@@ -424,6 +424,9 @@ pub struct Play {
     /// from now in milliseconds (ふゆから、くるる。, command 1007), for the
     /// frontend to show.
     pub vo_steps: Vec<(u32, crate::games::fuyukuru::vo::Step)>,
+    /// 同級生 Remake: face changes a voice line has just asked for, in
+    /// place of those still to come (`Game.35`).
+    pub(crate) voice_faces: Option<Vec<crate::games::doukyuusei::face::Change>>,
     /// 景の海のアペイリア: the script ended the voice line's picture change
     /// (command 1007, sub 1); the session drops what is waiting.
     pub(crate) vo_cancel: bool,
@@ -1124,6 +1127,9 @@ impl Runtime {
         self.config.language = language;
         if self.assets.game().title == silky_format::game::Title::Doukyuusei {
             self.doukyuusei_relanguage(vm);
+            if let Some(crate::games::doukyuusei::Panel::Room(r)) = &mut self.play.panel {
+                r.set_language(&self.assets, language);
+            }
             return;
         }
         let section = language.map_section();
@@ -1198,9 +1204,11 @@ impl Runtime {
         self.play.map = None;
         self.play.k1 = None;
         // 同級生 Remake's room takes its status plate down; the walking
-        // maps leave it up.
+        // maps leave it up, and so does a look at a thing, after which the
+        // plate and the menu button stay up over the messages.
         if let Some(crate::games::doukyuusei::Panel::Room(r)) = self.play.panel.take() {
-            if !r.is_plain() {
+            let looked = vm.var_b(crate::games::doukyuusei::room::LOOK_BYTE) != 0;
+            if !r.is_plain() && !looked {
                 self.scene.plate = false;
             }
         }
@@ -1338,6 +1346,22 @@ impl Runtime {
         }
         let ax = self.ax()?;
         Ok(self.scene.anime.call(ax.as_deref(), sub, args))
+    }
+
+    /// Starts the face program of a voice line, if the `.ax` file loaded
+    /// has it.
+    pub(crate) fn start_voice_face(&mut self, group: i32, index: i32) {
+        let Ok(Some(ax)) = self.ax() else { return };
+        let program = ax.program(group.max(0) as usize, index.max(0) as usize);
+        if program.is_none_or(|at| at == 0) {
+            return;
+        }
+        if self.scene.anime.running(group, index) {
+            return;
+        }
+        self.scene.anime.stop_group(group);
+        self.scene.anime.set(&ax, group, index);
+        self.scene.anime.start(group, index);
     }
 
     /// Steps the `Anime` programs `frames` frames; true if a cell was
@@ -2085,6 +2109,20 @@ impl Host for Runtime {
                     || (class == HEFFECT && engine.heffect_sounds)
                 {
                     if self.sound(vm, class, sub, &args)? {
+                        self.handled += 1;
+                        return Ok(Flow::Continue);
+                    }
+                }
+                // 同級生 Remake: the title loop clears the bytes and reads
+                // some back (`Flag.14`, `Flag.3`), and memory scenes read
+                // the name the start wrote (`Flag.9`, `Flag.5`). The other
+                // calls of the class are not carried out on this engine.
+                if title == Title::Doukyuusei
+                    && class == FLAG
+                    && matches!(sub, 3 | 5 | 7 | 9 | 11 | 14)
+                {
+                    if let Some(changed) = self.doukyuusei_flag(vm, sub, &args) {
+                        self.system_changed |= changed;
                         self.handled += 1;
                         return Ok(Flow::Continue);
                     }

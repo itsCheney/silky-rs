@@ -11,6 +11,7 @@ pub(crate) mod commands;
 pub mod comment;
 pub mod config;
 pub mod cursor;
+pub mod face;
 mod flag_build;
 mod flag_clock;
 pub mod flaglist;
@@ -373,15 +374,21 @@ pub enum Screen {
     Flag(flaglist::FlagScreen),
 }
 
+/// The comment unlock flags. They only ever come on, so a save loaded
+/// over system data that does not have them yet keeps the ones it holds.
+pub(crate) const COMMENT_FLAGS: std::ops::Range<usize> = 3479..3486;
+
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screen: (1920, 1080),
     text_layout: crate::games::fuyukuru::text_layout,
     defaults,
     voice_group: voice_group_of,
-    // The album and ending flags (1720 to 1899) and the album, memory
-    // reel and music flags (4000 to 6999); the walking maps keep their own
-    // state from 1700 and 7088 on.
-    global_bytes: &[1720..1900, 4000..7000],
+    // The album and ending flags (1720 to 1899), the album, memory reel
+    // and music flags (4000 to 6999) and the comment flags the original's
+    // computer writes to its system file (3479 to 3485). A new range goes
+    // at the end: the saved values lie one range after another. The
+    // walking maps keep their own state from 1700 and 7088 on.
+    global_bytes: &[1720..1900, 4000..7000, COMMENT_FLAGS],
     save_records: false,
     after_load: |_, _| {},
     layout: load_layout,

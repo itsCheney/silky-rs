@@ -899,6 +899,8 @@ impl Session {
         self.play.movie = None;
         self.play.jolts.clear();
         self.play.vo_steps.clear();
+        self.play.voice_faces.clear();
+        self.rt.play.voice_faces = None;
         self.play.skip_to_choice = false;
         self.play.town_ms = 0;
         self.play.town_input = Default::default();

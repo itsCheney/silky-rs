@@ -73,7 +73,7 @@ Two tools record the original's calls with the same spec: the agent, which runs 
 
 - puts an `int3` at each breakpoint of the spec and reads the call in its own exception handler, so a stop costs microseconds instead of a debugger round trip, and no Windows Python is needed;
 - can run the program's clock faster (`--speed`): `timeGetTime`, `GetTickCount`, `QueryPerformanceCounter` and the waits (`Sleep`, `MsgWaitForMultipleObjects`, ...) go through it;
-- presses keys and clicks for a plan: `GetAsyncKeyState`, `GetKeyState` and `GetCursorPos` see the plan's keys and mouse, and the clicks are posted to the window in client coordinates, so there is no `xdotool`, no screen offsets and no window that has to be mapped;
+- presses keys and clicks for a plan: `GetAsyncKeyState`, `GetKeyState` and `GetCursorPos` see the plan's keys and mouse (`SetCursorPos` moves the plan's mouse too, so keyboard focus that warps the pointer works), and the clicks are posted to the window in client coordinates, so there is no `xdotool`, no screen offsets and no window that has to be mapped;
 - ends the run itself when a call comes (`--until`) or after a number of calls.
 
 On Linux:

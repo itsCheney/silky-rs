@@ -223,6 +223,7 @@ extern "system" {
     pub fn ClientToScreen(h: HWND, p: *mut POINT) -> BOOL;
     pub fn PostMessageW(h: HWND, msg: u32, w: usize, l: isize) -> BOOL;
     pub fn SetCursorPos(x: i32, y: i32) -> BOOL;
+    pub fn ScreenToClient(hwnd: HWND, point: *mut POINT) -> BOOL;
     pub fn GetDC(h: HWND) -> HDC;
     pub fn ReleaseDC(h: HWND, dc: HDC) -> i32;
 }

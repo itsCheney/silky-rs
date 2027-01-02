@@ -99,8 +99,9 @@ pub const FACE: i32 = 34;
 pub const PICKER: i32 = 36;
 /// `Game.27(sub)`: the game's mouse pointer.
 pub const POINTER: i32 = 27;
-/// `Game.35(sub)`: scene skip marks.
-pub const SCENE_MARKS: i32 = 35;
+/// `Game.35(file, 0)`: the faces of the `.vo` file change while the voice
+/// line plays (see [`super::face`]); sub 1 drops those still to come.
+pub const VOICE_FACES: i32 = 35;
 /// `Game.50`: the album (see [`super::album`]); returns -1 to leave, 100
 /// for another page of the extras, else a picture to show.
 pub const ALBUM: i32 = 50;
@@ -507,9 +508,22 @@ impl Runtime {
                 self.play.cursor.hide();
                 self.done()
             }
-            // The marks of scenes that the "skip scenes" setting jumps
-            // over (35: 0 marks, 1 clears) change nothing shown here.
-            (POINTER | SCENE_MARKS, _) => self.done(),
+            (POINTER, _) => self.done(),
+            // Neither does anything while scenes are skipped.
+            (VOICE_FACES, 0 | 1) if self.scene_skip() => self.done(),
+            (VOICE_FACES, 0) => {
+                let name = back_str(c, 0)?;
+                let changes = match self.assets.data(&name) {
+                    Ok(b) => super::face::parse(&b),
+                    Err(e) => return Some(Err(host_error(e.to_string()))),
+                };
+                self.play.voice_faces = Some(changes);
+                self.done()
+            }
+            (VOICE_FACES, 1) => {
+                self.play.voice_faces = Some(Vec::new());
+                self.done()
+            }
             (HERO_SPEAKS, _) => {
                 self.scene.speaker_name = Some(self.hero_name(vm));
                 self.scene.speaker_hero = true;
@@ -550,6 +564,31 @@ fn back_str(c: &Call, k: usize) -> Option<String> {
 }
 
 impl Runtime {
+    /// A `Flag` call. The byte ranges kept across games
+    /// ([`crate::games::Spec::global_bytes`]) live in the system data here,
+    /// not in flag file 0, so clearing or reading back leaves them as they
+    /// are. `None` for a call not carried out, else whether a file changed.
+    pub(crate) fn doukyuusei_flag(
+        &mut self,
+        vm: &mut Vm,
+        sub: i32,
+        args: &[silky_vm::Value],
+    ) -> Option<bool> {
+        let kept: Vec<(usize, u8)> = super::SPEC
+            .global_bytes
+            .iter()
+            .flat_map(|r| r.clone())
+            .map(|i| (i, vm.var_b(i)))
+            .collect();
+        let changed = crate::flag::call(&mut self.system.flags, vm, sub, args)?;
+        for (i, value) in kept {
+            if vm.var_b(i) != value {
+                vm.set_var_b(i, value);
+            }
+        }
+        Some(changed)
+    }
+
     /// `Game.20`: the walking maps.
     fn doukyuusei_town(
         &mut self,

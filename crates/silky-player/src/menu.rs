@@ -10,6 +10,32 @@
 use silky_runtime::Session;
 use winit::window::Window;
 
+/// Shows a box with an OK button over the window, where there are menus.
+pub fn message(window: &Window, title: &str, text: &str) {
+    #[cfg(any(windows, target_os = "macos"))]
+    rfd::MessageDialog::new()
+        .set_parent(window)
+        .set_title(title)
+        .set_description(text)
+        .show();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = (window, title, text);
+}
+
+/// Opens a file with the system's program for it.
+pub fn open(path: &std::path::Path) {
+    let program = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    if let Err(e) = std::process::Command::new(program).arg(path).spawn() {
+        eprintln!("cannot open {}: {e}", path.display());
+    }
+}
+
 /// The menu of one window. Without a native menu every method does
 /// nothing.
 pub struct WindowMenu {

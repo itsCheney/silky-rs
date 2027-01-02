@@ -553,6 +553,8 @@ impl App {
                 Request::WindowSize(width, height) => {
                     let _ = w.request_inner_size(PhysicalSize::new(width, height));
                 }
+                Request::Message { title, text } => menu::message(w, &title, &text),
+                Request::Open(path) => menu::open(&path),
             }
         }
         if let Some(m) = &self.menu {
@@ -712,6 +714,9 @@ impl ApplicationHandler for App {
             WindowEvent::MouseWheel { delta, .. } => {
                 // One step per notch, or per 40 pixels of trackpad travel.
                 self.wheel += match delta {
+                    // A sideways tilt has no vertical part (and the signum
+                    // of zero is one).
+                    MouseScrollDelta::LineDelta(_, 0.0) => 0.0,
                     MouseScrollDelta::LineDelta(_, y) => y.signum() as f64 * 40.0,
                     MouseScrollDelta::PixelDelta(p) => p.y,
                 };
