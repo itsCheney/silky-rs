@@ -1356,6 +1356,12 @@ impl Session {
     /// Ctrl went down or up.
     pub fn set_ctrl(&mut self, held: bool) {
         self.ctrl_held = held;
+        self.rt.ctrl_held = held;
+    }
+
+    /// Shift went down or up.
+    pub fn set_shift(&mut self, held: bool) {
+        self.rt.shift_held = held;
     }
 
     /// Whether held Ctrl hurries the messages on, read or not. The scripts

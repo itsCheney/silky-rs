@@ -670,6 +670,48 @@ mod tests {
         assert_eq!(s.rt.scene.figures.depth(2), Some(8));
     }
 
+    /// `UI.1` 259 and 258 are Ctrl and Shift held, kept across a load and
+    /// off while bit 0x4000 of global 55 is set.
+    #[test]
+    fn shinsounoise_held_keys_answer_the_poll() {
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = Game::open(&folder).unwrap();
+        let mut s = Session::new(
+            game,
+            Config {
+                language: Language::Japanese,
+                ..Default::default()
+            },
+            None,
+            "start.mes",
+        )
+        .unwrap();
+        fn poll(s: &mut Session, key: i32) -> i32 {
+            s.rt.screen(
+                &mut s.vm,
+                crate::host::UI,
+                crate::host::ui_call::POLL,
+                &[Value::Int(key)],
+            )
+            .unwrap();
+            s.vm.pop_int().unwrap()
+        }
+        assert_eq!(poll(&mut s, 259), 0);
+        s.set_ctrl(true);
+        assert_eq!((poll(&mut s, 259), poll(&mut s, 259)), (1, 1));
+        assert_eq!(poll(&mut s, 258), 0);
+        s.set_shift(true);
+        assert_eq!(poll(&mut s, 258), 1);
+        let state = s.rt.save_state(&s.vm);
+        s.rt.load_state(&mut s.vm, state).unwrap();
+        assert_eq!((poll(&mut s, 259), poll(&mut s, 258)), (1, 1));
+        let g = s.vm.var_g(55).int();
+        s.vm.set_g(55, g | crate::games::nanairo::keys::NO_CTRL);
+        assert_eq!((poll(&mut s, 259), poll(&mut s, 258)), (0, 0));
+    }
+
     #[test]
     fn shinsounoise_stage_effects() {
         let Ok(folder) = std::env::var("SILKY_SHINSOU") else {

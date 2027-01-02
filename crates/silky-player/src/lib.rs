@@ -664,6 +664,16 @@ impl ApplicationHandler for App {
                 Ok(true) => self.finish(event_loop),
                 r => self.after_input(event_loop, r.map(|_| ())),
             },
+            // Keys let go outside the window send no release.
+            WindowEvent::Focused(false) => {
+                self.ctrl = false;
+                self.shift = false;
+                self.fast = false;
+                self.session.set_ctrl(false);
+                self.session.set_shift(false);
+                self.session.set_held_keys(self.held, self.fast);
+                self.after_input(event_loop, Ok(()));
+            }
             WindowEvent::Focused(true) => {
                 self.window_changed();
                 self.after_input(event_loop, Ok(()));
@@ -729,6 +739,7 @@ impl ApplicationHandler for App {
                 self.alt = m.state().alt_key();
                 self.shift = m.state().shift_key();
                 self.session.set_ctrl(self.ctrl);
+                self.session.set_shift(self.shift);
                 self.fast = m.state().shift_key() || m.state().control_key();
                 self.session.set_held_keys(self.held, self.fast);
             }

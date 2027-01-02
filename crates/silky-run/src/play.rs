@@ -224,7 +224,10 @@ impl Play {
             _ => None,
         };
         match (vk, arrow) {
-            (0x10, _) => self.shift = down,
+            (0x10, _) => {
+                self.shift = down;
+                self.session.set_shift(down);
+            }
             (0x11, _) => {
                 self.ctrl = down;
                 self.session.set_ctrl(down);

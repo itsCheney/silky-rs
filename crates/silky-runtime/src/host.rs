@@ -19,7 +19,7 @@ const SHAKE: i32 = 3;
 const SPRITE: i32 = 19;
 const ANIME: i32 = 13;
 pub(crate) const SCREEN: i32 = 20;
-const UI: i32 = 26;
+pub(crate) const UI: i32 = 26;
 const MOVIE: i32 = 23;
 const WAIT: i32 = 28;
 const HEFFECT: i32 = 17;
@@ -57,7 +57,7 @@ pub(crate) mod screen {
 }
 
 /// Interface calls (class 26).
-mod ui_call {
+pub(crate) mod ui_call {
     /// `(milliseconds)`: wait; a click ends it early.
     pub const WAIT: i32 = 0;
     /// `(input)`: one frame passes; returns 1 if the input happened
@@ -249,6 +249,10 @@ pub(crate) const MOVIE_AUDIO: i32 = 99;
 
 pub struct Runtime {
     pub assets: Assets,
+    /// Ctrl and Shift as the frontend holds them, for the scripts' input
+    /// poll. A load does not change them.
+    pub(crate) ctrl_held: bool,
+    pub(crate) shift_held: bool,
     pub scene: Scene,
     pub config: Config,
     /// なないろリンカネーション: the sound that times the layer movies. It
@@ -502,6 +506,8 @@ impl Runtime {
         let system = crate::system::SystemData::for_title(title);
         Self {
             assets,
+            ctrl_held: false,
+            shift_held: false,
             scene: Scene::default(),
             config,
             layer_audio: Default::default(),
@@ -1406,6 +1412,16 @@ impl Runtime {
                 let hit = match n(0) {
                     256 => std::mem::take(&mut self.play.clicked),
                     257 => std::mem::take(&mut self.play.cancelled),
+                    // シンソウノイズ asks whether Shift (258) or Ctrl (259)
+                    // is down, which the scripts can turn off.
+                    key @ (258 | 259) if self.assets.game().title == Title::ShinsouNoise => {
+                        let held = if key == 258 {
+                            self.shift_held
+                        } else {
+                            self.ctrl_held
+                        };
+                        held && vm.var_g(55).int() & crate::games::nanairo::keys::NO_CTRL == 0
+                    }
                     _ => false,
                 };
                 vm.push(hit as i32);
