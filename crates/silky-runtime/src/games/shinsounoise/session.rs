@@ -46,10 +46,17 @@ impl Session {
             && self.play.dialog.is_none()
     }
 
-    /// Forgets the click highlight once the pointer leaves the entry.
+    /// Runs the title's animation and forgets the click highlight once the
+    /// pointer leaves the entry.
     pub(crate) fn shinsou_title_tick(&mut self) {
         if self.ui.title.is_none() {
             return;
+        }
+        let (clock, up) = (self.ui.clock, self.play.screen.is_none());
+        if let Some(k) = self.ui.shinsou.as_mut().filter(|_| up) {
+            if k.advance(clock) {
+                self.frame = None;
+            }
         }
         let (hover, asking) = (self.ui.hover, self.play.dialog.is_some());
         if let Some(k) = &mut self.ui.shinsou {
@@ -453,7 +460,7 @@ impl Session {
         false
     }
 
-    /// The eyecatch and the key-hit wait close on any press.
+    /// The eyecatch, the key-hit wait and the logo card close on any press.
     pub(crate) fn shinsou_screen_take_down(&mut self) -> Option<Result<()>> {
         match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(_)))) => {
@@ -461,6 +468,9 @@ impl Session {
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::KeyHit(_)))) => {
                 Some(self.close_shinsou_key_hit())
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(_)))) => {
+                Some(self.close_shinsou_logo())
             }
             _ => None,
         }
@@ -527,9 +537,8 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(_)))) => {
                 self.shinsou_phone_secondary()?;
             }
-            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(_)))) => {
-                self.close_shinsou_logo()?;
-            }
+            // The logo card takes no secondary click.
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(_)))) => {}
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(_)))) => {
                 self.close_shinsou_eyecatch()?;
             }
@@ -700,8 +709,8 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(_)))) => {
                 return self.shinsou_phone_frame()
             }
-            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(l)))) => {
-                return self.shinsou_logo_frame(l.opened)
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(_)))) => {
+                return self.shinsou_logo_frame()
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Eyecatch(e)))) => {
                 return self.shinsou_eyecatch_frame(*e)

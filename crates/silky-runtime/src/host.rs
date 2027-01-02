@@ -1109,6 +1109,13 @@ impl Runtime {
         self.audio.stop_bus(Bus::Music);
     }
 
+    /// Fades the music out over `ms`.
+    pub(crate) fn fade_out_music(&mut self, ms: u32) {
+        for ch in std::mem::take(&mut self.scene.music).into_keys() {
+            self.audio.fade_out(Bus::Music, ch, ms);
+        }
+    }
+
     /// Re-reads the current message in the configured language.
     pub fn set_language(&mut self, vm: &Vm, language: Language) {
         self.config.language = language;

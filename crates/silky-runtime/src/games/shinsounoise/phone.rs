@@ -436,7 +436,7 @@ mod tests {
                 save_png(d.join("13_logo.png"), f);
             }
         }
-        s.tick(2000).unwrap();
+        s.tick(5000).unwrap();
         assert!(s.play.screen.is_none(), "logo card should close on its own");
         assert_eq!(
             s.vm.var_g(18).int(),

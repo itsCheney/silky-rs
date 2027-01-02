@@ -19,6 +19,7 @@ pub mod sketch;
 pub mod staff;
 pub mod system;
 pub mod title;
+pub mod title_anm;
 pub mod window;
 
 /// シンソウノイズ's own pauses.

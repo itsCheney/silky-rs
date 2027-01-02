@@ -8,6 +8,10 @@
 //! extras page (CG, scene, music, ending list, back), rows 87 pixels apart.
 //! The click areas come from `title.area` and `title_omake.area`.
 //!
+//! Behind the buttons a picture waves and bubbles drift up (see
+//! [`Anm`]); the cleared title shows `title_sinsou_a.akb` in the wave's
+//! place. The logo and the buttons fade in as the menu comes up.
+//!
 //! The call's argument is the page (1: extras). It returns 1 for a new
 //! game, 257 to 260 for the four extras entries; the other entries are
 //! engine screens the runtime opens itself.
@@ -15,11 +19,15 @@
 use crate::assets::Assets;
 use crate::canvas::Canvas;
 use crate::games::apeiria::keys::Arrow;
+use crate::games::shinsounoise::title_anm::Anm;
 use crate::ui::{title, Button, Ui};
 use crate::Result;
 
 pub const TRIAL_SHEET: &str = "title__p.akb";
 pub const FULL_SHEET: &str = "title_sinsou_p.akb";
+const FULL_OVERLAY: &str = "title_sinsou_a.akb";
+/// How long the logo and the buttons take to fade in.
+const FADE_MS: u64 = 32 * 1000 / 60;
 
 /// Extras entries and the byte variables that unlock them (raw bytes 3002
 /// to 3005, set as pictures are seen).
@@ -121,20 +129,47 @@ pub struct Title {
     cleared: bool,
     /// The entry last clicked.
     pub clicked: Option<usize>,
+    /// The waving picture and the bubbles.
+    anm: Anm,
+    /// When the menu came up, while it still fades in.
+    fade_from: Option<u64>,
+    /// Opacity of the logo and the buttons.
+    alpha: u8,
 }
 
 impl Title {
-    pub fn new(_clock: u64, extras: bool, cleared: bool) -> Self {
+    pub fn new(clock: u64, extras: bool, cleared: bool) -> Self {
         Self {
             extras,
             cleared,
             clicked: None,
+            anm: Anm::new(clock),
+            fade_from: Some(clock),
+            alpha: 0,
         }
     }
 
     /// A menu at rest, as long after it came up.
     pub fn settled(extras: bool, cleared: bool) -> Self {
-        Self::new(0, extras, cleared)
+        Self {
+            fade_from: None,
+            alpha: 255,
+            ..Self::new(0, extras, cleared)
+        }
+    }
+
+    /// Moves on to the clock; returns whether the menu looks different.
+    pub fn advance(&mut self, clock: u64) -> bool {
+        let mut changed = self.anm.advance(clock);
+        if let Some(from) = self.fade_from {
+            let alpha = (clock.saturating_sub(from) * 255 / FADE_MS).min(255) as u8;
+            changed |= alpha != self.alpha;
+            self.alpha = alpha;
+            if alpha == 255 {
+                self.fade_from = None;
+            }
+        }
+        changed
     }
 
     pub fn extras(&self) -> bool {
@@ -182,7 +217,14 @@ impl Title {
         } else {
             ((0, 0, 729, 193), 276, 245)
         };
-        canvas.draw_part(&sheet, logo.0, logo.1, logo.2, false, 255);
+        if self.cleared {
+            let overlay = assets.image(FULL_OVERLAY)?;
+            canvas.draw(&overlay, 0, 0, false);
+        } else {
+            self.anm.draw_wave(canvas, assets)?;
+        }
+        self.anm.draw_bubbles(canvas, assets)?;
+        canvas.draw_part(&sheet, logo.0, logo.1, logo.2, false, self.alpha);
         // Main buttons' state rows start 193 pixels down the sheet (196 on
         // the cleared sheet); the extras' start at its top.
         let base = if self.cleared { 196 } else { 193 };
@@ -196,7 +238,7 @@ impl Title {
             let sx = if self.cleared { c.sx.1 } else { c.sx.0 };
             let sy = (if self.extras { 0 } else { base }) + c.row * state;
             let (ax, ay, w, h) = c.area;
-            canvas.draw_part(&sheet, (sx, sy, w, h), ax, ay, false, 255);
+            canvas.draw_part(&sheet, (sx, sy, w, h), ax, ay, false, self.alpha);
         }
         Ok(())
     }
