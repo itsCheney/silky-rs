@@ -210,7 +210,8 @@ impl Session {
             .root
             .join("manual")
             .join("man_01.html");
-        path.is_file().then_some(path)
+        // Rebuilt from its parts: Windows' explorer takes no forward slash.
+        path.is_file().then(|| path.components().collect())
     }
 
     /// The window menu: the program's, else the same commands without

@@ -5129,6 +5129,10 @@ impl Session {
                 self.frame = None;
             }
         }
+        // The sparkles never stop, over the screens and boxes too.
+        if self.ui.title.is_some() && self.layout.is_kimaten2() {
+            self.frame = None;
+        }
         if self.play.screen.is_some() || self.play.dialog.is_some() {
             return Ok(self.frame.is_none());
         }
@@ -5323,11 +5327,6 @@ impl Session {
             && self.layout.is_kimaten1()
             && crate::games::kimaten1::title::animating(&self.ui, before)
         {
-            self.frame = None;
-            return Ok(true);
-        }
-        // The sparkles never stop.
-        if self.ui.title.is_some() && self.layout.is_kimaten2() {
             self.frame = None;
             return Ok(true);
         }
