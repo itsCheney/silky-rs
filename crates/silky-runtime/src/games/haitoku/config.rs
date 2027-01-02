@@ -9,6 +9,7 @@ use silky_format::area::{self, Area};
 
 use crate::assets::Assets;
 use crate::canvas::Canvas;
+use crate::screens::question;
 use crate::system::{RightClick, Settings};
 use crate::ui::{Button, Ui};
 use crate::Result;
@@ -63,15 +64,54 @@ const DIALOG_SRC: [(u32, u32); 11] = [
     (610, 606),
 ];
 
-const RIGHT_CLICK_MAP: [RightClick; 7] = [
-    RightClick::HideWindow,
-    RightClick::Settings,
-    RightClick::Skip,
-    RightClick::Auto,
-    RightClick::Load,
-    RightClick::Save,
-    RightClick::HideWindow,
+/// The seven right click choices, in the screen's order; the fourth (scene
+/// save) is [`Settings::right_click_rec`].
+const RIGHT_CLICK_MAP: [(RightClick, bool); 7] = [
+    (RightClick::HideWindow, false),
+    (RightClick::Settings, false),
+    (RightClick::Load, false),
+    (RightClick::HideWindow, true),
+    (RightClick::Auto, false),
+    (RightClick::Skip, false),
+    (RightClick::Save, false),
 ];
+
+/// A confirmation setting: one of the shared ones, or one of the two the
+/// shared list has no place for.
+#[derive(Clone, Copy)]
+enum Confirm {
+    Shared(usize),
+    Extra(usize),
+}
+
+/// What each confirmation toggle stands for, in the screen's order.
+const CONFIRM_MAP: [Confirm; 11] = [
+    Confirm::Shared(question::SAVE),
+    Confirm::Shared(question::LOAD),
+    Confirm::Shared(question::QUIT),
+    Confirm::Shared(question::TITLE),
+    // Back to the recorded scene list: not asked yet.
+    Confirm::Extra(0),
+    Confirm::Extra(DELETE_ALL_SCENES),
+    Confirm::Shared(question::OVERWRITE),
+    Confirm::Shared(question::DELETE_ALL),
+    Confirm::Shared(question::DELETE),
+    Confirm::Shared(question::SCENE_SELECT),
+    Confirm::Shared(DELETE_SCENE),
+];
+
+/// Where "delete all recorded scenes" is kept in `confirm_extra`.
+pub const DELETE_ALL_SCENES: usize = 1;
+/// Where "delete a recorded scene" is kept in `confirm`: the place of the
+/// backlog jump, which this game does not have.
+pub const DELETE_SCENE: usize = question::JUMP;
+
+fn confirm_toggle(s: &mut Settings, i: usize) -> &mut bool {
+    match CONFIRM_MAP[i] {
+        Confirm::Shared(q) => &mut s.confirm[q],
+        Confirm::Extra(e) => &mut s.confirm_extra[e],
+    }
+}
 
 /// State of 背徳と欲望の間で's settings screen (System and Sound tabs).
 pub struct Config {
@@ -202,18 +242,12 @@ impl Config {
                 1792 => s.fixed_window = !s.fixed_window,
                 2048..=2054 => {
                     let idx = (id - 2048) as usize;
-                    s.right_click_seventh = idx == 6;
-                    s.right_click = RIGHT_CLICK_MAP[idx];
+                    (s.right_click, s.right_click_rec) = RIGHT_CLICK_MAP[idx];
                 }
                 2304..=2306 => s.effect_speed = (id - 2304) as u8,
                 2560..=2570 => {
-                    let idx = (id - 2560) as usize;
-                    if idx < s.confirm.len() {
-                        s.confirm[idx] = !s.confirm[idx];
-                    } else {
-                        let e = idx - s.confirm.len();
-                        s.confirm_extra[e] = !s.confirm_extra[e];
-                    }
+                    let on = confirm_toggle(s, (id - 2560) as usize);
+                    *on = !*on;
                 }
                 _ => {}
             },
@@ -427,10 +461,9 @@ impl Config {
         // Dialog confirmation toggles (11 rects).
         for (i, &(sx, base_y)) in DIALOG_SRC.iter().enumerate() {
             let id = 2560 + i as i32;
-            let checked = if i < s.confirm.len() {
-                s.confirm[i]
-            } else {
-                s.confirm_extra[i - s.confirm.len()]
+            let checked = match CONFIRM_MAP[i] {
+                Confirm::Shared(q) => s.confirm[q],
+                Confirm::Extra(e) => s.confirm_extra[e],
             };
             let state = if checked {
                 1
@@ -457,11 +490,8 @@ impl Config {
         // Right-click action radio group (7 rects).
         for i in 0..7usize {
             let id = 2048 + i as i32;
-            let selected = if i == 6 {
-                s.right_click_seventh
-            } else {
-                !s.right_click_seventh && s.right_click == RIGHT_CLICK_MAP[i]
-            };
+            let (action, rec) = RIGHT_CLICK_MAP[i];
+            let selected = s.right_click_rec == rec && (rec || s.right_click == action);
             let st = if selected {
                 2
             } else if ui.hover == Some(Button::Screen(id)) {
@@ -641,4 +671,22 @@ fn load_areas(assets: &Assets, name: &str) -> Result<Vec<(i32, Area)>> {
         .filter(|a| a.id >= 0)
         .map(|a| (a.id, a))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toggles_follow_the_screen_order() {
+        let mut s = Settings::default();
+        *confirm_toggle(&mut s, 2) = false;
+        assert!(!s.confirm[question::QUIT]);
+        *confirm_toggle(&mut s, 6) = false;
+        assert!(!s.confirm[question::OVERWRITE]);
+        *confirm_toggle(&mut s, 5) = false;
+        assert!(!s.confirm_extra[DELETE_ALL_SCENES]);
+        *confirm_toggle(&mut s, 10) = false;
+        assert!(!s.confirm[DELETE_SCENE]);
+    }
 }

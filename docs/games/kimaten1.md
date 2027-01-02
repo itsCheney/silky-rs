@@ -17,7 +17,7 @@ The player and `silky-run snap` run it; headless, `K1_ROUTE` reaches every endin
 - **Notebook** (捜査手帳), with scroll bar, recording and keys: chrome, lock marks and help line compared.
 - **Notices** and the notebook button's blink: compared, except slide timing.
 - **Saves**: ten quick and ten auto save slots. 
-- **Settings, sound, save, load and backlog screens**, the yes/no box and the save note: places and cells read from the exe. Not seen or compared.
+- **Settings, sound, save, load and backlog screens**, the yes/no box and the save note: compared, except the save note.
 - **Replay question** (return to the scene list): compared.
 - **E-mote**: companion, standing models, CG models, voice-timed changes, white flash.
 - **Effects**: looping screen effects, one-shot sequences, shake, text strips. Compared: `1001` types 0 to 4 and `1002` sub 1.
@@ -88,6 +88,7 @@ The runtime reads the update's `update.arc` over the other archives, newest firs
 - Bytes from 1000 on are kept outside a game in `system.json`; the notebook opened from the title shows the copy the scripts keep there, with an open-all button (`archive00_p.akb`).
 - Extras unlock bytes: CG, scene, music 0xbba to 0xbbc, Anne viewer 0xbbd, notebook 0xbbe. Byte 0xbbf unlocks the skip tutorial, 0xbc0 marks it shown.
 - The save thumbnail is 192 x 108. On the five selection screens the runtime takes it from the screen as drawn, so it shows the selection, as in the original.
+- A save made on a selection screen keeps the screen's call and makes it again on load, so it comes back on the selection.
 - The exe greys the message bar's load button by a "some save exists" saved variable; the runtime looks at the slots.
 
 ### Waits, input and replay
@@ -131,16 +132,13 @@ The notices, the notebook's help line and the Anne viewer's rows and help line s
 
 ## Not done yet
 
-- The system screens have not been looked at, only their clicks tried headless. The backlog's text baseline is a guess.
-- A save at a selection holds the message before it. Loading shows that message and then the selection again; with several selections in a row, what the scripts set from the earlier answers is lost.
-- With the E-mote CG switch off, a CG still fades in; the original shows it at once.
 - The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
 - Effect types 5 to 8 and `1002` subs 2 to 6 are not compared with the original (`1002` sub 3 is too short to capture; only the type 6 and 8 and sub 2 frame counts were checked against the exe).
 - Notice slides and the step down are frame counts in the exe, so the original's speed follows its frame rate; the runtime does not reproduce the 100 to 200 ms stagger seen under Wine.
 - The y origin of a model (350 on screen) was fitted on one screenshot, not read from the exe.
 - The fold bar's 15 ms step is inferred, not read directly.
-- Option list text: glyph shapes differ, and headless frames leave history and load lit where the original greyed them.
-- Edged text off the three screens above (message window, option lists, balloons) still uses measured sizes.
+- Edged text off the notices, notebook and Anne viewer (message window, option lists, balloons) still uses measured sizes; balloon text is a little thinner than the original's.
+- The original lights the save page's delete buttons only once the page is opened again after a save; here they light at once.
 - A right click on the map did nothing in one Wine run although the exe cancels there; taken as a test artefact.
 
 ## Headless routes

@@ -1918,6 +1918,11 @@ impl Kimaten2 {
         let Some(id) = hovered else {
             return;
         };
+        // きまぐれテンプテーション2 drops the menu button's balloon while its
+        // menu is out.
+        if ui.side_menu && id == bar::MENU {
+            return;
+        }
         let menu = if ui.side_menu { &self.menu[..] } else { &[] };
         let small: &[Cell] = match ui.flash {
             Some(f) if matches!(f.button, bar::NOTEBOOK | bar::COLLECTION) => &self.action_bar,
@@ -2716,7 +2721,12 @@ impl Layout {
         } else if !ui.choices.is_empty() && self.kimaten2.is_none() {
             let sheet = assets.image("message_p.akb")?;
             let bars = ChoiceBars::new(&ui.choices);
-            for (i, label) in ui.choices.iter().take(bars.count).enumerate() {
+            // 背徳と欲望の間で puts the selection away with the window.
+            let count = match self.haitoku {
+                Some(_) if ui.window_hidden => 0,
+                _ => bars.count,
+            };
+            for (i, label) in ui.choices.iter().take(count).enumerate() {
                 let state = ui.state(Button::Choice(i), true, false) as u32;
                 bars.draw(canvas, &sheet, i, state);
                 if let Some(tr) = text {

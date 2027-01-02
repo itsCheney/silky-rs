@@ -14,7 +14,7 @@ What a bullet does not call compared has not been compared with the original.
 - Title menu (`Game.18`, `Title_p.akb` and `title.area`) and extras sub-menu (`Title_select_BG.akb`, `Title_select_p.akb`, `title2.area`), compared pixel by pixel with a Wine screenshot.
 - Story text, backgrounds, standing characters (`Game.13`), portraits (`Game.12`, `MesFace` per-character crop at `(0, 440)` 0.5× scale), speaker names (`Game.15`), voice and music.
 - Message window (`message_p.akb`, `mes.area`), speaker name, text placement, vertical window dragging when `/Config/MesWnd/IsMove` is enabled, interactive fourteen-button bar with hover/pressed/active states and tooltips, recording indicator, and fresh-install defaults, compared with Wine screenshots.
-- Dedicated System and Sound settings (`CONFIG1.AREA`/`CONFIG2.AREA`, `System_BG.akb`/`System_p.akb`, `Sound_BG.akb`/`Sound_p.akb`, including 4 character voice sliders and percentage readouts), Save/Load (`SAVE_LOAD_00.AREA`, `Save_BG/p`, `Load_BG/p`, 13 pages × 10 slots), Backlog (`BACKLOG.AREA`, `LOG_BG/p`, 4 rows with voice replay and jump), plus auto save (`Game.17`) and `Save` script records.
+- Dedicated System and Sound settings (`CONFIG1.AREA`/`CONFIG2.AREA`, `System_BG.akb`/`System_p.akb`, `Sound_BG.akb`/`Sound_p.akb`, including 4 character voice sliders and percentage readouts), Save/Load (`SAVE_LOAD_00.AREA`, `Save_BG/p`, `Load_BG/p`, 13 pages × 10 slots), the history screen (`BACKLOG.AREA`, `LOG_BG/p`, 4 rows over the game picture) and its one-line window (`BACKLOGWND.AREA`, `MESSLOG_P`), confirmation boxes (`DIALOG.AREA`) and the save and load boxes with a slot comment (`SAVENOTE.AREA`, `LOADNOTE.AREA`), plus auto save (`Game.17`) and `Save` script records.
 - Extras (`Game.30` to `33`): CG mode (87 groups, 669 pictures with automatic CG unlock in `Game.14`), scene mode (73 scenes), music mode (9 tracks with volume slider), and saved-scene collection (`CRecSceneMode`, 80 slots recorded via the bar button and `Game.24`), with full `*_p.akb` tab/page/lock chrome, tab switching, and full-screen CG viewing.
 - Ending staff roll (`Game.34`, `staff_p.akb`, 85 s scroll over cross-fading stage background slideshow, skip with Escape or right click).
 - Stage effects read from the executable: flash, double-vision sway, zoom reveals and screen shake (`Game.22`), letter overlays (`Game.50`), `.brt` breath animations (`Game.810`), layer-5 moves (`Game.812`), mosaic transitions (`Game.2011`, `2012`) and CG zoom (`Game.2013`).
@@ -22,14 +22,18 @@ What a bullet does not call compared has not been compared with the original.
 ## Notes
 
 - Screen size is 1280 × 720. Fresh-install defaults: window colour/alpha `86 / 239`, text speed `158 / 226`, auto speed `190 / 226`, music `287 / 435`, effects `395 / 435`, voice `100 %`, movable window.
+- A right click (message or selection) does the chosen one of seven: hide the window, settings, load, record a scene, auto, skip, save. While skipping it only stops the skip; load without a save and save where saving is closed open the settings.
+- The history comes back in the form it was left in, screen or window. A row of the screen plays its voice; the button beside it opens the window at that line.
 - Voice sliders follow the fourth character of `hi_*.ogg`: `a` 神谷愛美, `b` 桐生心, `c` 加納涼子, others その他.
 - Global byte flags kept across saves (`3000..3400`): extras tab unlocks `3002` (CG), `3003` (scene), `3004` (music); saved-scene count `3006` and page `3007`; music tracks `3050..=3058`; scenes `3101..=3173`; CG seen bitset `3300+` (`Game.42`) and `3200+` (`Game.29`).
 
 ## Not done yet
 
 - The scripts never call `Game.23`, `28`, `29`, `40`, `50`, `812`, `1010`, `2011` or `2012`. `23`, `28`, `40` and `1010` are not carried out and would be reported; the others have not been seen in play.
-- The settings screen keeps the auto mode box, the last two confirmations and the seventh right click choice, but nothing acts on them.
-- Save-slot comment editing modal (`SAVENOTE.AREA` / `LOADNOTE.AREA`) and side-by-side Wine comparison of all late-game stage effects.
+- The settings screen keeps the auto mode box and the "back to the recorded scene list" confirmation, but nothing acts on them.
+- A right click during a replayed scene does not ask to go back.
+- The history window has no hover help and does not recolour a line while its voice plays.
+- The dialogs, save boxes and history screens have not been compared with Wine screenshots, nor have all late-game stage effects.
 
 ## Where things are in the executable
 
@@ -45,6 +49,10 @@ Addresses in `haitoku.exe` (image base `0x400000`). The code does not name them.
 | `Game.23` pan, `Game.24` RecScene end, `Game.29`/`42` CG bits | `0x46f860`, `0x470480`, `0x46e060`, `0x4703f0` |
 | `Game.30` to `33` extras loop (`CCGMode`, `CHScMode`, `CMusicMode`, `CRecSceneMode`) | `0x46e870`, `0x43bf80`, `0x449050`, `0x454e50`, `0x45aeb0` |
 | `CConfig`, `CSoundConfig`, `CSaveDialog`/`CLoadDialog`, `CBacklogScreen` | `0x443e50`, `0x465350`, `0x4600e0`, `0x4377c0` |
+| Right click at a message, at a selection, on the title | `0x452650`, `0x4578b0`, `0x46a9a0` |
+| Confirmation box (`CDialog`), its question-to-setting table | `0x447cd0`, `0x503530` |
+| Save box, load box | `0x4625c0`, `0x463a60` |
+| History window (`CBacklogWnd`) build, press | `0x439a70`, `0x438770` |
 | CG group table (87 entries) and master CG table (669 entries) | `0x532b50`, `0x5330d0` |
 | Scene unlock flag table (73 entries) and music track list (9 entries) | `0x5556b0`, `0x508924` |
 | `Game.34` staff roll (`CStaff`), `Game.50` letter overlay (`CLetter`) | `0x46e140`, `0x468a80`, `0x46f4a0`, `0x44a900` |

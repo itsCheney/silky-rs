@@ -113,7 +113,7 @@ const COLOUR_TRAVEL: f32 = 240.0;
 const RADIO: (u32, u32, u32, u32) = (782, 152, 44, 40);
 const PLATE: (u32, u32) = (248, 38);
 /// The message window's sample and its line.
-const SAMPLE_BOX: (i32, i32, u32, u32) = (67, 460, 468, 58);
+pub(crate) const SAMPLE_BOX: (i32, i32, u32, u32) = (67, 460, 468, 58);
 const LINE: (u32, u32, u32, u32) = (0, 460, 270, 32);
 const LINE_AT: (i32, i32) = (168, 473);
 const LINE_STEPS: u64 = 11;

@@ -5,7 +5,9 @@
 pub mod backlog;
 pub(crate) mod commands;
 pub mod config;
+pub mod dialog;
 pub mod effects;
+pub mod logwnd;
 pub mod omake;
 pub mod saveload;
 mod session;
@@ -28,6 +30,7 @@ pub enum Screen {
     Config(config::Config),
     SaveLoad(saveload::SaveLoad),
     Backlog(backlog::Backlog),
+    LogWindow(logwnd::LogWindow),
     Omake(omake::Omake),
     Staff(staff::Staff),
 }

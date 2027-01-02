@@ -102,7 +102,7 @@ pub struct Session {
     pub(crate) town_pointer_down: bool,
     /// The press just handled acted already (a walk cancel or a map jump
     /// choice), so its release does nothing.
-    press_done: bool,
+    pub(crate) press_done: bool,
     /// The screen element being clicked (for a dialog it opens).
     clicked: Option<Button>,
     /// 同級生 Remake's system menu screens.
@@ -449,6 +449,7 @@ impl Session {
         };
         // At a selection or an action menu, the save holds the message
         // before it (loading it shows that message, then the menu again).
+        // A selection screen of きまぐれテンプテーション is saved as it waits.
         let mut state = match self.state {
             State::Text => self.rt.save_state(&self.vm),
             // The walking map: the VM waits in the panel call, which is
@@ -462,6 +463,11 @@ impl Session {
             {
                 self.rt.save_state(&self.vm)
             }
+            State::Choice if self.k1_selection_up() => {
+                let mut state = self.rt.save_state(&self.vm);
+                state.k1_selection = self.rt.play.k1_selection.clone();
+                state
+            }
             State::Choice => match self.log.last() {
                 Some(e) => e.state.clone(),
                 None => return Ok(()),
@@ -470,7 +476,7 @@ impl Session {
         };
         // What the screens of きまぐれテンプテーション have noted since that
         // message (what was looked at) goes with the save.
-        if self.state == State::Choice {
+        if self.state == State::Choice && state.k1_selection.is_none() {
             for &(i, v) in &self.play.k1_screen_bytes {
                 state.vm.set_var_b(i, v);
             }
@@ -503,7 +509,7 @@ impl Session {
         // with the bar and the window as they show.
         // The family's saves made from the game show all of the screen; those
         // made after another page only the picture.
-        let family = self.is_shinsou() || (self.ap_system.is_some() && !self.layout.is_kimaten1());
+        let family = self.is_shinsou() || self.ap_system.is_some();
         let canvas = if self.k1_selection_up() || (family && self.play.screen.is_none()) {
             // Without the pointer's button, so no tooltip is in the picture.
             let hover = self.ui.hover.take();
@@ -515,7 +521,8 @@ impl Session {
             self.renderer
                 .render_scene(&self.rt.scene, &mut self.rt.assets, window)?
         };
-        let canvas = canvas.rasterize();
+        // At output size, where the message's text is.
+        let canvas = canvas.rasterize().present();
         let size = match (&self.douk_system, &self.ap_system) {
             _ if self.is_shinsou() => crate::games::shinsounoise::system::THUMB,
             (Some(_), _) => crate::games::doukyuusei::system::THUMB,
@@ -584,6 +591,7 @@ impl Session {
     pub(crate) fn restore(&mut self, state: SaveState) -> Result<()> {
         let kept = state.clone();
         let kept_at_panel = state.at_panel;
+        let selection = state.k1_selection.clone();
         // The screen as it was drawn, for a load's fade to start from.
         let before = self.base.take();
         self.rt.load_state(&mut self.vm, state)?;
@@ -617,6 +625,10 @@ impl Session {
             self.ui.waiting = false;
             self.state = State::Choice;
             self.town_pointer_down = false;
+        }
+        if let Some(call) = selection {
+            self.rt.k1_reopen(&mut self.vm, &call)?;
+            self.show_k1();
         }
         // A load that fades its scene back in (なないろリンカネーション) runs
         // those fades first; the message shows when they are done.
@@ -755,6 +767,13 @@ impl Session {
                         if std::mem::take(&mut self.rt.play.auto_save)
                             && (self.rt.system.settings.auto_save_at_choices || self.is_shinsou())
                         {
+                            if self.layout.is_kimaten1() {
+                                // Its thumbnail shows all of the screen: draw
+                                // this message's, window and buttons included.
+                                self.base = None;
+                                self.state = State::Text;
+                                self.ui.waiting = true;
+                            }
                             self.auto_save();
                         }
                         self.state = State::Text;
@@ -1379,8 +1398,12 @@ impl Session {
         self.wants_text() && self.rt.config.language != Language::English
     }
 
-    /// Bytes a save memo takes in the games whose note is a family's.
+    /// The bytes a typed save comment holds, for the games whose box takes
+    /// one this way.
     fn memo_bytes(&self) -> Option<usize> {
+        if self.is_haitoku() {
+            return Some(crate::games::haitoku::dialog::COMMENT_BYTES);
+        }
         if self.is_shinsou() {
             return Some(crate::games::shinsounoise::system::MEMO_BYTES);
         }
@@ -1834,7 +1857,7 @@ impl Session {
             &mut self.rt.system.settings,
             page,
             id,
-            menus::slider_value(&a, x),
+            self.menus.slider_value(page, &a, x),
         ) {
             self.settings_changed(old);
         }
@@ -2144,6 +2167,9 @@ impl Session {
         }
         if self.replaying() {
             return self.ask(self.replay_action());
+        }
+        if self.haitoku_right_click()? {
+            return Ok(());
         }
         if self.k1_replay_ask()? {
             return Ok(());
@@ -2749,6 +2775,9 @@ impl Session {
         }
         if self.play.dialog.take().is_some() {
             self.frame = None;
+            return Ok(true);
+        }
+        if self.haitoku_title_cancel()? {
             return Ok(true);
         }
         if self.koto_title_cancel() || self.kano_title_cancel() || self.shinsou_title_cancel() {
@@ -3437,8 +3466,10 @@ impl Session {
                 || self.is_nanairo()
                 || self.bs_deduction_up()
                 || (self.layout.is_kimaten1()
-                    && !self.log.is_empty()
-                    && (self.k1_selection_up() || !self.ui.choices.is_empty()))
+                    // A selection screen saves itself, with or without a
+                    // message before it.
+                    && (self.k1_selection_up()
+                        || (!self.log.is_empty() && !self.ui.choices.is_empty())))
                 || (self.layout.is_kimaten2()
                     && (!self.ui.actions.is_empty()
                         || self.ui.map.is_some()
@@ -3630,7 +3661,9 @@ impl Session {
         // The jump to an event has its own setting.
         let confirm = match action {
             Action::FlagJump => self.rt.system.settings.confirm_event,
-            _ => always || self.rt.system.settings.confirm[action.question()],
+            // A recorded scene of 背徳と欲望の間で plays without asking.
+            Action::Load(ref slot) if self.haitoku_scene(slot) => false,
+            _ => always || *self.confirm_flag(&action),
         };
         if !confirm {
             return self.carry_out(action);
@@ -3640,8 +3673,9 @@ impl Session {
             _ => false,
         };
         let douk = self.douk_system.is_some();
-        let commenting = (douk || self.is_shinsou() || self.ap_system.is_some())
-            && matches!(action, Action::Save(_) | Action::SaveNew(_));
+        let commenting =
+            (douk || self.is_shinsou() || self.ap_system.is_some() || self.haitoku_note(&action))
+                && matches!(action, Action::Save(_) | Action::SaveNew(_));
         // Overwriting starts with the old comment.
         let comment = match (&action, &self.saves) {
             (Action::Save(Some(slot)), Some(saves)) if commenting && !fresh => {
@@ -3700,7 +3734,7 @@ impl Session {
                     } else if d.dont_ask
                         && d.action.question() < self.rt.system.settings.confirm.len()
                     {
-                        self.rt.system.settings.confirm[d.action.question()] = false;
+                        *self.confirm_flag(&d.action) = false;
                         self.rt.system_changed = true;
                     }
                     self.play.save_comment = d.comment;
@@ -3716,20 +3750,22 @@ impl Session {
             dialog_ids::DONT_ASK => {
                 if let Some(d) = &mut self.play.dialog {
                     d.dont_ask = !d.dont_ask;
-                    // 同級生 Remake writes the setting when the box is
-                    // ticked, whatever the answer.
+                    // 同級生 Remake and 背徳と欲望の間で write the setting when
+                    // the box is ticked, whatever the answer.
                     if matches!(
                         self.rt.assets.game().title,
                         silky_format::game::Title::Doukyuusei
                             | silky_format::game::Title::ShinsouNoise
                             | silky_format::game::Title::Nanairo
                             | silky_format::game::Title::Kimaten1
+                            | silky_format::game::Title::Haitoku
                     ) {
-                        let s = &mut self.rt.system.settings;
+                        let on = !d.dont_ask;
                         if d.action == Action::FlagJump {
-                            s.confirm_event = !d.dont_ask;
-                        } else if let Some(c) = s.confirm.get_mut(d.action.question()) {
-                            *c = !d.dont_ask;
+                            self.rt.system.settings.confirm_event = on;
+                        } else if d.action.question() < self.rt.system.settings.confirm.len() {
+                            let action = d.action.clone();
+                            *self.confirm_flag(&action) = on;
                         }
                         self.rt.system_changed = true;
                     }
@@ -3773,6 +3809,7 @@ impl Session {
                 self.shinsou_save_deleted(Some(&slot));
                 self.refresh_screen();
             }
+            Action::DeleteAllScenes => self.haitoku_delete_scenes()?,
             Action::DeleteAll => {
                 if let Some(saves) = &self.saves {
                     saves.delete_all()?;
@@ -4025,7 +4062,7 @@ impl Session {
                 let value = self
                     .menus
                     .settings_area(s, id)
-                    .map_or(0.0, |a| menus::slider_value(&a, x));
+                    .map_or(0.0, |a| self.menus.slider_value(page, &a, x));
                 let old = self.rt.system.settings.clone();
                 if menus::apply(&mut self.rt.system.settings, page, id, value) {
                     self.settings_changed(old);
@@ -4631,6 +4668,9 @@ impl Session {
 
     pub(crate) fn hit(&self, x: i32, y: i32) -> Option<Button> {
         if let Some(d) = &self.play.dialog {
+            if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
+                return self.haitoku_dialog_hit(x, y);
+            }
             return self.screens.hit_dialog(d, x, y);
         }
         match &self.play.screen {
@@ -5302,7 +5342,7 @@ impl Session {
                     // The settings screen's window sample shows the game
                     // screen through it.
                     let under = match screen {
-                        Screen::Settings(_) if !self.layout.is_kimaten2() => {
+                        Screen::Settings(_) => {
                             let c = self
                                 .renderer
                                 .render_scene(&self.rt.scene, &mut self.rt.assets, false)?
@@ -5403,7 +5443,9 @@ impl Session {
                 let base = self.game_frame()?;
                 frame = Canvas::blend(&base, &frame, fx.alpha(self.ui.clock), None);
             }
-            if let Some(d) = &self.play.dialog {
+            if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
+                self.haitoku_draw_dialog(&mut frame)?;
+            } else if let Some(d) = &self.play.dialog {
                 let font = self
                     .douk_system
                     .as_ref()

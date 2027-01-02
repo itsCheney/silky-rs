@@ -21,7 +21,8 @@ const ROWS: usize = 4;
 pub enum BacklogAction {
     Stay,
     Back,
-    Jump(usize),
+    /// Go to the simple history window at this message.
+    Window(usize),
     PlayVoice(String),
     ToggleMark(usize),
     PlayMarked,
@@ -67,10 +68,7 @@ impl Backlog {
             257 | 1537 => self.top < max,
             258 => max > 0,
             512..=515 => self.entry((id - 512) as usize, len).is_some(),
-            768..=771 => self
-                .entry((id - 768) as usize, len)
-                .and_then(|i| log.get(i))
-                .is_some_and(|e| e.voice.is_some()),
+            768..=771 => self.entry((id - 768) as usize, len).is_some(),
             1024 => log.iter().any(|e| e.marked && e.voice.is_some()),
             2560..=2563 => self.entry((id - 2560) as usize, len).is_some(),
             1280 => true,
@@ -91,6 +89,11 @@ impl Backlog {
             .iter()
             .find(|(id, a)| *id >= 2560 && a.contains(x, y) && self.is_enabled(*id, log))
             .map(|&(id, _)| Button::Screen(id))
+    }
+
+    /// Whether the newest messages are the ones shown.
+    pub fn at_newest(&self, len: usize) -> bool {
+        self.top >= Self::max_top(len)
     }
 
     pub fn wheel(&mut self, up: bool, len: usize) -> bool {
@@ -173,24 +176,18 @@ impl Backlog {
                     BacklogAction::Stay
                 }
             }
-            768..=771 => {
-                if let Some(file) = self
-                    .entry((id - 768) as usize, len)
-                    .and_then(|i| log.get(i))
-                    .and_then(|e| e.voice.clone())
-                {
-                    BacklogAction::PlayVoice(file)
-                } else {
-                    BacklogAction::Stay
-                }
-            }
-            2560..=2563 => {
-                if let Some(idx) = self.entry((id - 2560) as usize, len) {
-                    BacklogAction::Jump(idx)
-                } else {
-                    BacklogAction::Stay
-                }
-            }
+            768..=771 => match self.entry((id - 768) as usize, len) {
+                Some(idx) => BacklogAction::Window(idx),
+                None => BacklogAction::Stay,
+            },
+            2560..=2563 => match self
+                .entry((id - 2560) as usize, len)
+                .and_then(|i| log.get(i))
+                .and_then(|e| e.voice.clone())
+            {
+                Some(file) => BacklogAction::PlayVoice(file),
+                None => BacklogAction::Stay,
+            },
             _ => BacklogAction::Stay,
         }
     }
@@ -204,8 +201,9 @@ impl Backlog {
         speaker_name: impl Fn(&LogEntry) -> Option<String>,
         text: Option<&TextRenderer>,
     ) -> Result<()> {
+        // The background is translucent: the game shows through it.
         let bg = assets.image(BG_FILE)?;
-        canvas.draw(&bg, 0, 0, false);
+        canvas.draw(&bg, 0, 0, true);
         let sheet = assets.image(PARTS_FILE)?;
 
         let len = log.len();
@@ -279,19 +277,16 @@ impl Backlog {
                 255,
             );
 
-            // Row voice replay button (768 + row).
-            if entry.voice.is_some() {
-                let v_id = 768 + row as i32;
-                let v_st = btn_state_en(ui, v_id, true);
-                canvas.draw_part(
-                    &sheet,
-                    (538, v_st * 68, 68, 68),
-                    1007,
-                    101 + row as i32 * 150,
-                    false,
-                    255,
-                );
-            }
+            // Button to the simple history window (768 + row).
+            let w_st = btn_state_en(ui, 768 + row as i32, true);
+            canvas.draw_part(
+                &sheet,
+                (538, w_st * 68, 68, 68),
+                1007,
+                101 + row as i32 * 150,
+                false,
+                255,
+            );
 
             // Speaker name and message text.
             if let Some(tr) = text {

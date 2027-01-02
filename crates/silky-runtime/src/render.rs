@@ -1446,7 +1446,7 @@ impl Renderer {
             // there before the text runs.
             if let (Some(name), Some(tr)) = (&scene.speaker_name, &self.text) {
                 let l = self.text_layout;
-                let y = l.baseline - l.line;
+                let y = l.baseline - kimaten1::window::NAME_RISE;
                 self.draw_edged(tr, &mut canvas, name, l.left, y, l.size);
             }
         } else if scene.text.is_some() && window && self.title.is_butterfly() {

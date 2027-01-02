@@ -24,6 +24,8 @@ use crate::ui::{Button, Ui};
 use crate::Result;
 
 /// Top tab area IDs (`0xf00..=0xf03`).
+/// Places for recorded scenes.
+pub const REC_SLOTS: usize = 80;
 const TAB_SCENE: i32 = 3840;
 const TAB_CG: i32 = 3841;
 const TAB_MUSIC: i32 = 3842;
@@ -44,6 +46,8 @@ pub enum Action {
     LoadRec(String),
     /// Delete a recorded scene slot (`rec001..rec080`).
     DeleteRec(String),
+    /// Delete every recorded scene.
+    DeleteAllRec,
     /// Leave the extras pause with a return value (`-1` to exit, `0..73` for scene replay).
     Return(i32),
 }
@@ -349,13 +353,7 @@ impl Omake {
                     self.delete_mode = !self.delete_mode;
                     Action::Stay
                 }
-                769 => {
-                    if self.page != 0 {
-                        self.page = 0;
-                        self.refresh_rec(saves);
-                    }
-                    Action::Stay
-                }
+                769 => Action::DeleteAllRec,
                 512..=521 => {
                     let p = (id - 512) as usize;
                     if p != self.page && p < self.tab.page_count() {

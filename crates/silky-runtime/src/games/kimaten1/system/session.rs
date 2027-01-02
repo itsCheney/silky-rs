@@ -16,8 +16,10 @@ use crate::screens::Screen;
 use crate::session::{Session, State};
 use crate::ui::{Button, Ui};
 use crate::Result;
+use silky_format::akb::Image;
+use std::sync::Arc;
 
-/// The picture over the game under the backlog.
+/// The backlog's frame, over the base picture.
 const LOG_COVER: &str = "log_cover.akb";
 const LOG_SHEET: &str = "log_p.akb";
 
@@ -54,11 +56,12 @@ impl Session {
 
     /// The frame of a page or of the backlog.
     pub(crate) fn k1_family_frame(&mut self) -> Result<Canvas> {
-        // Under a dialog no control shows the pointer.
+        // Under a dialog the control that opened it stays pressed, with its
+        // help line.
         let mut ui = self.ui.clone();
-        if self.play.dialog.is_some() {
-            ui.hover = None;
-            ui.pressed = None;
+        if let Some(dialog) = &self.play.dialog {
+            ui.hover = dialog.opener;
+            ui.pressed = dialog.opener;
         }
         match self.play.screen.take() {
             Some(Screen::Game(GameScreen::Family(FamilyScreen::Menu(m)))) => {
@@ -92,11 +95,18 @@ impl Session {
             }
         }
         let gate = self.k1_gate(m.from_title);
-        let under = match fade {
-            Some(_) => Some(self.game_frame()?),
-            None => None,
+        // The message window's sample is a hole in the page: what is behind
+        // the screen shows in it.
+        let hole = (m.page == Page::Config).then_some(config::SAMPLE_BOX);
+        let game = match fade.is_some() || hole.is_some() {
+            true => Some(self.game_frame()?),
+            false => None,
         };
-        let mut canvas = self.renderer.canvas();
+        let under = game.as_ref().filter(|_| fade.is_some());
+        let mut canvas = match (&game, hole) {
+            (Some(game), Some(_)) => game.clone(),
+            _ => self.renderer.canvas(),
+        };
         let Some(sys) = &self.ap_system else {
             return Ok(canvas);
         };
@@ -106,9 +116,9 @@ impl Session {
         let (background, sheet) = page_sheets(m.page);
         let (background, sheet) = (assets.image(background)?, assets.image(sheet)?);
         let areas = sys.areas(m.page, true);
-        canvas.draw(&assets.image(BASE)?, 0, 0, false);
+        draw_around(&mut canvas, &assets.image(BASE)?, hole);
         let mut full = canvas.clone();
-        full.draw(&background, 0, 0, false);
+        draw_around(&mut full, &background, hole);
         match m.page {
             Page::Config => {
                 let draw = config::Draw {
@@ -166,7 +176,7 @@ impl Session {
             }
         }
         if let (Some(t), Some(under)) = (fade, under) {
-            canvas = Canvas::blend(&under, &canvas, t, None);
+            canvas = Canvas::blend(under, &canvas, t, None);
         }
         Ok(canvas)
     }
@@ -183,15 +193,13 @@ impl Session {
             playing: self.family_log_playing(l),
             ..*l
         };
-        // The game picture without its message window.
-        let mut canvas = self
-            .renderer
-            .render_scene(&self.rt.scene, &mut self.rt.assets, false)?;
+        let mut canvas = self.renderer.canvas();
         let Some(sys) = &self.ap_system else {
             return Ok(canvas);
         };
         let text = self.renderer.text();
         let assets = &mut self.rt.assets;
+        canvas.draw(&assets.image(BASE)?, 0, 0, false);
         canvas.draw(&assets.image(LOG_COVER)?, 0, 0, false);
         let sheet = assets.image(LOG_SHEET)?;
         let draw = backlog::Draw {
@@ -225,5 +233,23 @@ impl Session {
             canvas = Canvas::blend(&under, &canvas, p as f32 / PASSES as f32, None);
         }
         Ok(canvas)
+    }
+}
+
+/// Draws a page's picture, leaving out `hole` (left, top, width, height).
+fn draw_around(canvas: &mut Canvas, image: &Arc<Image>, hole: Option<(i32, i32, u32, u32)>) {
+    let Some((x, y, w, h)) = hole else {
+        canvas.draw(image, 0, 0, false);
+        return;
+    };
+    let (left, top) = (x as u32, y as u32);
+    let (right, bottom) = (left + w, top + h);
+    for part in [
+        (0, 0, image.width, top),
+        (0, top, left, h),
+        (right, top, image.width.saturating_sub(right), h),
+        (0, bottom, image.width, image.height.saturating_sub(bottom)),
+    ] {
+        canvas.draw_part(image, part, part.0 as i32, part.1 as i32, false, 255);
     }
 }

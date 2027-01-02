@@ -123,7 +123,7 @@ const K2_TOGGLE: Cells = Cells::new(648, 192, 49, 40, 40);
 /// Heart knobs: pink, blue, green, red, grey columns; three state rows.
 const K2_KNOB: Cells = Cells::new(392, 285, 40, 40, 40);
 /// Diamonds for the effect speed: normal, hover, chosen.
-const K2_RADIO: Cells = Cells::new(747, 0, 53, 45, 45);
+const K2_RADIO: Cells = Cells::new(747, 0, 50, 45, 45);
 const K2_RIGHT_CLICK: [u32; 2] = [798, 1277];
 const K2_RIGHT_CLICK_CELL: (u32, u32, u32) = (477, 52, 52);
 /// Volume bar fills (x, y, width, height) and where they go from the
@@ -139,9 +139,13 @@ const K2_VALUE_SMALL: (i32, i32) = (8, -33);
 const K2_VALUE_W: i32 = 68;
 const K2_SYSTEM_COVER_Y: i32 = 64;
 const K2_SOUND_COVER_Y: i32 = 40;
-const K2_VIEW: (i32, i32) = (48, 612);
+const K2_VIEW: (i32, i32) = (48, 643);
+/// Left of the scrolling cover (under Wine).
+const K2_COVER_X: i32 = 8;
 const K2_TRACK: (i32, i32, i32, i32) = (988, 116, 45, 512);
 const K2_WINDOW_SAMPLE: (i32, i32, u32, u32) = (27, 328, 468, 58);
+/// Where the sample text starts in the sample box (under Wine).
+const K2_SAMPLE_TEXT: (i32, i32) = (100, 36);
 const K2_HELP_POS: (f32, f32) = (164.0, 702.0);
 
 // Extras sheets (`cgmode_p`, `scenemode_p`, `musicmode_p`).
@@ -317,10 +321,14 @@ fn find(areas: &[Area], x: i32, y: i32) -> Option<&Area> {
     areas.iter().find(|a| a.contains(x, y))
 }
 
-/// Value of a slider for a pointer at `x`.
-pub fn slider_value(a: &Area, x: i32) -> f32 {
-    ((x - a.left - 10) as f32 / (a.width() as f32 - 20.0)).clamp(0.0, 1.0)
+/// Value of a slider for a pointer at `x`, whose knob goes from `inset`
+/// after the left of its area to `inset` before the right.
+fn slider_value(a: &Area, x: i32, inset: i32) -> f32 {
+    ((x - a.left - inset) as f32 / (a.width() as i32 - 2 * inset) as f32).clamp(0.0, 1.0)
 }
+
+/// The inset of きまぐれテンプテーション2's sliders (under Wine).
+const K2_KNOB_INSET: i32 = 20;
 
 impl Menus {
     pub fn load(assets: &Assets, language: Language) -> Self {
@@ -492,7 +500,8 @@ impl Menus {
     ) -> Result<()> {
         let st = &data.settings;
         if self.kimaten2 {
-            return self.draw_settings_kimaten2(canvas, assets, ui, s, data, max_scroll, text);
+            return self
+                .draw_settings_kimaten2(canvas, assets, ui, s, data, max_scroll, text, under);
         }
         if self.riruka.is_some() {
             let draw = crate::games::riruka::settings::Draw {
@@ -597,8 +606,9 @@ impl Menus {
         let src_top = (view.0 - cy + s.scroll).max(0) as u32;
         let dst_top = src_top as i32 + cy - s.scroll;
         let h = (view.1 - dst_top).max(0) as u32;
-        canvas.draw_part(&cover, (0, src_top, cover.width, h), 0, dst_top, false, 255);
-        if s.page == Page::System {
+        let x = if self.kimaten2 { K2_COVER_X } else { 0 };
+        canvas.draw_part(&cover, (0, src_top, cover.width, h), x, dst_top, false, 255);
+        if s.page == Page::System && !self.kimaten2 {
             let (x, y, w, h) = sample;
             let y = y + cy - s.scroll;
             if y >= view.0 && y + h as i32 <= view.1 {
@@ -682,6 +692,63 @@ impl Menus {
         });
     }
 
+    /// きまぐれテンプテーション2's message window sample: the game screen
+    /// shows through the box under the window colour, and the sample text
+    /// types out at the text speed.
+    fn draw_k2_sample(
+        &self,
+        canvas: &mut Canvas,
+        ui: &Ui,
+        s: &SettingsScreen,
+        st: &Settings,
+        text: Option<&TextRenderer>,
+        under: Option<&Arc<Image>>,
+    ) {
+        if s.page != Page::System {
+            return;
+        }
+        let (x, y, w, h) = K2_WINDOW_SAMPLE;
+        let x = x + K2_COVER_X;
+        let view = self.view(s.page);
+        let y = y + self.cover_y(s.page) - s.scroll;
+        if y < view.0 || y + h as i32 > view.1 {
+            return;
+        }
+        match under {
+            Some(img) => canvas.draw_part(img, (x as u32, y as u32, w, h), x, y, false, 255),
+            None => canvas.fill(x, y, w, h, [0, 0, 0, 255]),
+        }
+        let c = st.window_color;
+        let rgba = [
+            (c[0] * 255.0) as u8,
+            (c[1] * 255.0) as u8,
+            (c[2] * 255.0) as u8,
+            (st.window_opacity * 255.0) as u8,
+        ];
+        canvas.fill(x, y, w, h, rgba);
+        let Some(tr) = text else {
+            return;
+        };
+        const SAMPLE: &str = "メッセージサンプル";
+        let n = SAMPLE.chars().count() as u64;
+        let per = st.char_ms().max(1);
+        let cycle = n * per + 1000;
+        let shown = ((ui.clock - s.opened) % cycle / per).min(n) as usize;
+        let line: String = SAMPLE.chars().take(shown).collect();
+        let size = 28.0;
+        let (dx, dy) = K2_SAMPLE_TEXT;
+        tr.with_wide_advance(30.0 / size, |tr| {
+            let (x, y) = ((x + dx) as f32, (y + dy) as f32);
+            tr.draw_outlined(canvas, &line, x, y, size, [255; 4], [0, 0, 0, 255])
+        });
+    }
+
+    /// Value of one of the settings screen's sliders for a pointer at `x`.
+    pub fn slider_value(&self, page: Page, a: &Area, x: i32) -> f32 {
+        let knob = self.kimaten2 && page == Page::System;
+        slider_value(a, x, if knob { K2_KNOB_INSET } else { 10 })
+    }
+
     /// Voice groups of the sound page: nine in きまぐれテンプテーション2.
     pub fn voice_groups(&self) -> usize {
         match self.kimaten2 {
@@ -702,6 +769,7 @@ impl Menus {
         data: &SystemData,
         max_scroll: i32,
         text: Option<&TextRenderer>,
+        under: Option<&Arc<Image>>,
     ) -> Result<()> {
         let st = &data.settings;
         let bg = match s.page {
@@ -710,6 +778,7 @@ impl Menus {
         };
         canvas.draw(&assets.image(bg)?, 0, 0, false);
         self.draw_cover(canvas, assets, s, st, K2_WINDOW_SAMPLE)?;
+        self.draw_k2_sample(canvas, ui, s, st, text, under);
         let sheet = assets.image("systemsound_p.akb")?;
         for a in self.settings_areas(s.page) {
             let Some(a) = self.on_screen(a, s.page, s.scroll) else {
@@ -802,7 +871,8 @@ impl Menus {
                 x: K2_KNOB.x + K2_KNOB.w * column,
                 ..K2_KNOB
             };
-            let x = a.left + 10 + (v.clamp(0.0, 1.0) * (a.width() as f32 - 20.0)) as i32;
+            let travel = a.width() as i32 - 2 * K2_KNOB_INSET;
+            let x = a.left + K2_KNOB_INSET + (v.clamp(0.0, 1.0) * travel as f32) as i32;
             let y = a.top + (a.height() as i32 - knob.h as i32) / 2;
             let r = state(false).min(2);
             canvas.draw_part(sheet, knob.part(r), x - knob.w as i32 / 2, y, false, 255);

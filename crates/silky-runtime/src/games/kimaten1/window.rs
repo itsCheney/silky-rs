@@ -33,6 +33,9 @@ pub const TEXTURE: (u32, u32, u32, u32) = (0, 220, 1280, 220);
 /// the window top (measured under Wine: kana rows 582..602 at the top).
 pub const TEXT_LEFT: f32 = 280.0;
 pub const TEXT_BASELINE: f32 = 602.0;
+/// How far the speaker name's baseline is above the first line's (the name's
+/// rows were 538..557 under Wine).
+pub const NAME_RISE: f32 = 46.0;
 /// Pen advance of a full-width character, the line pitch and the box width.
 pub const TEXT_CELL: f32 = 28.0;
 pub const TEXT_LINE: f32 = 36.0;
