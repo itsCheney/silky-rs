@@ -359,6 +359,9 @@ pub struct Play {
     /// Text of the next message (Japanese builds put it in the script and
     /// pass it to `BackLog.3` before `MesWnd.3` shows it).
     pub(crate) pending_text: Option<String>,
+    /// シンソウノイズ: a line shown over the whole screen, which goes into
+    /// the backlog without being a message.
+    pub(crate) narration_log: Option<String>,
     /// 景の海のアペイリア: cell size and line distance it was given with.
     pub(crate) pending_cell: Option<(i32, i32)>,
     /// Script of the current message, for its read key (the text is shown

@@ -573,6 +573,28 @@ impl Session {
         }
     }
 
+    /// Adds a line that is not a message to the backlog. A jump back to it
+    /// goes to the message before it, from where it plays again.
+    pub(crate) fn log_narration(&mut self, text: String) {
+        if self.log.len() >= LOG_MAX {
+            self.log.remove(0);
+        }
+        self.logged += 1;
+        let state = match self.log.last() {
+            Some(before) => before.state.clone(),
+            None => self.rt.save_state(&self.vm),
+        };
+        self.log.push(LogEntry {
+            speaker: None,
+            speaker_name: None,
+            speaker_hero: false,
+            text,
+            voice: self.rt.play.voice.clone(),
+            state,
+            marked: false,
+        });
+    }
+
     /// Loads a save and shows its message.
     pub fn load(&mut self, slot: &str) -> Result<()> {
         let Some(saves) = &self.saves else {
@@ -733,6 +755,9 @@ impl Session {
             } else {
                 self.vm.run(&mut self.rt, STEP_BUDGET).map_err(vm_error)?
             };
+            if let Some(text) = self.rt.play.narration_log.take() {
+                self.log_narration(text);
+            }
             // 背徳と欲望の間で: a recording that has just ended is written
             // before anything can drop it.
             self.sync_haitoku_rec();

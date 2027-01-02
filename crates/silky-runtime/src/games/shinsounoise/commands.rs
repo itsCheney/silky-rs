@@ -337,6 +337,7 @@ impl Runtime {
                 0..=2 => self.scene.shinsou_narration = None,
                 3 => {
                     if let Some(text) = self.play.pending_text.take() {
+                        self.play.narration_log = Some(text.clone());
                         self.scene.shinsou_narration = Some((text, vm.var_g(51).int()));
                         self.handled += 1;
                         return Some(Ok(self.transition(c.int(2), None)));
@@ -951,6 +952,11 @@ mod tests {
             Some(("narration".into(), 318))
         );
         assert!(s.rt.play.pending_text.is_none());
+        // It goes into the backlog.
+        let line = s.rt.play.narration_log.take().expect("logged");
+        s.log_narration(line);
+        let entry = s.log.last().unwrap();
+        assert_eq!((entry.text.as_str(), entry.speaker), ("narration", None));
         // It is drawn where the library put it, and centred.
         if let Ok(font) = std::fs::read("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") {
             let tr = crate::text::TextRenderer::new(&[font]).unwrap();
