@@ -122,6 +122,11 @@ impl Records {
         self.list.iter().any(Option::is_some)
     }
 
+    /// Marks the row of a game that records its last manual save itself.
+    pub(crate) fn set_newest_manual(&mut self, i: Option<usize>) {
+        self.newest_manual = i.filter(|&i| self.get(i).is_some());
+    }
+
     /// The list opens at the newest manual save.
     pub fn newest_manual(&self) -> Option<usize> {
         self.newest_manual

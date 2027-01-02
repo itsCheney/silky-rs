@@ -12,15 +12,37 @@ use crate::text::TextRenderer;
 use crate::ui::{Button, Ui};
 
 const SHADE: [u8; 4] = [0, 0, 0, 127];
-const BOX: (u32, u32) = (418, 242);
-const BOX_AT: (i32, i32) = (427, 247);
-/// The questions: two columns from here.
-const QUESTION: (u32, u32, u32, u32) = (180, 242, 348, 32);
-const QUESTION_X: i32 = 462;
+/// What differs between the games whose boxes are drawn alike.
+pub(crate) struct Look {
+    /// Size of a box; the note's is right of the other on the sheet.
+    pub size: (u32, u32),
+    pub at: (i32, i32),
+    /// The questions: two columns from here.
+    pub question: (u32, u32, u32, u32),
+    pub question_x: i32,
+    /// The states of the buttons are below each other from here.
+    pub states: u32,
+    pub field: [u8; 4],
+    /// The clear button is drawn this far right of its area.
+    pub clear_dx: i32,
+    /// Place of a question among the strips of the sheet.
+    pub cell: fn(usize) -> Option<u32>,
+}
+
+pub(crate) const LOOK: Look = Look {
+    size: (418, 242),
+    at: (427, 247),
+    question: (180, 242, 348, 32),
+    question_x: 462,
+    states: 242,
+    field: [0x24, 0x24, 0x24, 0xff],
+    clear_dx: 1,
+    cell: question_cell,
+};
+
 const QUESTION_Y: i32 = 341;
 const NOTE_QUESTION_Y: i32 = 301;
 const FIELD: (i32, i32, u32, u32) = (472, 342, 300, 30);
-const FIELD_COLOUR: [u8; 4] = [0x24, 0x24, 0x24, 0xff];
 /// The memo's text: left, top of its line, size, a half-width letter's
 /// width and the baseline below the top.
 const TEXT_AT: (i32, i32) = (474, 345);
@@ -31,8 +53,6 @@ const CARET: (u32, u32) = (2, 24);
 /// The caret is not drawn after this much.
 const CARET_BYTES: usize = 20;
 const COMPOSE: [u8; 4] = [0x88, 0xcc, 0xff, 0xff];
-/// The states of the buttons are below each other from here.
-const STATES: u32 = 242;
 const YES_NO: (u32, u32) = (71, 28);
 const CHECK: (u32, u32, u32) = (142, 18, 20);
 const CLEAR: (u32, u32) = (160, 20);
@@ -60,23 +80,24 @@ pub(crate) fn draw(
     d: &Dialog,
     areas: &[Area],
     text: Option<&TextRenderer>,
+    look: &Look,
 ) {
     canvas.fill(0, 0, canvas.width, canvas.height, SHADE);
-    let (w, h) = BOX;
+    let (w, h) = look.size;
     let left = if d.commenting { w } else { 0 };
-    cell(canvas, sheet, (left, 0, w, h), BOX_AT.0, BOX_AT.1);
-    if let Some(k) = question_cell(d.action.question()) {
-        let (x, y, w, h) = QUESTION;
+    cell(canvas, sheet, (left, 0, w, h), look.at.0, look.at.1);
+    if let Some(k) = (look.cell)(d.action.question()) {
+        let (x, y, w, h) = look.question;
         let src = (x + w * (k % 2), y + h * (k / 2), w, h);
         let top = match d.commenting {
             true => NOTE_QUESTION_Y,
             false => QUESTION_Y,
         };
-        cell(canvas, sheet, src, QUESTION_X, top);
+        cell(canvas, sheet, src, look.question_x, top);
     }
     if d.commenting {
         let (x, y, w, h) = FIELD;
-        canvas.fill(x, y, w, h, FIELD_COLOUR);
+        canvas.fill(x, y, w, h, look.field);
         let (x, y) = TEXT_AT;
         let used = width(&d.comment);
         let end = x + BYTE_PX * used as i32;
@@ -96,17 +117,21 @@ pub(crate) fn draw(
     for a in areas {
         let st = (ui.state(Button::Dialog(a.id), true, false) as u32).min(2);
         let src = match a.id {
-            dialog_ids::YES => (0, STATES + YES_NO.1 * st, YES_NO.0, YES_NO.1),
-            dialog_ids::NO => (YES_NO.0, STATES + YES_NO.1 * st, YES_NO.0, YES_NO.1),
+            dialog_ids::YES => (0, look.states + YES_NO.1 * st, YES_NO.0, YES_NO.1),
+            dialog_ids::NO => (YES_NO.0, look.states + YES_NO.1 * st, YES_NO.0, YES_NO.1),
             dialog_ids::DONT_ASK => {
                 let st = if d.dont_ask { 3 } else { st };
-                (CHECK.0, STATES + CHECK.2 * st, CHECK.1, CHECK.2)
+                (CHECK.0, look.states + CHECK.2 * st, CHECK.1, CHECK.2)
             }
-            dialog_ids::CLEAR if d.commenting => (CLEAR.0, STATES + CLEAR.1 * st, CLEAR.1, CLEAR.1),
+            dialog_ids::CLEAR if d.commenting => {
+                (CLEAR.0, look.states + CLEAR.1 * st, CLEAR.1, CLEAR.1)
+            }
             _ => continue,
         };
-        // The clear button is drawn a pixel right of its area.
-        let right = i32::from(a.id == dialog_ids::CLEAR);
+        let right = match a.id {
+            dialog_ids::CLEAR => look.clear_dx,
+            _ => 0,
+        };
         cell(canvas, sheet, src, a.left + right, a.top);
     }
 }

@@ -287,6 +287,8 @@ impl Runtime {
             989 => return self.shinsou_dim(c),
             // Chapter eyecatch (`Game.990`).
             990 => {
+                // The eyecatch auto saves, skipped over or not.
+                self.play.auto_save = true;
                 if !self.scene_skip() {
                     return self.wait_for(super::Pause::Eyecatch(c.sub));
                 }

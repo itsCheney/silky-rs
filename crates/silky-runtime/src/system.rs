@@ -282,7 +282,12 @@ pub struct SystemData {
     /// きまぐれテンプテーション: the slot of the latest save, made by the
     /// player or the quick save (not the auto save); the title's continue
     /// loads it. Deleting that slot clears it.
+    /// シンソウノイズ keeps the same record for its title's quick load;
+    /// empty once that save is deleted.
     pub latest_save: Option<String>,
+    /// シンソウノイズ: the slot of the last manual save, whose row the
+    /// list marks; empty once it is deleted.
+    pub latest_manual: Option<String>,
 }
 
 /// First byte variable kept outside a game (きまぐれテンプテーション2).

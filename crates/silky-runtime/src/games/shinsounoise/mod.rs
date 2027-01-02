@@ -15,6 +15,7 @@ pub mod reasoning_data;
 pub mod session;
 pub mod sketch;
 pub mod staff;
+pub mod system;
 pub mod title;
 pub mod window;
 
@@ -48,6 +49,8 @@ pub enum Pause {
 pub enum Screen {
     /// The settings screen (config and sound pages).
     Config(config::Config),
+    /// The save and load pages.
+    SaveLoad(system::SaveLoad),
     /// The extras screens (CG, scenes, music, ending list).
     Omake(omake::Omake),
     /// The phone call-log picker (`Game.113`).
@@ -74,7 +77,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     after_load,
     layout: load_layout,
     star_thumbs: false,
-    savenote: false,
+    savenote: true,
     screens: crate::games::ScreensLook::Common,
     nothing_to_do: commands::nothing_to_do,
 };

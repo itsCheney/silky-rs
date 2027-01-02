@@ -358,6 +358,7 @@ impl Session {
         self.settings_changed(old);
         self.rt.system_changed = false;
         self.k1_saves_set();
+        self.shinsou_sync_saves();
         self.kanoseka_window_sync();
         self.shinsou_window_sync();
         self.haitoku_window_sync();
@@ -470,8 +471,10 @@ impl Session {
             Some(t) => Some(t.clone()),
             None => self.scene_thumb().ok(),
         };
-        let keeps_quick =
-            self.layout.is_kimaten1() || self.is_nanairo() || self.ap_system.is_some();
+        let keeps_quick = self.layout.is_kimaten1()
+            || self.is_nanairo()
+            || self.is_shinsou()
+            || self.ap_system.is_some();
         if slot == save::QUICK && keeps_quick {
             saves.push_quick();
         }
@@ -480,6 +483,7 @@ impl Session {
         self.k1_saved(slot);
         self.ui.has_saves = true;
         self.ui.has_quick |= slot == save::QUICK;
+        self.shinsou_saved(slot);
         Ok(())
     }
 
@@ -490,7 +494,7 @@ impl Session {
         // with the bar and the window as they show.
         // The family's saves made from the game show all of the screen; those
         // made after another page only the picture.
-        let family = self.ap_system.is_some() && !self.layout.is_kimaten1();
+        let family = self.is_shinsou() || (self.ap_system.is_some() && !self.layout.is_kimaten1());
         let canvas = if self.k1_selection_up() || (family && self.play.screen.is_none()) {
             // Without the pointer's button, so no tooltip is in the picture.
             let hover = self.ui.hover.take();
@@ -504,6 +508,7 @@ impl Session {
         };
         let canvas = canvas.rasterize();
         let size = match (&self.douk_system, &self.ap_system) {
+            _ if self.is_shinsou() => crate::games::shinsounoise::system::THUMB,
             (Some(_), _) => crate::games::doukyuusei::system::THUMB,
             (_, Some(s)) => s.tables.thumb(),
             _ => save::THUMB_SIZE,
@@ -532,10 +537,14 @@ impl Session {
         };
         let state = entry.state.clone();
         let thumb = self.scene_thumb().ok();
-        if saves
-            .write(&saves.next_auto_slot(), state, thumb.as_ref())
-            .is_ok()
-        {
+        // シンソウノイズ keeps its auto saves newest first.
+        let slot = if self.is_shinsou() {
+            saves.push_auto();
+            "auto01".to_string()
+        } else {
+            saves.next_auto_slot()
+        };
+        if saves.write(&slot, state, thumb.as_ref()).is_ok() {
             self.keep_cover(&saves);
             self.ui.has_saves = true;
         }
@@ -667,6 +676,7 @@ impl Session {
             clock: self.ui.clock,
             ..Ui::default()
         };
+        self.shinsou_sync_saves();
         // New notices are timed from now, not from 0.
         self.rt.play.k1_notices.advance(self.ui.clock);
         self.k1_take_kept();
@@ -723,8 +733,10 @@ impl Session {
                                 marked: false,
                             });
                         }
+                        // シンソウノイズ's auto save points do not read the
+                        // setting.
                         if std::mem::take(&mut self.rt.play.auto_save)
-                            && self.rt.system.settings.auto_save_at_choices
+                            && (self.rt.system.settings.auto_save_at_choices || self.is_shinsou())
                         {
                             self.auto_save();
                         }
@@ -828,6 +840,7 @@ impl Session {
                     Some(Pause::Choice) => {
                         if self.rt.system.settings.auto_save_at_choices
                             && !self.nanairo_no_auto_save_at_choice()
+                            && !self.is_shinsou()
                         {
                             self.auto_save();
                         }
@@ -1339,13 +1352,21 @@ impl Session {
         self.wants_text() && self.rt.config.language != Language::English
     }
 
+    /// Bytes a save memo takes in the games whose note is a family's.
+    fn memo_bytes(&self) -> Option<usize> {
+        if self.is_shinsou() {
+            return Some(crate::games::shinsounoise::system::MEMO_BYTES);
+        }
+        self.ap_system.as_ref().map(|s| s.tables.memo_bytes())
+    }
+
     /// Typed or committed text (an input method's result); Backspace
     /// comes as `\u{8}`. In the save dialog English takes digits, `@` and
     /// letters to 20 columns, Chinese anything to 40.
     pub fn text_input(&mut self, text: &str) {
         use crate::games::doukyuusei::savenote;
         let english = self.rt.config.language == Language::English;
-        let family = self.ap_system.as_ref().map(|s| s.tables.memo_bytes());
+        let family = self.memo_bytes();
         if let Some(d) = self.play.dialog.as_mut().filter(|d| d.commenting) {
             d.preedit.clear();
             if let Some(max) = family {
@@ -1401,7 +1422,7 @@ impl Session {
     /// goes in as the program does.
     pub fn paste(&mut self, text: &str) {
         use crate::games::doukyuusei::savenote;
-        let family = self.ap_system.as_ref().map(|s| s.tables.memo_bytes());
+        let family = self.memo_bytes();
         if let Some(d) = self.play.dialog.as_mut().filter(|d| d.commenting) {
             if let Some(max) = family {
                 // Pasted text goes to the end, like typed text.
@@ -2176,6 +2197,9 @@ impl Session {
     /// Keypad 0: a cancel on a dialog or notice of 同級生 Remake, as
     /// Escape and Delete are; nothing else.
     pub fn numpad0(&mut self) -> Result<()> {
+        if self.shinsou_cancel_key_up() {
+            return self.secondary_click();
+        }
         // Butterfly Seeker's tutorial: a cancel key, as Escape is.
         if self.rt.tutorial_up() {
             return self.secondary_click();
@@ -2377,6 +2401,9 @@ impl Session {
     }
 
     pub fn delete_key(&mut self) -> Result<()> {
+        if self.shinsou_cancel_key_up() {
+            return self.secondary_click();
+        }
         // Butterfly Seeker's tutorial: a cancel key, as Escape is.
         if self.rt.tutorial_up() {
             return self.secondary_click();
@@ -2659,6 +2686,9 @@ impl Session {
                 return Ok(true);
             }
         }
+        if self.play.dialog.is_some() && self.is_shinsou() && !self.shinsou_dialog_cancel() {
+            return Ok(true);
+        }
         if self.play.dialog.take().is_some() {
             self.frame = None;
             return Ok(true);
@@ -2938,6 +2968,9 @@ impl Session {
         if let Some(to) = self.kano_title_arrow(key) {
             return Ok(to);
         }
+        if let Some(to) = self.shinsou_system_arrow(key) {
+            return Ok(to);
+        }
         if let Some(to) = self.shinsou_title_arrow(key) {
             return Ok(to);
         }
@@ -3170,6 +3203,10 @@ impl Session {
             self.open_haitoku_save_load(mode);
             return;
         }
+        if self.is_shinsou() {
+            self.open_shinsou_save_load(mode);
+            return;
+        }
         if self.douk_system.is_some()
             && self.open_after_fade(crate::games::doukyuusei::menu::Next::Save {
                 load: mode == Mode::Load,
@@ -3330,6 +3367,7 @@ impl Session {
     pub(crate) fn can_save_here(&self) -> bool {
         let at_menu = self.state == State::Choice
             && (self.douk_system.is_some()
+                || (self.is_shinsou() && !self.ui.choices.is_empty() && !self.log.is_empty())
                 || self.is_nanairo()
                 || self.bs_deduction_up()
                 || (self.layout.is_kimaten1()
@@ -3472,6 +3510,10 @@ impl Session {
             Some(Screen::Game(_)) => self.game_screen_closing(),
             _ => {}
         }
+        if self.shinsou_save_load_up() {
+            self.close_shinsou_save_load(None);
+            return;
+        }
         // The family's pages slide out and fade first.
         if self.family_menu_up() {
             self.family_close();
@@ -3512,6 +3554,7 @@ impl Session {
         if let Some(s) = &self.saves {
             (self.ui.has_saves, self.ui.has_quick) = save_flags(s);
         }
+        self.shinsou_sync_saves();
     }
 
     /// Asks before doing something, unless the player said not to ask.
@@ -3530,7 +3573,7 @@ impl Session {
             _ => false,
         };
         let douk = self.douk_system.is_some();
-        let commenting = (douk || self.ap_system.is_some())
+        let commenting = (douk || self.is_shinsou() || self.ap_system.is_some())
             && matches!(action, Action::Save(_) | Action::SaveNew(_));
         // Overwriting starts with the old comment.
         let comment = match (&action, &self.saves) {
@@ -3541,6 +3584,8 @@ impl Session {
         };
         let fade = if douk {
             crate::games::doukyuusei::menu::slide_passes(self.douk_effect_scale())
+        } else if self.is_shinsou() {
+            crate::games::shinsounoise::system::PASSES as u32
         } else {
             0
         };
@@ -3561,8 +3606,11 @@ impl Session {
         Ok(())
     }
 
-    fn press_dialog(&mut self, id: i32) -> Result<()> {
+    pub(crate) fn press_dialog(&mut self, id: i32) -> Result<()> {
         self.frame = None;
+        if self.is_shinsou() && !self.shinsou_dialog_press(id) {
+            return Ok(());
+        }
         // 同級生 Remake's buttons play the click sound; the no button the
         // cancel sound.
         if self.douk_system.is_some() {
@@ -3606,6 +3654,7 @@ impl Session {
                     if matches!(
                         self.rt.assets.game().title,
                         silky_format::game::Title::Doukyuusei
+                            | silky_format::game::Title::ShinsouNoise
                             | silky_format::game::Title::Nanairo
                             | silky_format::game::Title::Kimaten1
                     ) {
@@ -3654,6 +3703,7 @@ impl Session {
                     saves.delete(&slot)?;
                 }
                 self.k1_save_deleted(Some(&slot));
+                self.shinsou_save_deleted(Some(&slot));
                 self.refresh_screen();
             }
             Action::DeleteAll => {
@@ -3661,6 +3711,7 @@ impl Session {
                     saves.delete_all()?;
                 }
                 self.k1_save_deleted(None);
+                self.shinsou_save_deleted(None);
                 self.refresh_screen();
             }
             Action::Jump(i) => {
@@ -4188,6 +4239,10 @@ impl Session {
                 }
                 title::SETTINGS => self.open_settings(),
                 title::CONTINUE if self.ui.kano.is_some() => self.load(save::QUICK)?,
+                // シンソウノイズ's second button opens the load page and
+                // its third loads the last save.
+                title::CONTINUE if self.is_shinsou() => self.open_save_load(Mode::Load),
+                title::QUICK_LOAD if self.is_shinsou() => self.shinsou_load_last()?,
                 title::CONTINUE => self.load_latest()?,
                 title::LOAD => self.open_save_load(Mode::Load),
                 title::QUICK_LOAD => self.load(save::QUICK)?,
@@ -4451,8 +4506,14 @@ impl Session {
                     self.base = None;
                 }
                 bar::TITLE => self.ask(Action::Title)?,
-                bar::QUICK_SAVE => self.save(save::QUICK)?,
-                bar::QUICK_LOAD => self.load(save::QUICK)?,
+                bar::QUICK_SAVE => {
+                    self.shinsou_bar_sound(bar::QUICK_SAVE);
+                    self.save(save::QUICK)?
+                }
+                bar::QUICK_LOAD => {
+                    self.shinsou_bar_sound(bar::QUICK_LOAD);
+                    self.load(save::QUICK)?
+                }
                 bar::SAVE => self.room_system(room::Sys::Save),
                 bar::LOAD => self.room_system(room::Sys::Load),
                 bar::BACKLOG => self.room_system(room::Sys::Backlog),
@@ -4661,7 +4722,7 @@ impl Session {
                 self.frame = None;
             }
         }
-        if self.layout.is_fuyukuru() || self.layout.has_ring() {
+        if self.layout.is_fuyukuru() || self.layout.has_ring() || self.is_shinsou() {
             self.ui.no_quick = !self.ui.has_quick;
         }
         if self.layout.is_kimaten2() {

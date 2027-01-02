@@ -747,12 +747,42 @@ fn system_state(id: i32, bar: &Bar) -> u32 {
 }
 
 fn draw_bar(canvas: &mut Canvas, assets: &mut Assets, bar: &Bar) -> crate::Result<()> {
-    // The strip along the bottom.
+    let areas = area_file(
+        assets,
+        match bar.page {
+            Page::Config => "config00.area",
+            Page::Sound => "config01.area",
+        },
+    );
+    let strip = Strip {
+        areas: &areas,
+        top: None,
+        text: bar.text,
+        help: bar.help,
+    };
+    draw_strip(canvas, assets, &strip, |id| system_state(id, bar))
+}
+
+/// The strip along the bottom of the settings, save and load pages.
+pub(crate) struct Strip<'a> {
+    pub areas: &'a [Area],
+    /// Top of the buttons while they slide; `None` at their areas.
+    pub top: Option<i32>,
+    pub text: Option<&'a TextRenderer>,
+    pub help: Option<&'a str>,
+}
+
+/// Draws the strip; `state` is the sheet row of a button.
+pub(crate) fn draw_strip(
+    canvas: &mut Canvas,
+    assets: &mut Assets,
+    strip: &Strip,
+    state: impl Fn(i32) -> u32,
+) -> crate::Result<()> {
     canvas.fill(0, 670, WIDTH, 3, [255, 255, 255, 255]);
     canvas.fill(0, 673, WIDTH, 1, [51, 51, 51, 255]);
     canvas.fill(0, 674, WIDTH, 46, [0, 0, 0, 255]);
     let buttons = assets.image("system_button.akb")?;
-    let parts = assets.image("config_p.akb")?;
     // Column of each system button in `system_button.akb`.
     const ICONS: [(i32, u32); 8] = [
         (ids::CONFIG_TAB, 0),
@@ -764,39 +794,22 @@ fn draw_bar(canvas: &mut Canvas, assets: &mut Assets, bar: &Bar) -> crate::Resul
         (ids::BACK, 6),
         (ids::QUIT, 7),
     ];
-    let areas = area_file(
-        assets,
-        match bar.page {
-            Page::Config => "config00.area",
-            Page::Sound => "config01.area",
-        },
-    );
+    let find = |id| strip.areas.iter().find(|a| a.id == id);
     for &(id, col) in &ICONS {
-        let Some(a) = areas.iter().find(|a| a.id == id) else {
+        let Some(a) = find(id) else {
             continue;
         };
-        let state = system_state(id, bar);
-        cell(
-            canvas,
-            &buttons,
-            (55 * col, 48 * state, 55, 48),
-            a.left,
-            a.top,
-        );
+        let part = (55 * col, 48 * state(id), 55, 48);
+        cell(canvas, &buttons, part, a.left, strip.top.unwrap_or(a.top));
     }
-    if let Some(a) = areas.iter().find(|a| a.id == ids::RESET) {
-        let state = system_state(ids::RESET, bar);
-        cell(
-            canvas,
-            &parts,
-            (275, 70 + 48 * state, 55, 48),
-            a.left,
-            a.top,
-        );
+    if let Some(a) = find(ids::RESET) {
+        let parts = assets.image("config_p.akb")?;
+        let part = (275, 70 + 48 * state(ids::RESET), 55, 48);
+        cell(canvas, &parts, part, a.left, strip.top.unwrap_or(a.top));
     }
     // "Information" and its rule.
     cell(canvas, &buttons, (0, 192, 512, 24), 360, 683);
-    if let (Some(tr), Some(line)) = (bar.text, bar.help) {
+    if let (Some(tr), Some(line)) = (strip.text, strip.help) {
         // One cell of 15.6 pixels a character, as the original letters it:
         // the ink runs from x = 443 to 756 and rows 685 to 697.
         tr.with_fixed_cells(1.0, |tr| {

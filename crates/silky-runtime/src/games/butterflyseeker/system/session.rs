@@ -117,6 +117,8 @@ impl Session {
             view: view(m),
             records: &m.records,
             button_y: super::button_y(slide),
+            look: &saveload::LOOK,
+            enabled: family_save::enabled,
         };
         match (m.page, &scene) {
             (Page::Config, Some(scene)) => {

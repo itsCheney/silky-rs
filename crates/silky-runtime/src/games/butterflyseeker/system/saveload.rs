@@ -41,8 +41,7 @@ const TIME_X: i32 = 296;
 const STAMP_Y: i32 = 35;
 /// The memo's black field.
 const MEMO: (i32, i32, u32, u32) = (203, 70, 304, 34);
-/// The memo's text: left and baseline in the field, and its size.
-const MEMO_AT: (i32, i32) = (3, 26);
+/// Size of the memo's text.
 const MEMO_SIZE: f32 = 30.0;
 /// The quick and auto boxes: columns on the sheet, the rows of a filled
 /// and of an empty one, and places on screen.
@@ -54,10 +53,9 @@ const BOX_THUMB: (i32, i32) = (4, 4);
 const BOX_DATE: (i32, i32) = (213, 87);
 const BOX_TIME: (i32, i32) = (294, 87);
 const JUMP: (u32, u32, u32, u32) = (764, 618, 36, 32);
-const ARROW: (u32, u32, u32) = (1220, 584, 32);
-/// The scroll thumb: sheet column, width and the pixels per row; its row
-/// on the sheet, height and top differ between the two pages.
-const TRACK_THUMB: (u32, u32) = (1284, 32);
+const ARROW_SIZE: u32 = 32;
+/// Width of the scroll thumb; its height differs between the two pages.
+const TRACK_W: u32 = 32;
 const THUMB_X: i32 = 1207;
 const THUMB_TOP: i32 = 196;
 const STEP: i32 = 7;
@@ -67,11 +65,29 @@ const WHITE: [u8; 4] = [255, 255, 255, 255];
 const ORANGE: [u8; 4] = [255, 132, 0, 255];
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 
-/// Row on the sheet and height of the scroll thumb.
-fn thumb_part(saving: bool) -> (u32, i32) {
+/// What differs on this page between the games drawn alike: places of the
+/// arrows and the scroll thumb on the sheet, and of the memo's text.
+pub(crate) struct Look {
+    pub arrow: (u32, u32),
+    pub thumb_x: u32,
+    /// Rows of the thumb on the save and the load page.
+    pub thumb_rows: [u32; 2],
+    /// The memo's text: left and baseline in the field.
+    pub memo_at: (i32, i32),
+}
+
+pub(crate) const LOOK: Look = Look {
+    arrow: (1220, 584),
+    thumb_x: 1284,
+    thumb_rows: [584, 694],
+    memo_at: (3, 26),
+};
+
+/// Height of the scroll thumb.
+fn thumb_height(saving: bool) -> i32 {
     match saving {
-        true => (584, 110),
-        false => (694, 40),
+        true => 110,
+        false => 40,
     }
 }
 
@@ -82,7 +98,7 @@ fn thumb_top(top: usize) -> i32 {
 /// How far a pointer that takes the thumb is from its middle; 0 off the
 /// thumb, which then comes to the pointer.
 pub fn grip(v: View, y: i32) -> i32 {
-    let (top, (_, h)) = (thumb_top(v.top), thumb_part(v.saving));
+    let (top, h) = (thumb_top(v.top), thumb_height(v.saving));
     match (top..top + h).contains(&y) {
         true => y - top - h / 2,
         false => 0,
@@ -91,7 +107,7 @@ pub fn grip(v: View, y: i32) -> i32 {
 
 /// The first row for a thumb whose middle is held at `y`.
 pub fn top_at(v: View, y: i32) -> usize {
-    let (_, h) = thumb_part(v.saving);
+    let h = thumb_height(v.saving);
     ((y - THUMB_TOP - h / 2).max(0) / STEP).min(max_top(v.grid, v.saving) as i32) as usize
 }
 
@@ -125,6 +141,9 @@ pub(crate) struct Draw<'a> {
     pub records: &'a Records,
     /// Top of the buttons of the strip, which move as the page opens.
     pub button_y: i32,
+    pub look: &'a Look,
+    /// Whether a control does anything.
+    pub enabled: fn(View, &Records, i32) -> bool,
 }
 
 /// The page over `system_base`; the two buttons it has in the strip are
@@ -149,7 +168,7 @@ pub(crate) fn draw(
         if id >= menu_ids::CONFIG {
             continue;
         }
-        let on = family::enabled(v, d.records, id);
+        let on = (d.enabled)(v, d.records, id);
         let state = match on {
             true => button_row(d.ui, id, true, false).min(2),
             false => 3,
@@ -190,14 +209,14 @@ pub(crate) fn draw(
             }
             ids::UP | ids::DOWN => {
                 let k = (id - ids::UP) as u32;
-                let (sx, sy, size) = ARROW;
+                let ((sx, sy), size) = (d.look.arrow, ARROW_SIZE);
                 let src = (sx + size * k, sy + size * state, size, size);
                 place(canvas, src, a.left, a.top);
             }
             ids::TRACK => {
-                let (y, h) = thumb_part(v.saving);
-                let (x, w) = TRACK_THUMB;
-                let src = (x + w * state.min(2), y, w, h as u32);
+                let y = d.look.thumb_rows[usize::from(!v.saving)];
+                let (x, w) = (d.look.thumb_x, TRACK_W);
+                let src = (x + w * state.min(2), y, w, thumb_height(v.saving) as u32);
                 place(canvas, src, THUMB_X, thumb_top(v.top));
             }
             _ => {}
@@ -249,7 +268,7 @@ fn row(
     canvas.fill(x + mx, y + my, mw, mh, BLACK);
     if let Some(tr) = text {
         let line = family::memo_text(i, record);
-        let at = (x + mx + MEMO_AT.0, y + my + MEMO_AT.1);
+        let at = (x + mx + d.look.memo_at.0, y + my + d.look.memo_at.1);
         let colour = if newest { ORANGE } else { WHITE };
         let at = (at.0 as f32, at.1 as f32);
         letters(tr, canvas, &line, at, MEMO_SIZE, colour);
@@ -268,7 +287,7 @@ pub(crate) fn draw_buttons(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>) {
             ids::DELETE_ALL => 1,
             _ => continue,
         };
-        let on = family::enabled(d.view, d.records, a.id);
+        let on = (d.enabled)(d.view, d.records, a.id);
         let chosen = k == 0 && d.view.delete_mode;
         let r = match d.ui.state(Button::Screen(a.id), on, chosen) {
             State::Disabled => 3,

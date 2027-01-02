@@ -682,6 +682,8 @@ pub struct Screens {
     douk: bool,
     /// 景の海のアペイリア: its own dialog.
     apeiria: bool,
+    /// シンソウノイズ: its own dialog.
+    shinsou: bool,
     /// なないろリンカネーション: its own dialog.
     nanairo: bool,
     /// リルカは幾重に夜を彩る: its own save rows and tabs.
@@ -737,8 +739,10 @@ impl Screens {
                 }
             }
         }
+        let shinsou = assets.game().title == silky_format::game::Title::ShinsouNoise;
         Self {
             language,
+            shinsou,
             save_load: area_file(assets, "saveload.area"),
             backlog,
             dialog: {
@@ -747,6 +751,12 @@ impl Screens {
                 // "do not show next time" check box.
                 if nanairo {
                     for a in areas.iter_mut().filter(|a| a.id == 3) {
+                        a.id = dialog_ids::DONT_ASK;
+                    }
+                }
+                // シンソウノイズ's check box has the next id.
+                if shinsou {
+                    for a in areas.iter_mut().filter(|a| a.id == 257) {
                         a.id = dialog_ids::DONT_ASK;
                     }
                 }
@@ -1398,7 +1408,7 @@ impl Screens {
     /// in the game's data, so a click there confirms.
     pub fn dialog_areas(&self, d: &Dialog) -> &[Area] {
         let riruka = self.riruka && crate::games::riruka::dialog::has_comment(&d.action);
-        if ((self.douk || self.family.is_some()) && d.commenting || riruka)
+        if ((self.douk || self.shinsou || self.family.is_some()) && d.commenting || riruka)
             && !self.savenote.is_empty()
         {
             &self.savenote
@@ -1425,9 +1435,10 @@ impl Screens {
                 Layout::Column(art) => {
                     savenote::draw(canvas, &sheet, ui, &art.dialog, d, areas, text);
                 }
-                Layout::Strip => crate::games::butterflyseeker::system::dialog::draw(
-                    canvas, &sheet, ui, d, areas, text,
-                ),
+                Layout::Strip => {
+                    use crate::games::butterflyseeker::system::dialog;
+                    dialog::draw(canvas, &sheet, ui, d, areas, text, &dialog::LOOK)
+                }
                 Layout::Bar => {
                     crate::games::kanoseka::system::dialog::draw(canvas, &sheet, ui, d, areas, text)
                 }
@@ -1435,6 +1446,12 @@ impl Screens {
                     crate::games::kimaten1::system::dialog::draw(canvas, &sheet, ui, d, areas, text)
                 }
             }
+            return Ok(());
+        }
+        if self.shinsou {
+            use crate::games::shinsounoise::system;
+            let sheet = assets.image("dialog_p.akb")?;
+            system::draw_dialog(canvas, &sheet, ui, d, self.dialog_areas(d), text);
             return Ok(());
         }
         if self.douk {
@@ -1804,6 +1821,7 @@ mod tests {
             stars: false,
             douk: true,
             apeiria: false,
+            shinsou: false,
             nanairo: false,
             riruka: false,
         };

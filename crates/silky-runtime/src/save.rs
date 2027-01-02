@@ -259,6 +259,18 @@ impl Saves {
         }
     }
 
+    /// Makes room for a new auto save at `auto01`: every auto save moves
+    /// one place down and the last one falls off.
+    pub fn push_auto(&self) {
+        let name = |n| format!("auto{n:02}");
+        let _ = self.delete(&name(self.auto_slots));
+        for n in (1..self.auto_slots).rev() {
+            let (from, to) = (name(n), name(n + 1));
+            let _ = std::fs::rename(self.path(&from), self.path(&to));
+            let _ = std::fs::rename(self.thumb_path(&from), self.thumb_path(&to));
+        }
+    }
+
     /// The next free numbered slot (`save001`, `save002`, ...).
     pub fn next_slot(&self) -> String {
         let used = self.list();

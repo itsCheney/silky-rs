@@ -257,7 +257,7 @@ impl Session {
     pub(crate) fn game_screen_drag(&mut self, x: i32, y: i32) -> bool {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_drag(x, y),
-            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_drag(x),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_drag(x, y),
             Some(ScreenOf::Haitoku) => self.haitoku_screen_drag(x, y),
             Some(ScreenOf::Nanairo) => self.nanairo_screen_drag(x),
             Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => false,
@@ -272,7 +272,7 @@ impl Session {
     pub(crate) fn game_screen_press_down(&mut self, x: i32, y: i32) {
         match self.game_screen() {
             Some(ScreenOf::Doukyuusei) => self.douk_screen_press_down(x, y),
-            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press_down(x),
+            Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_press_down(x, y),
             Some(ScreenOf::Haitoku) => self.haitoku_screen_press_down(x, y),
             Some(ScreenOf::Nanairo) => self.nanairo_screen_press_down(x, y),
             Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
@@ -346,6 +346,7 @@ impl Session {
     pub(crate) fn game_screen_refresh(&mut self) {
         self.douk_screen_refresh();
         self.haitoku_screen_refresh();
+        self.shinsou_screen_refresh();
     }
 
     pub(crate) fn game_screen_press(&mut self, id: i32, x: i32, y: i32) -> Result<()> {

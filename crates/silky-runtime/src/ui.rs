@@ -225,6 +225,9 @@ pub struct Ui {
     pub has_saves: bool,
     /// The quick save slot holds a save.
     pub has_quick: bool,
+    /// シンソウノイズ: there is a last save other than an auto save, for
+    /// the title's quick load.
+    pub shinsou_last: bool,
     /// Options of a pending selection, as shown.
     pub choices: Vec<String>,
     /// Shown status of each option (empty when none applies).
@@ -435,6 +438,7 @@ impl Ui {
             // 缶詰少女ノ終末世界: 前回の続きから is its quick load.
             Button::Title(title::CONTINUE) if self.kano.is_some() => self.has_quick,
             Button::Title(title::CONTINUE | title::LOAD) => self.has_saves,
+            Button::Title(title::QUICK_LOAD) if self.shinsou.is_some() => self.shinsou_last,
             Button::Title(title::QUICK_LOAD) => self.has_quick,
             // 同級生 Remake's menu: the flag list from the unlocked story
             // on, the map jump only where byte 7089 names a page (see

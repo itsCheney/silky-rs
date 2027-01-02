@@ -35,6 +35,7 @@ impl Session {
             cleared,
         ));
         self.ui.hover = None;
+        self.shinsou_sync_saves();
     }
 
     /// Whether this game's title menu is what takes input.
@@ -243,11 +244,13 @@ impl Session {
             Action::Save => {
                 self.close_screen();
                 self.open_save_load(Mode::Save);
+                self.shinsou_strip_stays();
                 Ok(())
             }
             Action::Load => {
                 self.close_screen();
                 self.open_save_load(Mode::Load);
+                self.shinsou_strip_stays();
                 Ok(())
             }
             Action::Log => {
@@ -389,7 +392,10 @@ impl Session {
     }
 
     /// Returns whether a held slider took the move.
-    pub(crate) fn shinsou_screen_drag(&mut self, x: i32) -> bool {
+    pub(crate) fn shinsou_screen_drag(&mut self, x: i32, y: i32) -> bool {
+        if self.shinsou_save_drag(y) {
+            return true;
+        }
         if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) =
             &self.play.screen
         {
@@ -416,6 +422,9 @@ impl Session {
     }
 
     pub(crate) fn shinsou_screen_enter(&mut self) -> Option<Result<()>> {
+        if let Some(done) = self.shinsou_system_enter() {
+            return Some(done);
+        }
         if matches!(
             self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
@@ -430,7 +439,8 @@ impl Session {
         self.shinsou_screen_take_down()
     }
 
-    pub(crate) fn shinsou_screen_press_down(&mut self, x: i32) {
+    pub(crate) fn shinsou_screen_press_down(&mut self, x: i32, y: i32) {
+        self.shinsou_save_grab(y);
         let drag = match (&mut self.play.screen, self.ui.pressed) {
             (
                 Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))),
@@ -448,6 +458,9 @@ impl Session {
 
     /// Returns whether the release ended a drag.
     pub(crate) fn shinsou_screen_release(&mut self) -> bool {
+        if self.shinsou_save_release() {
+            return true;
+        }
         let released = match &mut self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) => {
                 s.dragging.take()
@@ -481,6 +494,9 @@ impl Session {
                 self.close_shinsou_key_hit()?;
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {}
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
+                self.shinsou_save_cancel();
+            }
             _ => self.close_screen(),
         }
         Ok(())
@@ -494,6 +510,9 @@ impl Session {
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {
                 self.wheel_shinsou_reasoning(up)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
+                self.wheel_shinsou_save(up)
             }
             _ => return false,
         }
@@ -525,6 +544,9 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {
                 self.press_shinsou_reasoning(id)
             }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
+                self.press_shinsou_save(id)
+            }
             _ => Ok(()),
         }
     }
@@ -551,6 +573,9 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(s)))) => {
                 s.hit(x, y).map(Button::Screen)
             }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
+                self.shinsou_save_hit(x, y)
+            }
             _ => None,
         }
     }
@@ -565,6 +590,7 @@ impl Session {
         if changed {
             self.frame = None;
         }
+        self.tick_shinsou_save()?;
         if matches!(
             self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
@@ -619,6 +645,9 @@ impl Session {
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {
                 return self.shinsou_reasoning_frame()
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
+                return self.shinsou_save_frame()
             }
             _ => {}
         }
