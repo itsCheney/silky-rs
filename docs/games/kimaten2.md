@@ -8,7 +8,7 @@ All 64 scripts and 712 images decode. The player and `silky-run snap` run the in
 
 ## What works
 
-The layouts and most tables come from the executable and the art from the game's sheets. The action menu and map are compared with the original under Wine, as are standing models; the rest is read from the program.
+The layouts and most tables come from the executable and the art from the game's sheets. The title menu, message window, side menu, settings, save and backlog pages, action menu, map and standing models are compared with the original under Wine; the rest is read from the program.
 
 - **Interface**: title menu, message window, button bar with tooltips, side menu, selections, action menu, both maps.
 - **System screens**: backlog, save and load, settings and yes/no dialog in the game's look, with its help lines (`.HLG`) and nine voice groups. Saving also works at selections, the action menu and the map (it holds the message before them).
@@ -56,7 +56,9 @@ The script loads an `hg030100_*` model pair into slot 0; the player picks an act
 ## Not done yet
 
 - The menu's window settings, manual and version entries are not carried out, and the menu has not been tried on Windows or macOS.
-- The story commands and アンネViewer were read from the program. They have run headless, but nothing is compared with the original on screen.
+- The story commands and アンネViewer were read from the program. They have run headless, but are not compared with the original on screen.
+- The floating hexagons behind the settings screen are not drawn.
+- The backlog's letter spacing follows a screenshot from a PC; under Wine the original spaces its letters wider.
 
 ## Where things are in the executable
 
