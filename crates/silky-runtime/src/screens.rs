@@ -278,6 +278,8 @@ const K_LOG_BACK: Cells = Cells::new(540, 0, 128, 71, 72);
 const K_LOG_JUMP: Cells = Cells::new(670, 0, 64, 67, 68);
 /// Rows: empty, hover, pressed, marked.
 const K_LOG_CHECK: Cells = Cells::new(734, 0, 32, 32, 32);
+/// Rows of the backlog, measured on the original.
+const K2_LOG_PITCH: i32 = 207;
 /// The scroll area of `backlog00.area`.
 const K_LOG_TRACK: (i32, i32, i32, i32) = (1087, 68, 45, 561);
 const K_LOG_TEXT_SIZE: f32 = 18.0;
@@ -730,6 +732,23 @@ impl Screens {
         let spec = crate::games::spec(assets.game().title);
         let douk = spec.screens == ScreensLook::Doukyuusei;
         let nanairo = spec.screens == ScreensLook::Nanairo;
+        if spec.screens == ScreensLook::Kimaten2 {
+            // The file's text and jump rectangles are further apart than
+            // the rules of `logbg.akb`; the game keeps its rows on those.
+            for first in [log_ids::TEXT, log_ids::JUMP] {
+                let Some(top) = area(&backlog, first).map(|a| a.top) else {
+                    continue;
+                };
+                for a in &mut backlog {
+                    let row = a.id - first;
+                    if (1..LOG_ROWS as i32).contains(&row) {
+                        let height = a.bottom - a.top;
+                        a.top = top + row * K2_LOG_PITCH;
+                        a.bottom = a.top + height;
+                    }
+                }
+            }
+        }
         if douk {
             // 同級生 Remake's back button.
             for a in &mut backlog {
@@ -814,6 +833,8 @@ impl Screens {
         use save_ids::*;
         match id {
             SAVE_MODE => s.can_save,
+            // きまぐれテンプテーション2 has nothing to load before a save.
+            LOAD_MODE => !self.kimaten2 || any_saves,
             UP => s.scroll > 0,
             DOWN => s.scroll < s.max_scroll(),
             DELETE_ALL => any_saves,
@@ -854,9 +875,9 @@ impl Screens {
                     .draw(canvas, &sheet, state(id, s.mode == Mode::Load), a),
                 DELETE_ALL => sl.delete_all.draw(canvas, &sheet, state(id, false), a),
                 BACK => sl.back.draw(canvas, &sheet, state(id, false), a),
-                // ふゆから、くるる。 leaves out the arrows and thumb while
-                // there is nothing to scroll.
-                UP | DOWN if self.stars && s.max_scroll() == 0 => {}
+                // ふゆから、くるる。 and きまぐれテンプテーション2 leave out the
+                // arrows and thumb while there is nothing to scroll.
+                UP | DOWN if (self.stars || self.kimaten2) && s.max_scroll() == 0 => {}
                 UP => sl.arrow.draw(canvas, &sheet, state(id, false), a),
                 DOWN => sl.arrow.draw(canvas, &sheet, 4 + state(id, false), a),
                 TAB_MANUAL => {
@@ -873,8 +894,8 @@ impl Screens {
                     };
                     tab.draw(canvas, &sheet, base + st, a)
                 }
-                // ふゆから、くるる。 shows them only when loading.
-                TAB_AUTO | TAB_QUICK if self.stars && s.mode == Mode::Save => {}
+                // Both show them only when loading.
+                TAB_AUTO | TAB_QUICK if (self.stars || self.kimaten2) && s.mode == Mode::Save => {}
                 TAB_AUTO => sl
                     .tab_other
                     .draw(canvas, &sheet, state(id, s.tab == Kind::Auto), a),
@@ -1016,6 +1037,7 @@ impl Screens {
         }
         if area(&self.save_load, SCROLL).is_some() {
             match sl.gem {
+                Some(_) if self.kimaten2 && s.max_scroll() == 0 => {}
                 Some(gem) => {
                     let pressed = ui.pressed == Some(Button::Screen(SCROLL));
                     let hover = ui.hover == Some(Button::Screen(SCROLL));

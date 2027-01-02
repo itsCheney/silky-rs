@@ -1907,6 +1907,11 @@ impl Kimaten2 {
         let Some(id) = hovered else {
             return;
         };
+        // きまぐれテンプテーション2 drops the menu button's balloon while its
+        // menu is out.
+        if ui.side_menu && id == bar::MENU {
+            return;
+        }
         let menu = if ui.side_menu { &self.menu[..] } else { &[] };
         let small: &[Cell] = match ui.flash {
             Some(f) if matches!(f.button, bar::NOTEBOOK | bar::COLLECTION) => &self.action_bar,
