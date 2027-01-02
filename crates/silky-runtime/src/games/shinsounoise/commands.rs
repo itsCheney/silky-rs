@@ -32,6 +32,16 @@ mod cmd {
     pub const OMAKE: i32 = 30;
 }
 
+/// Where the character in `slot` stands, across from the middle of the
+/// screen: 0 in the middle, 1 to its left, 2 to its right.
+pub(crate) fn slot_x(slot: i32) -> f32 {
+    match slot {
+        0 => 0.0,
+        1 => -400.0,
+        _ => 400.0,
+    }
+}
+
 impl Runtime {
     /// シンソウノイズ's own `Game` commands. `None` for the others, which
     /// go on to the common set.
@@ -633,7 +643,7 @@ impl Runtime {
                 let Some(mut ch) = scene.characters.remove(&from) else {
                     return self.done();
                 };
-                let x = |slot| crate::render::slot_layout(slot).0 as i32;
+                let x = |slot| slot_x(slot) as i32;
                 let away = (x(from) - x(to) + ch.offset.0, ch.offset.1);
                 ch.offset = (0, 0);
                 scene.characters.insert(to, ch);
@@ -826,7 +836,7 @@ mod tests {
         assert_eq!(s.rt.scene.characters[&0].offset, (0, 0));
         let (slot, jolt) = &s.rt.play.jolts[0];
         assert_eq!((*slot, jolt.steps.len()), (0, 16));
-        assert_eq!(s.rt.scene.jolts[&0], (300, 0));
+        assert_eq!(s.rt.scene.jolts[&0], (400, 0));
         assert_eq!(jolt.steps.last(), Some(&(0, 0)));
         s.rt.shinsounoise_character(&Call {
             command: 13,

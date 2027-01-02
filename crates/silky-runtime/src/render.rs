@@ -1168,6 +1168,9 @@ impl Renderer {
                     b'j'
                 };
                 crate::games::butterflyseeker::figures::place(*slot, &c.body, scale, last)
+            } else if self.title == Title::ShinsouNoise {
+                let dx = crate::games::shinsounoise::commands::slot_x(*slot);
+                (dx, 300.0 - 700.0 * s)
             } else {
                 (slot_layout(*slot).0, 300.0 - 700.0 * s)
             };
