@@ -793,7 +793,19 @@ impl Screens {
             },
             family: crate::games::apeiria::system::Tables::of(assets.game().title),
             savenote: if spec.savenote {
-                area_file(assets, "savenote.area")
+                let mut areas = area_file(assets, "savenote.area");
+                // The box with なないろリンカネーション's save note: clear and
+                // check box after yes and no.
+                if nanairo {
+                    for a in &mut areas {
+                        a.id = match a.id {
+                            2 => dialog_ids::CLEAR,
+                            3 => dialog_ids::DONT_ASK,
+                            id => id,
+                        };
+                    }
+                }
+                areas
             } else {
                 Vec::new()
             },
@@ -1440,7 +1452,8 @@ impl Screens {
     /// in the game's data, so a click there confirms.
     pub fn dialog_areas(&self, d: &Dialog) -> &[Area] {
         let riruka = self.riruka && crate::games::riruka::dialog::has_comment(&d.action);
-        if ((self.douk || self.shinsou || self.family.is_some()) && d.commenting || riruka)
+        if ((self.douk || self.shinsou || self.nanairo || self.family.is_some()) && d.commenting
+            || riruka)
             && !self.savenote.is_empty()
         {
             &self.savenote
@@ -1512,9 +1525,9 @@ impl Screens {
                 canvas,
                 assets,
                 ui,
-                &d.action,
-                d.dont_ask,
-                &self.dialog,
+                d,
+                self.dialog_areas(d),
+                text,
             );
         }
         canvas.fill(0, 0, canvas.width, canvas.height, [0, 0, 0, 110]);

@@ -32,6 +32,9 @@ const RT_ACCELERATOR: u16 = 9;
 /// file: the sample and 35 lines of help, and 29 lines.
 pub const SYSTEM_HELP: usize = 35;
 pub const SOUND_HELP: usize = 29;
+/// The save and load screen's, kept after the format of its rows' times:
+/// the labels of auto and quick saves and 18 lines of help.
+pub const RECORD_HELP: usize = 20;
 
 /// Number of message window buttons with a balloon.
 pub const TIPS: usize = 13;
@@ -81,6 +84,8 @@ pub struct Program {
     pub system_help: Option<Vec<String>>,
     /// The sound settings page's lines of help ([`SOUND_HELP`]).
     pub sound_help: Option<Vec<String>>,
+    /// The save and load screen's strings ([`RECORD_HELP`]).
+    pub record_help: Option<Vec<String>>,
 }
 
 impl Program {
@@ -129,6 +134,7 @@ impl Program {
         };
         let system_help = narrow(b"config.area\0", SYSTEM_HELP);
         let sound_help = narrow(b"sound.area\0", SOUND_HELP);
+        let record_help = narrow(b"%02u:%02u:%02u\0", RECORD_HELP);
         let mut dialog_texts = Vec::new();
         let mut dialog_captions = Vec::new();
         for id in pe.resource_names(RT_DIALOG) {
@@ -152,6 +158,7 @@ impl Program {
             dialog_captions,
             system_help,
             sound_help,
+            record_help,
         }
     }
 

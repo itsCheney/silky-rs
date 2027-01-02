@@ -3,6 +3,7 @@
 //! middle of an area, or onto the knob of a slider that is on.
 
 use super::keys::Arrow;
+use super::saveload;
 use super::settings::{ids, Page, Screen, View};
 
 /// An area, or the knob of the slider `.0` at the value `.1`.
@@ -24,6 +25,7 @@ impl Screen {
     /// The point the arrow takes the pointer to from `from`.
     pub fn arrow(&self, from: Option<i32>, key: Arrow, v: &View) -> Option<(i32, i32)> {
         let to = match self.page {
+            Page::Load | Page::Save => saveload::arrow(from, key).map(Area),
             Page::System => system(self, from, key, v),
             Page::Sound => sound(self, from, key, v),
         }?;
@@ -264,6 +266,7 @@ mod tests {
             clock: 0,
             text: None,
             program: None,
+            records: None,
         };
         let system = Screen::new(Page::System);
         // From nowhere up is the first tab; down from it the first switch.

@@ -9,7 +9,9 @@ use crate::controls::{self, Level, Switch};
 use silky_format::game::Kind;
 
 use super::keys::Arrow;
+use super::mode::CANCEL_SOUND;
 use super::program::Program;
+use super::saveload::{self, Records};
 use super::toolbar::{OK_SOUND, SOUND_CHANNEL};
 use super::window::char_ms;
 use crate::assets::Assets;
@@ -27,6 +29,8 @@ const CONFIG_BACK: &str = "SystemBG.akb";
 const CONFIG_SHEET: &str = "system.akb";
 const SOUND_BACK: &str = "SoundBG.akb";
 const SOUND_SHEET: &str = "sound.akb";
+const LOAD_SHEET: &str = "load.akb";
+const SAVE_SHEET: &str = "save.akb";
 
 /// The wash put over the game under the background.
 const WASH: [u8; 4] = [255, 255, 255, 0x55];
@@ -127,6 +131,9 @@ pub enum Leave {
 pub enum Page {
     System,
     Sound,
+    /// The save and load screens ([`super::saveload`]).
+    Load,
+    Save,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -134,6 +141,10 @@ pub struct Screen {
     pub page: Page,
     /// The slider held down.
     pub drag: Option<i32>,
+    /// The save or load screen's page of rows.
+    pub list: u8,
+    /// A press on a row deletes its save.
+    pub deleting: bool,
     /// When the page began to come in or go out.
     pub since: u64,
     /// How long the slide takes, at the effect speed it began with.
@@ -161,12 +172,14 @@ pub struct View<'a> {
     pub text: Option<&'a TextRenderer>,
     /// The texts read from the game's program.
     pub program: Option<&'a Program>,
+    /// The saves, for the save and load screens.
+    pub records: Option<&'a Records>,
 }
 
 impl View<'_> {
     /// The state of a switch or button under the pointer: 0 at rest, 1
     /// hovered, 2 held.
-    fn look(&self, id: i32) -> i32 {
+    pub(super) fn look(&self, id: i32) -> i32 {
         if self.pressed == Some(id) {
             2
         } else {
@@ -189,6 +202,8 @@ impl Screen {
         Self {
             page,
             drag: None,
+            list: 0,
+            deleting: false,
             since: 0,
             ms: SLIDE_MS,
             leaving: None,
@@ -221,7 +236,7 @@ impl Screen {
             (Page::System, 1536..=1539) => (229, COLOUR_MAX),
             (Page::System, _) => (425, SPEED_MAX),
             (Page::Sound, 1 | 257 | 513 | 769) => (167, VOLUME_MAX),
-            (Page::Sound, _) => (SPEAKERS[speaker_of(id)].0 - 91 + 14, SPEAKER_MAX),
+            _ => (SPEAKERS[speaker_of(id)].0 - 91 + 14, SPEAKER_MAX),
         };
         (x - left).clamp(0, max)
     }
@@ -290,11 +305,17 @@ impl Screen {
     /// The area of `id` (left, top, right, bottom).
     pub(super) fn rect(&self, id: i32) -> Option<(i32, i32, i32, i32)> {
         if (ids::TAB_SYSTEM..=ids::QUIT).contains(&id) {
+            if self.records() && id == ids::QUIT {
+                return None;
+            }
             let i = id - ids::TAB_SYSTEM;
-            let (x, y) = button_at(i);
+            // The save and load screens have no reset button: their last
+            // three stand one place on.
+            let (x, y) = button_at(i + (self.records() && i >= 4) as i32);
             return Some((x, y, x + 89, y + 108));
         }
         match self.page {
+            Page::Load | Page::Save => saveload::rect(id),
             Page::System => Some(match id {
                 0 => (515, 203, 625, 223),
                 256 => (515, 234, 625, 254),
@@ -357,6 +378,7 @@ impl Screen {
     fn ids(&self) -> Vec<i32> {
         let mut out: Vec<i32> = (ids::TAB_SYSTEM..=ids::QUIT).collect();
         match self.page {
+            Page::Load | Page::Save => out.extend(saveload::area_ids()),
             Page::System => {
                 out.extend([0, 256, 512, 2560, 768, 769, 1024, 1025, 1280, 1281]);
                 out.extend((0..4).map(|i| ids::COLOUR + i));
@@ -375,6 +397,8 @@ impl Screen {
     /// Whether the tab or button `id` can be pressed.
     pub(super) fn enabled(&self, id: i32, v: &View) -> bool {
         match id {
+            ids::DEFAULTS if self.records() => v.can_title,
+            ids::TO_TITLE | ids::CLOSE if self.records() => true,
             ids::TAB_LOAD => v.can_load,
             ids::TAB_SAVE => v.can_save,
             ids::TO_TITLE => v.can_title,
@@ -393,8 +417,14 @@ impl Screen {
         })
     }
 
+    /// Whether this is the save or load screen.
+    fn records(&self) -> bool {
+        matches!(self.page, Page::Load | Page::Save)
+    }
+
     fn is_slider(&self, id: i32) -> bool {
         match self.page {
+            Page::Load | Page::Save => false,
             Page::System => matches!(id, 769 | 1025 | 1281 | 1536..=1539),
             Page::Sound => id < ids::CLICK_ENDS_VOICE && id & 0xff == 1,
         }
@@ -404,8 +434,14 @@ impl Screen {
         let (back, sheet) = match self.page {
             Page::System => (CONFIG_BACK, CONFIG_SHEET),
             Page::Sound => (SOUND_BACK, SOUND_SHEET),
+            // Their background is drawn by their own code.
+            Page::Load => (CONFIG_BACK, LOAD_SHEET),
+            Page::Save => (CONFIG_BACK, SAVE_SHEET),
         };
-        let back = assets.image(back)?;
+        let back = match self.records() {
+            true => None,
+            false => Some(assets.image(back)?),
+        };
         let sheet = assets.image(sheet)?;
         // All of the page fades in as the title plate comes from the right,
         // the strip at the bottom from the left and the tabs and buttons
@@ -415,7 +451,12 @@ impl Screen {
         let away = |from: i32| (from as f32 * (1.0 - p)) as i32;
         let wash = (WASH[3] as f32 * p) as u8;
         canvas.fill(0, 0, 1280, 720, [WASH[0], WASH[1], WASH[2], wash]);
-        canvas.draw_part(&back, (0, 0, back.width, back.height), 0, 0, false, alpha);
+        match &back {
+            Some(back) => {
+                canvas.draw_part(back, (0, 0, back.width, back.height), 0, 0, false, alpha)
+            }
+            None => saveload::draw_back(canvas, assets, v, alpha)?,
+        }
         let put = |canvas: &mut Canvas, part: (i32, i32, i32, i32), x: i32, y: i32, a: u8| {
             let (sx, sy, w, h) = part;
             if w > 0 && h > 0 {
@@ -424,12 +465,18 @@ impl Screen {
             }
         };
         put(canvas, (0, 0, 858, 60), 422 + away(1280 - 422), 13, alpha);
-        put(canvas, (0, 60, 858, 30), away(-858), 665, alpha);
+        // The save and load sheets' strip is longer.
+        let strip = if self.records() { 959 } else { 858 };
+        put(canvas, (0, 60, strip, 30), away(-strip), 665, alpha);
         put(canvas, (0, 90, 830, 1), 450, 116, alpha);
         let current = match self.page {
             Page::System => ids::TAB_SYSTEM,
             Page::Sound => ids::TAB_SOUND,
+            Page::Load => ids::TAB_LOAD,
+            Page::Save => ids::TAB_SAVE,
         };
+        // Where the buttons at the bottom right start.
+        let right = if self.records() { 978 } else { 877 };
         for id in ids::TAB_SYSTEM..=ids::QUIT {
             let i = id - ids::TAB_SYSTEM;
             let state = if id == current {
@@ -440,13 +487,17 @@ impl Screen {
                 v.look(id)
             };
             let (mut x, y) = button_at(i);
-            x += away(if i < 4 { -414 } else { 1280 - 877 });
+            if i >= 4 && self.records() {
+                x += 101;
+            }
+            x += away(if i < 4 { -414 } else { 1280 - right });
             put(canvas, (i * 89, 91 + state * 108, 89, 108), x, y, alpha);
         }
         let mut put = |canvas: &mut Canvas, part, x, y| put(canvas, part, x, y, alpha);
         match self.page {
             Page::System => self.draw_system(canvas, &mut put, v),
             Page::Sound => self.draw_sound(canvas, &mut put, v),
+            Page::Load | Page::Save => saveload::draw(canvas, &mut put, self, v),
         }
         self.draw_words(canvas, v, p);
         Ok(())
@@ -473,6 +524,21 @@ impl Screen {
             return;
         };
         let color = [255, 255, 255, (presence * 255.0) as u8];
+        if self.records() {
+            saveload::draw_memos(canvas, text, self, v, color[3]);
+            let help = match (v.hover, v.records) {
+                (Some(id @ ids::TAB_SYSTEM..=ids::TAB_SAVE), _) => {
+                    let i = 27 + (id - ids::TAB_SYSTEM) as usize;
+                    program.system_help.as_ref().and_then(|l| l.get(i).cloned())
+                }
+                (id, Some(records)) => saveload::help(self, id, records, program),
+                _ => None,
+            };
+            if let Some(line) = help {
+                cells(canvas, text, &line, (460, 84), 20, color);
+            }
+            return;
+        }
         if let (Page::System, Some(help)) = (self.page, &program.system_help) {
             let shown = sample_length(&help[0], v);
             let line: String = help[0].chars().take(shown).collect();
@@ -483,8 +549,8 @@ impl Screen {
             .and_then(|id| self.help_line(id, v))
             .and_then(|(page, i)| {
                 let help = match page {
-                    Page::System => &program.system_help,
                     Page::Sound => &program.sound_help,
+                    _ => &program.system_help,
                 };
                 help.as_ref()?.get(i)
             });
@@ -520,6 +586,7 @@ impl Screen {
                 2304..=2309 => 21 + (id - ids::RIGHT_CLICK),
                 _ => return None,
             },
+            Page::Load | Page::Save => return None,
             Page::Sound if id == ids::CLICK_ENDS_VOICE => 28,
             Page::Sound => (id >> 8) * 2 + (id & 0xff),
         };
@@ -750,6 +817,7 @@ impl Screen {
     /// Puts this page's settings back to a new install's, `d`.
     pub fn reset(&self, st: &mut Settings, d: &Settings) {
         match self.page {
+            Page::Load | Page::Save => {}
             Page::System => {
                 st.window_color = d.window_color;
                 st.window_opacity = d.window_opacity;
@@ -814,7 +882,7 @@ fn sample_length(sample: &str, v: &View) -> usize {
 
 /// Text in fixed cells, as the program draws it: a full-width character is
 /// `size` wide, an ASCII one half.
-fn cells(
+pub(super) fn cells(
     canvas: &mut Canvas,
     text: &TextRenderer,
     line: &str,
@@ -857,7 +925,7 @@ impl Session {
     }
 
     /// Brings `page` in.
-    fn show_nanairo_page(&mut self, page: Page) {
+    pub(super) fn show_nanairo_page(&mut self, page: Page) {
         let screen = Screen {
             since: self.ui.clock,
             ms: self.nanairo_slide_ms(),
@@ -950,10 +1018,23 @@ impl Session {
     }
 
     fn nanairo_view(&self) -> View<'_> {
-        let held = match self.ui.pressed {
+        let mut held = match self.ui.pressed {
             Some(Button::Screen(id)) => Some(id),
             _ => None,
         };
+        let mut hover = match self.ui.hover {
+            Some(Button::Screen(id)) => Some(id),
+            _ => None,
+        };
+        // A row or the delete buttons stay as pressed, with their help
+        // line, while their question is up.
+        let records = self.nanairo_settings().is_some_and(|s| s.records());
+        if let Some(d) = self.play.dialog.as_ref().filter(|_| records) {
+            if let Some(Button::Screen(id)) = d.opener {
+                hover = Some(id);
+                held = (d.action != Action::DeleteAll).then_some(id);
+            }
+        }
         let (skip, auto) = self.nanairo_modes();
         // Outside a replay (H 69, H 70); saving and the title also wait
         // for the script to allow the title (bit 4 of G 55).
@@ -966,20 +1047,35 @@ impl Session {
             can_load: free && self.ui.has_saves,
             can_save: free && titled && self.can_save_here() && self.saves.is_some(),
             can_title: titled,
-            hover: match self.ui.hover {
-                Some(Button::Screen(id)) => Some(id),
-                _ => None,
-            },
+            hover,
             pressed: held,
             clock: self.ui.clock,
             text: None,
             program: None,
+            records: self.play.nanairo_records.as_ref(),
         }
     }
 
     /// An arrow key on a page: where the pointer goes. `None` with no page
     /// up.
     pub(crate) fn nanairo_page_arrow(&mut self, key: Arrow) -> Option<Option<(i32, i32)>> {
+        if let Some(d) = self.play.dialog.as_ref().filter(|d| d.commenting) {
+            if !self.is_nanairo() {
+                return None;
+            }
+            let from = match self.ui.hover {
+                Some(Button::Dialog(id)) => Some(id),
+                _ => None,
+            };
+            let to = super::dialog::note_arrow(from, key)
+                .and_then(|id| self.screens.dialog_areas(d).iter().find(|a| a.id == id))
+                .map(|a| ((a.left + a.right) / 2, (a.top + a.bottom) / 2));
+            if let Some((x, y)) = to {
+                self.pointer_move(x, y);
+                self.frame = None;
+            }
+            return Some(to);
+        }
         let screen = self.nanairo_settings()?;
         if self.play.dialog.is_some() {
             return None;
@@ -1093,13 +1189,28 @@ impl Session {
         let current = match screen.page {
             Page::System => ids::TAB_SYSTEM,
             Page::Sound => ids::TAB_SOUND,
+            Page::Load => ids::TAB_LOAD,
+            Page::Save => ids::TAB_SAVE,
         };
         if id == current {
             return Ok(());
         }
+        // The save and load screens number their buttons without the reset
+        // one.
+        let id = match id {
+            ids::DEFAULTS if screen.records() => ids::TO_TITLE,
+            ids::TO_TITLE if screen.records() => ids::CLOSE,
+            ids::CLOSE if screen.records() => ids::QUIT,
+            id if screen.records() && id < ids::TAB_SYSTEM => {
+                return self.nanairo_records_press(screen, id);
+            }
+            id => id,
+        };
         // The tabs and buttons click; the switches do not.
         if (ids::TAB_SYSTEM..=ids::QUIT).contains(&id) {
-            self.nanairo_sound(OK_SOUND);
+            // Quitting from the save and load screens sounds the cancel.
+            let quit = screen.records() && id == ids::QUIT;
+            self.nanairo_sound(if quit { CANCEL_SOUND } else { OK_SOUND });
         }
         match id {
             ids::TAB_SYSTEM | ids::TAB_SOUND => {
@@ -1175,10 +1286,12 @@ impl Session {
             None => self.renderer.canvas(),
         };
         if let Some(screen) = self.nanairo_settings() {
+            self.nanairo_load_shot(screen);
             let st = self.rt.system.settings.clone();
             let shown = self.nanairo_view();
             let program = self.nanairo_program().cloned();
             let view = View {
+                records: self.play.nanairo_records.as_ref(),
                 text: self.renderer.text(),
                 program: program.as_ref(),
                 pressed: shown.pressed,
@@ -1214,6 +1327,7 @@ mod tests {
             clock: 0,
             text: None,
             program: None,
+            records: None,
         }
     }
 

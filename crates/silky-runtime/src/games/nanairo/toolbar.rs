@@ -19,7 +19,9 @@
 //! (see [`SkipEnd::Restart`]).
 
 use crate::games::apeiria::keys::Arrow;
+use crate::games::GameScreen;
 use crate::screens::Action;
+use crate::screens::Screen as TopScreen;
 use crate::session::{Session, State};
 use crate::system::RightClick;
 use crate::ui::{bar, Button, Ui};
@@ -638,7 +640,18 @@ impl Session {
     /// The space bar: nothing on this game's message window. Returns
     /// whether it was taken.
     pub(crate) fn nanairo_space(&self) -> bool {
-        self.is_nanairo() && self.play.dialog.is_none() && self.play.screen.is_none()
+        self.is_nanairo()
+    }
+
+    /// Whether the yes or no box or one of the game's pages is up: the
+    /// keys then act on them and not on the script behind.
+    pub(crate) fn nanairo_box_or_page(&self) -> bool {
+        self.is_nanairo()
+            && (self.play.dialog.is_some()
+                || matches!(
+                    self.play.screen,
+                    Some(TopScreen::Game(GameScreen::Nanairo(_)))
+                ))
     }
 
     /// The arrow keys on the message window: where the pointer goes

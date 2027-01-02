@@ -20,6 +20,7 @@ It plays from the title to the ending. What could not be compared with the origi
 - Calendar (layout and dates compared; timing not compared).
 - Staff roll and ending overlay (staff roll compared with a whole recording; overlay read).
 - Saves, loads, quick saves and auto saves; the quit box (read).
+- The game's own save and load screen (read).
 - Window menu, window title and close button (read).
 - The game's own system settings and sound settings screens (read).
 
@@ -32,7 +33,11 @@ A trace of the first route agrees with the original's engine calls up to past th
 - Window colour 19, 70, 133 and transparency 50 are each out of 268 and scaled by 255 / 268. The title button's picture is one pixel right of its click area in `mes.area`.
 - Nothing writes `/Config/Sound/OK`, so the OK sound is always `ses_001.wav`.
 - Quick saves are a list of ten (slots 120 to 129), auto saves a list of twenty (slots 100 to 119); the new one goes to slot 120 or 100 and the oldest drops off.
-- The auto save and quick save pages come after the ordinary ones on the load screen; the original's slot table (54 bytes a slot, and the last slot used) is not kept.
+- The save and load screen has 13 pages of 10: ten of saves (slots 0 to 99), two of auto saves (100 to 119) and one of quick saves (120 to 129). Saving offers the first ten; loading offers the pages that have a save, and the delete switch and delete all work on both. It comes up on the page of the save written last.
+- Pointing at a used row shows that save's picture, the whole screen, behind the rows; so its saves keep the picture at 1280 by 720.
+- The save question's box takes a note of up to 32 half-width characters, with a button that clears it; it starts as the note of the save it replaces. With the question switched off, the save has no note.
+- A row's number, date, time, note and the calendar's day come from the original's slot table (54 bytes a slot, and the last slot used). The table is not kept: the same is read from the save files. So after the marked save is deleted and the game is started again, the newest one left is marked.
+- Its tabs and buttons are the settings pages', without the reset button: title, close and quit stand one place further right. Its help lines and the names of auto and quick saves are read from the program.
 - The original writes an auto save at once; here it is written at the next message and needs the player's auto save setting. The calendar saves at its end in the original, at its start here (same saved game).
 - Scene skip ends at unread text, a selection or `Game.26` with a restart. The original sets bit 0x1000 of G55, saves to slot 131 and loads it, so `MAIN.MES` runs again from there. Ours rebuilds in place and does not set the bit.
 - Original quirk: in a replay with H69 = 2, the cancel asks question 0 (load), and yes sets bit 8 of G55; no script sets H69 to 2.
@@ -107,6 +112,7 @@ The original's save holds only the script variables and the save store. Scripts 
 
 - No route has been traced against the original from start to end.
 - The window menu has not been tried on Windows or macOS.
+- Save and load screen: not compared with the original running. It slides in and out as the settings pages do; its own timing is not read.
 - Settings and sound screens: not compared with the original running. Their help lines and the text sample are read from the program, so they are in whatever language that file is in.
 - A figure growing with `13.9` is also crossfaded with its old size by the commit; the original only resizes it.
 - The meaning of the BGM fade that the scenes' skip setting starts is not known.
@@ -168,6 +174,7 @@ Addresses in `nanairo.exe` as linked (image base 0x400000). The code itself does
 | Move sequencer: tick k of n, whole-number mix | 0x49f8a0; 0x49f950 |
 | Wave reader (reads the `smpl` loop chunk); wave class vtable | 0x42f230; 0x502d40 |
 | Quick save list writer (slots 120 to 129); save and load dialog pages (13 pages of 10, 54 byte slot table) | 0x463b00 region (worker call with 0x78); 0x4607c0 |
+| Save and load screen: page draw, row draw, help line; press; arrows; delete all; picture of a pointed-at row | 0x461410, 0x461840, 0x4625e0; 0x465530, 0x4610a0; 0x460df0 to 0x460fd0; 0x4636b0; 0x463450 |
 | Mode loop: key map (Enter 0x1c and 0x9c; Escape, keypad 0 and Delete; arrows 0xc8, 0xd0, 0xcb, 0xcd; the rest do nothing) and BGM check at the top of a pass | 0x486e10 |
 | Mode vtables: CG; scene; picker (`CCGView`); music; arrow slots 0x50, 0x54, 0x58, 0x5c, click 0x74, cancel 0x7c | 0x506428; 0x5070d4; 0x506660; 0x507960 |
 | Arrow handlers' pointer move to the middle of an area (finds the button by id in the 0x14 byte list; does nothing if there is none, as for the picker's outside id 0x200); picker button list built (cells, 0x100, 0x101) | 0x473da0, 0x473d10; 0x43f770 to 0x43fb70 |

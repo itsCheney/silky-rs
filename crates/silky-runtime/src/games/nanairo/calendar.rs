@@ -34,7 +34,7 @@ const VEIL: &str = "InterludeBG.akb";
 const Z_BACK: i32 = 30;
 
 /// The word variable that holds the table row of the new day.
-const DAY_WORD: usize = 100;
+pub(super) const DAY_WORD: usize = 100;
 
 /// A date cell is 92 pixels apart in the column; a digit is 47 by 52 of
 /// the sheet, a weekday label 19 by 45.
@@ -59,7 +59,7 @@ const FADE_OUT: i32 = 20;
 const VEIL_OUT: i32 = 16;
 
 /// The dates of the story days: month, day and weekday (0 Monday).
-const DATES: [(u8, u8, u8); 31] = [
+pub(super) const DATES: [(u8, u8, u8); 31] = [
     (8, 18, 0),
     (8, 19, 1),
     (8, 20, 2),

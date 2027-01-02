@@ -123,6 +123,9 @@ pub struct Session {
 /// restart and a return to the title.
 #[derive(Default)]
 pub(crate) struct InPlay {
+    /// なないろリンカネーション: the saves as its save and load screen lists
+    /// them.
+    pub(crate) nanairo_records: Option<crate::games::nanairo::saveload::Records>,
     pub(crate) veil: Option<Veil>,
     /// A script asked to quit (`Pause::Quit`) and its box is up; the
     /// script goes on when the box is gone and the game is not over.
@@ -1489,6 +1492,9 @@ impl Session {
         if self.is_shinsou() {
             return Some(crate::games::shinsounoise::system::MEMO_BYTES);
         }
+        if self.is_nanairo() {
+            return Some(crate::games::nanairo::dialog::NOTE_UNITS);
+        }
         self.ap_system.as_ref().map(|s| s.tables.memo_bytes())
     }
 
@@ -2454,6 +2460,17 @@ impl Session {
         if self.shinsou_message_up() {
             return self.shinsou_message_enter();
         }
+        // なないろリンカネーション's box and pages: Enter presses what the
+        // pointer is on, and nothing else.
+        if self.nanairo_box_or_page() {
+            return match self.ui.hover {
+                Some(Button::Dialog(id)) => self.press_dialog(id),
+                Some(Button::Screen(id)) if self.play.dialog.is_none() => {
+                    self.nanairo_screen_press(id)
+                }
+                _ => Ok(()),
+            };
+        }
         if let Some(done) = self.game_screen_enter() {
             return done;
         }
@@ -2613,6 +2630,10 @@ impl Session {
         }
         if self.apeiria_movie_cancel(false)? {
             return Ok(());
+        }
+        // なないろリンカネーション's box and pages: a cancel key too.
+        if self.nanairo_box_or_page() {
+            return self.secondary_click();
         }
         // Same as Escape on the game's own CG, scene and music screens.
         if self.nanairo_mode_up() {
@@ -2913,6 +2934,9 @@ impl Session {
             return Ok(true);
         }
         if self.play.dialog.take().is_some() {
+            if self.is_nanairo() {
+                self.nanairo_sound(crate::games::nanairo::mode::CANCEL_SOUND);
+            }
             self.frame = None;
             return Ok(true);
         }
@@ -3443,6 +3467,10 @@ impl Session {
             self.open_shinsou_save_load(mode);
             return;
         }
+        if self.is_nanairo() {
+            self.open_nanairo_save_load(mode);
+            return;
+        }
         if self.douk_system.is_some()
             && self.open_after_fade(crate::games::doukyuusei::menu::Next::Save {
                 load: mode == Mode::Load,
@@ -3823,9 +3851,12 @@ impl Session {
             _ => false,
         };
         let douk = self.douk_system.is_some();
-        let commenting =
-            (douk || self.is_shinsou() || self.ap_system.is_some() || self.haitoku_note(&action))
-                && matches!(action, Action::Save(_) | Action::SaveNew(_));
+        let commenting = (douk
+            || self.is_shinsou()
+            || self.is_nanairo()
+            || self.ap_system.is_some()
+            || self.haitoku_note(&action))
+            && matches!(action, Action::Save(_) | Action::SaveNew(_));
         // Overwriting starts with the old comment.
         let comment = match (&action, &self.saves) {
             (Action::Save(Some(slot)), Some(saves)) if commenting && !fresh => {
@@ -3873,6 +3904,16 @@ impl Session {
             };
             if let Some(file) = sound {
                 let _ = self.rt.play_sound(file);
+            }
+        }
+        if self.is_nanairo() {
+            use crate::games::nanairo::{mode::CANCEL_SOUND, toolbar::OK_SOUND};
+            match id {
+                dialog_ids::YES | dialog_ids::DONT_ASK | dialog_ids::CLEAR => {
+                    self.nanairo_sound(OK_SOUND)
+                }
+                dialog_ids::NO => self.nanairo_sound(CANCEL_SOUND),
+                _ => {}
             }
         }
         match id {
@@ -3956,6 +3997,7 @@ impl Session {
                 }
             }
             Action::Delete(slot) => {
+                self.nanairo_save_deleted(Some(&slot));
                 if let Some(saves) = &self.saves {
                     saves.delete(&slot)?;
                 }
@@ -3965,6 +4007,7 @@ impl Session {
             }
             Action::DeleteAllScenes => self.haitoku_delete_scenes()?,
             Action::DeleteAll => {
+                self.nanairo_save_deleted(None);
                 if let Some(saves) = &self.saves {
                     saves.delete_all()?;
                 }

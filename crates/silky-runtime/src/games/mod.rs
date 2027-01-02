@@ -340,10 +340,13 @@ impl Session {
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_back()?,
             Some(ScreenOf::Haitoku) => self.haitoku_screen_back()?,
             Some(ScreenOf::Nanairo) => {
-                // The secondary click and Escape sound the cancel.
+                // The secondary click and Escape sound the cancel. On the
+                // save and load screen they end the deleting first.
                 self.nanairo_sound(crate::games::nanairo::mode::CANCEL_SOUND);
-                self.flush_system();
-                self.leave_nanairo_page(crate::games::nanairo::settings::Leave::Close);
+                if !self.nanairo_end_deleting() {
+                    self.flush_system();
+                    self.leave_nanairo_page(crate::games::nanairo::settings::Leave::Close);
+                }
             }
             Some(ScreenOf::Doukyuusei | ScreenOf::Family) | None => self.close_screen(),
         }
@@ -379,6 +382,7 @@ impl Session {
     pub(crate) fn game_screen_refresh(&mut self) {
         self.douk_screen_refresh();
         self.haitoku_screen_refresh();
+        self.nanairo_screen_refresh();
         self.shinsou_screen_refresh();
     }
 

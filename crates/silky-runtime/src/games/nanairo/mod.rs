@@ -19,6 +19,7 @@ pub mod music;
 pub mod panel;
 pub mod program;
 pub(crate) mod records;
+pub mod saveload;
 pub mod scene;
 pub(crate) mod session;
 pub mod settings;
@@ -113,13 +114,15 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
         auto_slots: 20,
         auto_newest_first: true,
         quick_stack: true,
-        ..crate::games::SaveRules::PLAIN
+        // The original keeps the whole picture: the load screen shows it
+        // behind the rows.
+        thumb: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     },
     save_records: false,
     after_load: |_, _| {},
     layout: load_layout,
     star_thumbs: false,
-    savenote: false,
+    savenote: true,
     screens: crate::games::ScreensLook::Nanairo,
     nothing_to_do: commands::nothing_to_do,
 };

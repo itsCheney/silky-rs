@@ -180,6 +180,11 @@ impl Snapshot {
         set(&mut self.bytes, index, value);
     }
 
+    /// A word variable as it was, for a save list.
+    pub fn var_w(&self, index: usize) -> u16 {
+        self.words.get(index).copied().unwrap_or(0)
+    }
+
     /// A G variable as it was, for a save list.
     pub fn var_g(&self, index: usize) -> Value {
         self.g.get(index).cloned().unwrap_or_default()
