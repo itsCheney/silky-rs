@@ -90,32 +90,11 @@ impl Runtime {
                 _ => return None,
             },
             15 => match c.sub {
-                // 15.0 (param, mode): adjusts the music bus volume around
-                // ending staff rolls (1: music volume boosted slightly, 2:
-                // match effect volume). 15.1 restores normal settings.
+                // 15.0 (param, mode): the music volume around ending staff
+                // rolls. 15.1 restores the settings.
                 0 => {
-                    let mode = c.int(1);
-                    let st = &self.system.settings;
-                    let master = if st.master_on { st.master } else { 0.0 };
-                    match mode {
-                        1 => {
-                            let vol = if st.music_on {
-                                (st.music * master + 0.2).clamp(0.0, 1.0)
-                            } else {
-                                0.0
-                            };
-                            self.audio.set_volume(Bus::Music, vol);
-                        }
-                        2 => {
-                            let vol = if st.effects_on {
-                                (st.effects * master).clamp(0.0, 1.0)
-                            } else {
-                                0.0
-                            };
-                            self.audio.set_volume(Bus::Music, vol);
-                        }
-                        _ => return None,
-                    }
+                    let gain = self.shinsou_music_gain(c.int(1))?;
+                    self.audio.set_volume(Bus::Music, gain);
                 }
                 1 => self.apply_volumes(),
                 _ => return None,

@@ -998,10 +998,14 @@ impl Runtime {
     }
 
     /// Whether the program maps volumes the way casablanca.exe does (and
-    /// apeiria.exe, nanairo.exe, kotonatsu.exe and kanoseka.exe, which have the same engine code):
+    /// apeiria.exe, nanairo.exe, kotonatsu.exe, kanoseka.exe and
+    /// シンソウノイズ's, which have the same engine code):
     /// through a DirectSound attenuation in dB, see [`db_gain`].
     fn db_volumes(&self) -> bool {
         let game = self.assets.game();
+        if game.title == Title::ShinsouNoise {
+            return true;
+        }
         game.engine.build.is_some_and(|b| {
             b.exe.eq_ignore_ascii_case("casablanca.exe")
                 || b.exe.eq_ignore_ascii_case("apeiria.exe")
@@ -1011,18 +1015,35 @@ impl Runtime {
         })
     }
 
-    /// Applies the volume settings to the mixer.
-    pub fn apply_volumes(&self) {
+    /// The bus gain of a volume `x` which is switched on or off.
+    pub(crate) fn volume_gain(&self, on: bool, x: f32) -> f32 {
         let st = &self.system.settings;
         let master = if st.master_on { st.master } else { 0.0 };
-        let db = self.db_volumes();
         // With sound off altogether nothing is heard: an attenuation alone
         // would leave it at -50 dB.
-        let v = |on: bool, x: f32| match (on && st.master_on, db) {
+        match (on && st.master_on, self.db_volumes()) {
             (false, _) => 0.0,
             (true, true) => db_gain(x, master),
             (true, false) => x * master,
-        };
+        }
+    }
+
+    /// シンソウノイズ's `Game.15`: the music raised by 10 dB, no further
+    /// than full volume (mode 1), or played at the effect volume (mode 2).
+    pub(crate) fn shinsou_music_gain(&self, mode: i32) -> Option<f32> {
+        let st = &self.system.settings;
+        match mode {
+            // 1000 hundredths of a dB up.
+            1 => Some((self.volume_gain(st.music_on, st.music) * 10f32.sqrt()).min(1.0)),
+            2 => Some(self.volume_gain(st.effects_on, st.effects)),
+            _ => None,
+        }
+    }
+
+    /// Applies the volume settings to the mixer.
+    pub fn apply_volumes(&self) {
+        let st = &self.system.settings;
+        let v = |on: bool, x: f32| self.volume_gain(on, x);
         self.audio.set_volume(Bus::Music, v(st.music_on, st.music));
         self.audio
             .set_volume(Bus::Effect, v(st.effects_on, st.effects));
@@ -1032,6 +1053,9 @@ impl Runtime {
             || self.assets.game().title == silky_format::game::Title::Riruka
         {
             v(st.heffects_on, st.heffects)
+        } else if self.assets.game().title == Title::ShinsouNoise {
+            // Its default is full volume.
+            v(true, 1.0)
         } else {
             v(true, HEFFECT_VOLUME)
         };
@@ -1522,6 +1546,21 @@ impl Runtime {
                 // The bus already carries the volume without the speaker's.
                 // An attenuation cannot go above full volume.
                 db_gain(st.voice * level, master).min(1.0) / db_gain(st.voice, master)
+            }
+            // The speaker's volume goes into the attenuation with the
+            // voice's.
+            Bus::Voice if self.assets.game().title == Title::ShinsouNoise => {
+                let st = &self.system.settings;
+                let master = if st.master_on { st.master } else { 0.0 };
+                let g = (crate::games::spec(Title::ShinsouNoise).voice_group)(file);
+                match st.voice_group_on.get(g) {
+                    Some(true) => {
+                        db_gain(st.voice * st.voice_group[g], master).min(1.0)
+                            / db_gain(st.voice, master)
+                    }
+                    Some(false) => 0.0,
+                    None => 1.0,
+                }
             }
             Bus::Voice => {
                 let st = &self.system.settings;
@@ -2257,6 +2296,38 @@ mod db_volume_tests {
         assert!((db_gain(1.0, 0.0) - 0.003_162).abs() < 1e-5);
         // 70 of 100 times 50 of 100: -5000 + 1750 = -3250.
         assert!((db_gain(0.7, 0.5) - 10f32.powf(-1.625)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn shinsounoise_volumes_are_attenuations() {
+        let dir = std::env::temp_dir().join(format!("silky-shinsou-db-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("script.arc"),
+            silky_format::arc::build(&[("A.MES", b"")]),
+        )
+        .unwrap();
+        std::fs::write(dir.join("shinsounoise.exe"), b"").unwrap();
+        let game = silky_format::game::Game::open(&dir).unwrap();
+        assert_eq!(game.title, Title::ShinsouNoise);
+        let mut rt = Runtime::new(Assets::new(game), Config::default());
+        rt.system.settings.master = 1.0;
+        rt.system.settings.music = 0.7;
+        rt.system.settings.effects = 0.9;
+        // 70 of 100: -15 dB.
+        let music = rt.volume_gain(true, 0.7);
+        assert!((music - 10f32.powf(-0.75)).abs() < 1e-4);
+        assert_eq!(rt.volume_gain(false, 0.7), 0.0);
+        // Game.15: 10 dB up, capped at full volume, or the effect volume.
+        assert!((rt.shinsou_music_gain(1).unwrap() - 10f32.powf(-0.25)).abs() < 1e-4);
+        rt.system.settings.music = 1.0;
+        assert_eq!(rt.shinsou_music_gain(1), Some(1.0));
+        assert!((rt.shinsou_music_gain(2).unwrap() - 10f32.powf(-0.25)).abs() < 1e-4);
+        rt.system.settings.music_on = false;
+        assert_eq!(rt.shinsou_music_gain(1), Some(0.0));
+        assert_eq!(rt.shinsou_music_gain(3), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
