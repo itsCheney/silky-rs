@@ -27,6 +27,8 @@ pub mod games;
 mod host;
 #[cfg(test)]
 mod leftover_tests;
+#[cfg(test)]
+mod wheel_tests;
 pub mod menus;
 pub mod movie;
 #[cfg(feature = "ffmpeg")]

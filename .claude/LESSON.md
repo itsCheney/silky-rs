@@ -6,9 +6,10 @@ Look here first when a game misbehaves: find the symptom, check the cause in you
 
 ### Mouse wheel
 Expected: wheel up opens the backlog; wheel down goes on with the story, and a turn while a line is still typing shows the whole line first.
-- The shared path is `Session::wheel` (`session.rs`). Down on a message goes on only for titles named there (きまぐれテンプテーション2, リルカ, シンソウノイズ); なないろ and きまぐれテンプテーション have their own handling. A new game gets nothing on wheel down unless it is added.
+- The shared path is `Session::wheel` (`session.rs`). Down on a message is `proceed()`, the same as Enter, for every game; なないろ takes it earlier (`nanairo_wheel`) and きまぐれテンプテーション also counts notches for its scripts. Do not add per-title lists here. Test: `wheel_tests.rs`.
 - Every screen needs its own wheel arm (backlog, extras, save pages, notebooks). A missing arm is silent.
-- A separate thread is checking all games; see the git log for `wheel`.
+- Wheel up at a selection opens the backlog only in シンソウノイズ.
+- `f32::signum(0.0)` is 1: a sideways tilt must be dropped before taking the sign (`silky-player`).
 
 ### Skip, skip all and jump buttons
 Shared: `Session::press` (`bar::SKIP`, `SKIP_ALL`, `NEXT_CHOICE`) and `Session::tick`. Per game: `games/*/window.rs` for greying and lit looks.

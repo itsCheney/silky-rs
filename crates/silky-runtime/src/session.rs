@@ -3224,7 +3224,7 @@ impl Session {
             return Ok(());
         }
         let d = if up { -1 } else { 1 };
-        let (choosing, shinsou) = (self.shinsou_choosing(), self.is_shinsou());
+        let choosing = self.shinsou_choosing();
         match &mut self.play.screen {
             Some(Screen::SaveLoad(s)) => s.scroll_by(d),
             Some(Screen::Settings(s)) => {
@@ -3324,9 +3324,12 @@ impl Session {
                 self.room_system(room::Sys::Backlog);
                 return Ok(());
             }
-            // きまぐれテンプテーション2 and リルカは幾重に夜を彩る: down goes on like a click.
-            None if (self.layout.is_kimaten2() || self.menus.is_riruka() || shinsou)
-                && self.state == State::Text =>
+            // Down on a message goes on like Enter: the rest of a line still
+            // typing comes up first.
+            None if !up
+                && (self.state == State::Text
+                    || self.state == State::Busy
+                        && self.play.busy.as_ref().is_some_and(|b| b.key_wait)) =>
             {
                 return self.proceed();
             }

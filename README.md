@@ -45,6 +45,7 @@ The mobile apps have not been tried on real devices yet; see [docs/mobile.md](do
 | Hold Ctrl | Skip |
 | Right click | Hide the message window, or close a screen |
 | Mouse wheel up | Backlog |
+| Mouse wheel down | Show the whole line, then go on |
 | Escape | Close a screen or end a movie |
 
 ## Build
