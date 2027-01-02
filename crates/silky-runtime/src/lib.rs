@@ -19,6 +19,7 @@ pub mod audio;
 pub mod canvas;
 #[cfg(feature = "gpu")]
 pub mod compose;
+mod controls;
 pub mod display;
 #[cfg(feature = "emote")]
 pub mod emote;
@@ -27,10 +28,6 @@ pub mod games;
 mod host;
 #[cfg(test)]
 mod leftover_tests;
-#[cfg(test)]
-mod skip_tests;
-#[cfg(test)]
-mod wheel_tests;
 pub mod menus;
 pub mod movie;
 #[cfg(feature = "ffmpeg")]
@@ -40,11 +37,15 @@ pub mod save;
 pub mod scene;
 pub mod screens;
 pub mod session;
+#[cfg(test)]
+mod skip_tests;
 pub mod sprite;
 pub mod store;
 pub mod system;
 pub mod text;
 pub mod ui;
+#[cfg(test)]
+mod wheel_tests;
 pub mod window_menu;
 
 pub use assets::{Assets, Language};

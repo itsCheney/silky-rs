@@ -1,6 +1,7 @@
 //! The settings page: one still picture (`config_cover`) with the controls
 //! of `config00.area` over it.
 
+use crate::controls::Switch;
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -80,12 +81,17 @@ fn confirm_of(id: i32) -> Option<usize> {
     CONFIRMS.get(k).copied()
 }
 
-fn toggle(st: &Settings, m: Modes, id: i32) -> Option<bool> {
-    if id == ids::PAUSE {
-        return Some(st.punctuation_pause);
+/// The switches that are not the family's.
+fn own_switch(id: i32) -> Option<Switch> {
+    match id {
+        ids::PAUSE => Some(Switch::PunctuationPause),
+        id => confirm_of(id).map(Switch::Confirm),
     }
-    if let Some(q) = confirm_of(id) {
-        return Some(st.confirm[q]);
+}
+
+fn toggle(st: &Settings, m: Modes, id: i32) -> Option<bool> {
+    if let Some(s) = own_switch(id) {
+        return Some(s.get(st));
     }
     family::toggle(st, m, family_id(id)?)
 }
@@ -124,12 +130,8 @@ pub fn set_slider(st: &mut Settings, m: Modes, id: i32, v: f32) -> bool {
 /// A click on a control that is not a slider. Returns false if `id` is
 /// none.
 pub fn apply(st: &mut Settings, m: &mut Modes, id: i32) -> bool {
-    if id == ids::PAUSE {
-        st.punctuation_pause ^= true;
-        return true;
-    }
-    if let Some(q) = confirm_of(id) {
-        st.confirm[q] ^= true;
+    if let Some(s) = own_switch(id) {
+        s.flip(st);
         return true;
     }
     family_id(id).is_some_and(|f| family::apply(st, m, f))

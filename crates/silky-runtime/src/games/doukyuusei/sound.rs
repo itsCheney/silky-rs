@@ -10,6 +10,7 @@
 //! whose switch is off shows only the dark bar. Fourteen characters and
 //! everyone else take three pages of six.
 
+use crate::controls::{Level, Switch};
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -121,24 +122,26 @@ pub fn slider_value(a: &Area, x: i32) -> f32 {
     ((x - a.left - KNOB.2 as i32 / 2) as f32 / SPAN).clamp(0.0, 1.0)
 }
 
-/// The switch and value of a slider, or of a switch.
-fn control(st: &Settings, page: usize, id: i32) -> Option<(bool, f32)> {
-    let slot = |base: i32| character(page, (id - base) as usize);
+/// The switch and the slider of control `id`'s row.
+fn row(page: usize, id: i32) -> Option<(Switch, Level)> {
+    let speaker = |base: i32| {
+        let k = character(page, (id - base) as usize)?;
+        Some((Switch::SpeakerOn(k), Level::Speaker(k)))
+    };
     Some(match id {
-        ids::MASTER_ON | ids::MASTER => (st.master_on, st.master),
-        ids::MUSIC_ON | ids::MUSIC => (st.music_on, st.music),
-        ids::EFFECTS_ON | ids::EFFECTS => (st.effects_on, st.effects),
-        ids::VOICE_ON | ids::VOICE => (st.voice_on, st.voice),
-        _ if (ids::CHAR_ON..ids::CHAR_ON + SLOTS as i32).contains(&id) => {
-            let k = slot(ids::CHAR_ON)?;
-            (st.voice_group_on[k], st.voice_group[k])
-        }
-        _ if (ids::CHAR..ids::CHAR + SLOTS as i32).contains(&id) => {
-            let k = slot(ids::CHAR)?;
-            (st.voice_group_on[k], st.voice_group[k])
-        }
+        ids::MASTER_ON | ids::MASTER => (Switch::MasterOn, Level::Master),
+        ids::MUSIC_ON | ids::MUSIC => (Switch::MusicOn, Level::Music),
+        ids::EFFECTS_ON | ids::EFFECTS => (Switch::EffectsOn, Level::Effects),
+        ids::VOICE_ON | ids::VOICE => (Switch::VoiceOn, Level::Voice),
+        _ if (ids::CHAR_ON..ids::CHAR_ON + SLOTS as i32).contains(&id) => speaker(ids::CHAR_ON)?,
+        _ if (ids::CHAR..ids::CHAR + SLOTS as i32).contains(&id) => speaker(ids::CHAR)?,
         _ => return None,
     })
+}
+
+/// The switch and value of a slider, or of a switch.
+fn control(st: &Settings, page: usize, id: i32) -> Option<(bool, f32)> {
+    row(page, id).map(|(s, l)| (s.get(st), l.get(st)))
 }
 
 fn is_switch(id: i32) -> bool {
@@ -163,28 +166,19 @@ pub fn enabled(st: &Settings, page: usize, id: i32) -> bool {
 /// Changes a setting from a click on `id`; `value` is the slider
 /// position. Returns false if `id` is not a setting.
 pub fn apply(st: &mut Settings, page: usize, id: i32, value: f32) -> bool {
-    let char_at = |base: i32| character(page, (id - base) as usize);
-    match id {
-        ids::MASTER_ON => st.master_on ^= true,
-        ids::MUSIC_ON => st.music_on ^= true,
-        ids::EFFECTS_ON => st.effects_on ^= true,
-        ids::VOICE_ON => st.voice_on ^= true,
-        ids::CUT_VOICE => st.cut_voice ^= true,
-        ids::MASTER => st.master = value,
-        ids::MUSIC => st.music = value,
-        ids::EFFECTS => st.effects = value,
-        ids::VOICE => st.voice = value,
-        _ if (ids::CHAR_ON..ids::CHAR_ON + SLOTS as i32).contains(&id) => {
-            match char_at(ids::CHAR_ON) {
-                Some(k) => st.voice_group_on[k] ^= true,
-                None => return false,
-            }
-        }
-        _ if (ids::CHAR..ids::CHAR + SLOTS as i32).contains(&id) => match char_at(ids::CHAR) {
-            Some(k) => st.voice_group[k] = value,
-            None => return false,
-        },
-        _ => return false,
+    if id == ids::CUT_VOICE {
+        Switch::CutVoice.flip(st);
+        return true;
+    }
+    let Some((switch, level)) = row(page, id) else {
+        return false;
+    };
+    // A row's own id is its bar; the other one is its toggle.
+    let bar = matches!(id, ids::MASTER | ids::MUSIC | ids::EFFECTS | ids::VOICE)
+        || (ids::CHAR..ids::CHAR + SLOTS as i32).contains(&id);
+    match bar {
+        true => level.set(st, value),
+        false => switch.flip(st),
     }
     true
 }

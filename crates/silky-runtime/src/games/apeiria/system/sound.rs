@@ -1,6 +1,7 @@
 //! The sound page: five rows for all sound, BGM, voices, SE and the SE of
 //! H scenes, the voice stop toggle, and a slider for each character.
 
+use crate::controls::{self, Level, Switch};
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -57,77 +58,47 @@ pub fn channel(id: i32) -> Option<(Channel, bool)> {
     })
 }
 
-pub fn enabled(st: &Settings, c: Channel) -> bool {
+/// A channel's toggle and bar.
+fn controls_of(c: Channel) -> (Switch, Level) {
     match c {
-        Channel::All => st.master_on,
-        Channel::Music => st.music_on,
-        Channel::Voice => st.voice_on,
-        Channel::Effect => st.effects_on,
-        Channel::HEffect => st.heffects_on,
-        Channel::Character(i) => st.voice_group_on[i],
+        Channel::All => (Switch::MasterOn, Level::Master),
+        Channel::Music => (Switch::MusicOn, Level::Music),
+        Channel::Voice => (Switch::VoiceOn, Level::Voice),
+        Channel::Effect => (Switch::EffectsOn, Level::Effects),
+        Channel::HEffect => (Switch::HEffectsOn, Level::HEffects),
+        Channel::Character(i) => (Switch::SpeakerOn(i), Level::Speaker(i)),
     }
 }
 
+pub fn enabled(st: &Settings, c: Channel) -> bool {
+    controls_of(c).0.get(st)
+}
+
 pub fn volume(st: &Settings, c: Channel) -> f32 {
-    match c {
-        Channel::All => st.master,
-        Channel::Music => st.music,
-        Channel::Voice => st.voice,
-        Channel::Effect => st.effects,
-        Channel::HEffect => st.heffects,
-        Channel::Character(i) => st.voice_group[i],
-    }
+    controls_of(c).1.get(st)
 }
 
 /// Sets a bar's volume.
 pub fn set_volume(st: &mut Settings, c: Channel, v: f32) {
-    let v = v.clamp(0.0, 1.0);
-    match c {
-        Channel::All => st.master = v,
-        Channel::Music => st.music = v,
-        Channel::Voice => st.voice = v,
-        Channel::Effect => st.effects = v,
-        Channel::HEffect => st.heffects = v,
-        Channel::Character(i) => st.voice_group[i] = v,
-    }
+    controls_of(c).1.set(st, v.clamp(0.0, 1.0));
 }
 
 /// A click on a toggle. Returns false if `id` is none.
 pub fn apply(st: &mut Settings, id: i32) -> bool {
     if id == ids::CUT_VOICE {
-        st.cut_voice ^= true;
+        Switch::CutVoice.flip(st);
         return true;
     }
     let Some((c, false)) = channel(id) else {
         return false;
     };
-    let on = match c {
-        Channel::All => &mut st.master_on,
-        Channel::Music => &mut st.music_on,
-        Channel::Voice => &mut st.voice_on,
-        Channel::Effect => &mut st.effects_on,
-        Channel::HEffect => &mut st.heffects_on,
-        Channel::Character(i) => &mut st.voice_group_on[i],
-    };
-    *on ^= true;
+    controls_of(c).0.flip(st);
     true
 }
 
 /// The reset button.
 pub fn reset(st: &mut Settings, d: &Settings) {
-    st.master_on = d.master_on;
-    st.master = d.master;
-    st.music_on = d.music_on;
-    st.music = d.music;
-    st.effects_on = d.effects_on;
-    st.effects = d.effects;
-    st.heffects_on = d.heffects_on;
-    st.heffects = d.heffects;
-    st.voice_on = d.voice_on;
-    st.voice = d.voice;
-    st.voice_group_on = d.voice_group_on;
-    st.voice_group = d.voice_group;
-    st.cut_voice = d.cut_voice;
+    controls::reset_sound(st, d);
 }
 
 /// The bar's value for a pointer at `x` on its area: the knob is 23 wide.

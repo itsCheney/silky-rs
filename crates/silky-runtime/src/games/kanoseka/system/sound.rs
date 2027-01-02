@@ -2,6 +2,7 @@
 //! toggle and a slider on each of six characters' portraits, which are part
 //! of the page's art (`sound_cover`).
 
+use crate::controls::Switch;
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -41,15 +42,15 @@ pub fn channel(id: i32) -> Option<(Channel, bool)> {
 /// A click on a toggle. Returns false if `id` is none.
 pub fn apply(st: &mut Settings, id: i32) -> bool {
     if id == CUT_VOICE {
-        st.cut_voice ^= true;
+        Switch::CutVoice.flip(st);
         return true;
     }
     match channel(id) {
-        Some((Channel::All, false)) => st.master_on ^= true,
-        Some((Channel::Music, false)) => st.music_on ^= true,
-        Some((Channel::Effect, false)) => st.effects_on ^= true,
-        Some((Channel::Voice, false)) => st.voice_on ^= true,
-        Some((Channel::Character(i), false)) => st.voice_group_on[i] ^= true,
+        Some((Channel::All, false)) => Switch::MasterOn.flip(st),
+        Some((Channel::Music, false)) => Switch::MusicOn.flip(st),
+        Some((Channel::Effect, false)) => Switch::EffectsOn.flip(st),
+        Some((Channel::Voice, false)) => Switch::VoiceOn.flip(st),
+        Some((Channel::Character(i), false)) => Switch::SpeakerOn(i).flip(st),
         _ => return false,
     }
     true

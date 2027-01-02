@@ -8,6 +8,7 @@
 //! scroll under the controls. Help lines come from `confighelp.map` and
 //! `soundconfighelp.map`.
 
+use crate::controls::{self, Level, Switch};
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -1465,21 +1466,61 @@ fn draw_k2_volume(canvas: &mut Canvas, sheet: &Arc<Image>, id: i32, a: &Area, v:
     }
 }
 
-pub fn system_toggle(st: &Settings, id: i32) -> Option<bool> {
-    Some(match id {
-        0 => st.typewriter,
-        256 => st.punctuation_pause,
-        512 => st.auto_save_at_choices,
-        768 => st.tooltips,
-        1024 => st.skip_read_only,
-        1280 => st.keep_skip_after_choices,
-        AUTO_MODE => return None,
-        1792 => st.keep_auto_after_choices,
-        2304 => st.fixed_window,
-        2816..=2824 => st.confirm[confirm_question(id)],
-        EMOTE_ANIMATION => st.emote_animation,
-        _ => return None,
+/// The switch behind control `id` of a page.
+fn switch_of(page: Page, id: i32) -> Option<Switch> {
+    Some(match page {
+        Page::System => match id {
+            0 => Switch::Typewriter,
+            256 => Switch::PunctuationPause,
+            512 => Switch::AutoSave,
+            768 => Switch::Tooltips,
+            1024 => Switch::SkipReadOnly,
+            1280 => Switch::KeepSkip,
+            1792 => Switch::KeepAuto,
+            2304 => Switch::FixedWindow,
+            2816..=2824 => Switch::Confirm(confirm_question(id)),
+            EMOTE_ANIMATION => Switch::Emote,
+            _ => return None,
+        },
+        Page::Sound => match id {
+            0 => Switch::MasterOn,
+            256 => Switch::MusicOn,
+            512 => Switch::EffectsOn,
+            768 => Switch::VoiceOn,
+            1024..=1034 => Switch::SpeakerOn((id - 1024) as usize),
+            1792 => Switch::CutVoice,
+            HEFFECT_TOGGLE => Switch::HEffectsOn,
+            _ => return None,
+        },
     })
+}
+
+/// The slider behind control `id` of a page.
+fn level_of(page: Page, id: i32) -> Option<Level> {
+    Some(match page {
+        Page::System => match id {
+            1 => Level::TextSpeed,
+            1025 => Level::SkipSpeed,
+            1537 => Level::AutoSpeed,
+            2048..=2050 => Level::Colour((id - 2048) as usize),
+            // "T": transparency.
+            2051 => Level::Transparency,
+            _ => return None,
+        },
+        Page::Sound => match id {
+            1 => Level::Master,
+            257 => Level::Music,
+            513 => Level::Effects,
+            769 => Level::Voice,
+            HEFFECT_SLIDER => Level::HEffects,
+            1280..=1290 => Level::Speaker((id - 1280) as usize),
+            _ => return None,
+        },
+    })
+}
+
+pub fn system_toggle(st: &Settings, id: i32) -> Option<bool> {
+    switch_of(Page::System, id).map(|s| s.get(st))
 }
 
 /// Dialog question asked for a confirmation toggle.
@@ -1499,83 +1540,33 @@ pub fn confirm_question(id: i32) -> usize {
 }
 
 pub fn system_slider(st: &Settings, id: i32) -> Option<f32> {
-    Some(match id {
-        1 => st.text_speed,
-        1025 => st.skip_speed,
-        1537 => st.auto_speed,
-        2048..=2050 => st.window_color[(id - 2048) as usize],
-        // "T": transparency.
-        2051 => 1.0 - st.window_opacity,
-        _ => return None,
-    })
+    level_of(Page::System, id).map(|l| l.get(st))
 }
 
 pub fn sound_toggle(st: &Settings, id: i32) -> Option<bool> {
-    Some(match id {
-        0 => st.master_on,
-        256 => st.music_on,
-        512 => st.effects_on,
-        768 => st.voice_on,
-        1024..=1034 => st.voice_group_on[(id - 1024) as usize],
-        1792 => st.cut_voice,
-        HEFFECT_TOGGLE => st.heffects_on,
-        _ => return None,
-    })
+    switch_of(Page::Sound, id).map(|s| s.get(st))
 }
 
 pub fn sound_slider(st: &Settings, id: i32) -> Option<f32> {
-    Some(match id {
-        1 => st.master,
-        257 => st.music,
-        513 => st.effects,
-        769 => st.voice,
-        HEFFECT_SLIDER => st.heffects,
-        1280..=1290 => st.voice_group[(id - 1280) as usize],
-        _ => return None,
-    })
+    level_of(Page::Sound, id).map(|l| l.get(st))
 }
 
 /// Changes a setting from a click on control `id`; `value` is the slider
 /// position. Returns false if `id` is not a setting.
 pub fn apply(st: &mut Settings, page: Page, id: i32, value: f32) -> bool {
-    match page {
-        Page::System => match id {
-            0 => st.typewriter ^= true,
-            256 => st.punctuation_pause ^= true,
-            512 => st.auto_save_at_choices ^= true,
-            768 => st.tooltips ^= true,
-            1024 => st.skip_read_only ^= true,
-            1280 => st.keep_skip_after_choices ^= true,
-            1792 => st.keep_auto_after_choices ^= true,
-            2304 => st.fixed_window ^= true,
-            2816..=2824 => st.confirm[confirm_question(id)] ^= true,
-            EMOTE_ANIMATION => st.emote_animation ^= true,
-            1 => st.text_speed = value,
-            1025 => st.skip_speed = value,
-            1537 => st.auto_speed = value,
-            2048..=2050 => st.window_color[(id - 2048) as usize] = value,
-            2051 => st.window_opacity = 1.0 - value,
+    if let Some(s) = switch_of(page, id) {
+        s.flip(st);
+    } else if let Some(l) = level_of(page, id) {
+        l.set(st, value);
+    } else if page == Page::System {
+        match id {
             2560..=2562 => st.effect_speed = (id - 2560) as u8,
             3072..=3077 => st.right_click = right_click_option((id - 3072) as usize),
             4352..=4354 => st.language = Some(language_option((id - 4352) as usize)),
             _ => return false,
-        },
-        Page::Sound => match id {
-            0 => st.master_on ^= true,
-            256 => st.music_on ^= true,
-            512 => st.effects_on ^= true,
-            768 => st.voice_on ^= true,
-            1024..=1034 => st.voice_group_on[(id - 1024) as usize] ^= true,
-            1792 => st.cut_voice ^= true,
-            HEFFECT_TOGGLE => st.heffects_on ^= true,
-            HEFFECT_SLIDER => st.heffects = value,
-            1 => st.master = value,
-            257 => st.music = value,
-            513 => st.effects = value,
-            769 => st.voice = value,
-            1280..=1290 => st.voice_group[(id - 1280) as usize] = value,
-            _ => return false,
-        },
+        }
+    } else {
+        return false;
     }
     true
 }
@@ -1593,53 +1584,13 @@ pub fn reset(st: &mut Settings, page: Page, title: silky_format::game::Title) {
     // What a new install of this game has.
     let d = Settings::for_title(title);
     match page {
-        Page::System => {
-            let sound = (
-                st.master_on,
-                st.master,
-                st.music_on,
-                st.music,
-                st.effects_on,
-                st.effects,
-                st.voice_on,
-                st.voice,
-                st.voice_group_on,
-                st.voice_group,
-                st.cut_voice,
-                st.heffects_on,
-                st.heffects,
-            );
-            let language = st.language;
-            *st = d;
-            st.language = language;
-            (
-                st.master_on,
-                st.master,
-                st.music_on,
-                st.music,
-                st.effects_on,
-                st.effects,
-                st.voice_on,
-                st.voice,
-                st.voice_group_on,
-                st.voice_group,
-                st.cut_voice,
-                st.heffects_on,
-                st.heffects,
-            ) = sound;
-        }
+        Page::System => controls::reset_all_but_sound(st, &d),
         Page::Sound => {
-            st.master_on = d.master_on;
-            st.master = d.master;
-            st.music_on = d.music_on;
-            st.music = d.music;
-            st.effects_on = d.effects_on;
-            st.effects = d.effects;
-            st.voice_on = d.voice_on;
-            st.voice = d.voice;
+            // The effects of certain scenes are left as they are.
+            let h = (st.heffects_on, st.heffects);
+            controls::reset_sound(st, &d);
+            (st.heffects_on, st.heffects) = h;
             st.voice_group_on = [true; crate::system::VOICE_GROUP_SLOTS];
-            st.voice_group = d.voice_group;
-            st.cut_voice = d.cut_voice;
         }
     }
 }

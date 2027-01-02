@@ -2,6 +2,7 @@
 //! (`CONFIG1.AREA` / `System_BG.akb` / `System_p.akb` and
 //! `CONFIG2.AREA` / `Sound_BG.akb` / `Sound_p.akb`).
 
+use crate::controls::{Level, Switch};
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -106,11 +107,60 @@ pub const DELETE_ALL_SCENES: usize = 1;
 /// backlog jump, which this game does not have.
 pub const DELETE_SCENE: usize = question::JUMP;
 
-fn confirm_toggle(s: &mut Settings, i: usize) -> &mut bool {
+fn confirm_switch(i: usize) -> Switch {
     match CONFIRM_MAP[i] {
-        Confirm::Shared(q) => &mut s.confirm[q],
-        Confirm::Extra(e) => &mut s.confirm_extra[e],
+        Confirm::Shared(q) => Switch::Confirm(q),
+        Confirm::Extra(e) => Switch::ConfirmExtra(e),
     }
+}
+
+/// The switch behind control `id` of a tab.
+fn switch_of(tab: Tab, id: i32) -> Option<Switch> {
+    Some(match tab {
+        Tab::System => match id {
+            0 => Switch::Typewriter,
+            256 => Switch::SkipReadOnly,
+            512 => Switch::AutoBox,
+            768 => Switch::KeepAuto,
+            1024 => Switch::KeepSkip,
+            1280 => Switch::AutoSave,
+            1536 => Switch::Tooltips,
+            1792 => Switch::FixedWindow,
+            2560..=2570 => confirm_switch((id - 2560) as usize),
+            _ => return None,
+        },
+        Tab::Sound => match id {
+            0 => Switch::MasterOn,
+            256 => Switch::MusicOn,
+            512 => Switch::EffectsOn,
+            768 => Switch::HEffectsOn,
+            1024 => Switch::VoiceOn,
+            1280 | 1536 | 1792 | 2048 => Switch::SpeakerOn((id / 256 - 5) as usize),
+            2304 => Switch::CutVoice,
+            _ => return None,
+        },
+    })
+}
+
+/// The slider behind control `id` of a tab, with where its track starts
+/// and how long it is.
+fn level_of(tab: Tab, id: i32) -> Option<(Level, i32, i32)> {
+    Some(match (tab, id) {
+        (Tab::System, 1) => (Level::TextSpeed, 268, 226),
+        (Tab::System, 257) => (Level::SkipSpeed, 268, 226),
+        (Tab::System, 513) => (Level::AutoSpeed, 268, 226),
+        (Tab::System, 3072..=3074) => (Level::Colour((id - 3072) as usize), 191, 239),
+        (Tab::System, 3075) => (Level::Transparency, 191, 239),
+        (Tab::Sound, 1) => (Level::Master, 95, 435),
+        (Tab::Sound, 257) => (Level::Music, 95, 435),
+        (Tab::Sound, 513) => (Level::Effects, 95, 435),
+        (Tab::Sound, 769) => (Level::HEffects, 95, 435),
+        (Tab::Sound, 1025) => (Level::Voice, 95, 435),
+        (Tab::Sound, 1281 | 1537 | 1793 | 2049) => {
+            (Level::Speaker((id / 256 - 5) as usize), 862, 350)
+        }
+        _ => return None,
+    })
 }
 
 /// State of 背徳と欲望の間で's settings screen (System and Sound tabs).
@@ -185,29 +235,8 @@ impl Config {
     }
 
     fn apply_slider(&self, id: i32, x: i32, s: &mut Settings) {
-        match self.tab {
-            Tab::System => match id {
-                1 => s.text_speed = (x - 268).clamp(0, 226) as f32 / 226.0,
-                257 => s.skip_speed = (x - 268).clamp(0, 226) as f32 / 226.0,
-                513 => s.auto_speed = (x - 268).clamp(0, 226) as f32 / 226.0,
-                3072 => s.window_color[0] = (x - 191).clamp(0, 239) as f32 / 239.0,
-                3073 => s.window_color[1] = (x - 191).clamp(0, 239) as f32 / 239.0,
-                3074 => s.window_color[2] = (x - 191).clamp(0, 239) as f32 / 239.0,
-                3075 => s.window_opacity = 1.0 - (x - 191).clamp(0, 239) as f32 / 239.0,
-                _ => {}
-            },
-            Tab::Sound => match id {
-                1 => s.master = (x - 95).clamp(0, 435) as f32 / 435.0,
-                257 => s.music = (x - 95).clamp(0, 435) as f32 / 435.0,
-                513 => s.effects = (x - 95).clamp(0, 435) as f32 / 435.0,
-                769 => s.heffects = (x - 95).clamp(0, 435) as f32 / 435.0,
-                1025 => s.voice = (x - 95).clamp(0, 435) as f32 / 435.0,
-                1281 => s.voice_group[0] = (x - 862).clamp(0, 350) as f32 / 350.0,
-                1537 => s.voice_group[1] = (x - 862).clamp(0, 350) as f32 / 350.0,
-                1793 => s.voice_group[2] = (x - 862).clamp(0, 350) as f32 / 350.0,
-                2049 => s.voice_group[3] = (x - 862).clamp(0, 350) as f32 / 350.0,
-                _ => {}
-            },
+        if let Some((level, left, span)) = level_of(self.tab, id) {
+            level.set(s, (x - left).clamp(0, span) as f32 / span as f32);
         }
     }
 
@@ -230,40 +259,17 @@ impl Config {
             self.apply_slider(id, x, s);
             return ConfigAction::Stay;
         }
-        match self.tab {
-            Tab::System => match id {
-                0 => s.typewriter = !s.typewriter,
-                256 => s.skip_read_only = !s.skip_read_only,
-                512 => s.auto_box = !s.auto_box,
-                768 => s.keep_auto_after_choices = !s.keep_auto_after_choices,
-                1024 => s.keep_skip_after_choices = !s.keep_skip_after_choices,
-                1280 => s.auto_save_at_choices = !s.auto_save_at_choices,
-                1536 => s.tooltips = !s.tooltips,
-                1792 => s.fixed_window = !s.fixed_window,
+        if let Some(switch) = switch_of(self.tab, id) {
+            switch.flip(s);
+        } else if self.tab == Tab::System {
+            match id {
                 2048..=2054 => {
                     let idx = (id - 2048) as usize;
                     (s.right_click, s.right_click_rec) = RIGHT_CLICK_MAP[idx];
                 }
                 2304..=2306 => s.effect_speed = (id - 2304) as u8,
-                2560..=2570 => {
-                    let on = confirm_toggle(s, (id - 2560) as usize);
-                    *on = !*on;
-                }
                 _ => {}
-            },
-            Tab::Sound => match id {
-                0 => s.master_on = !s.master_on,
-                256 => s.music_on = !s.music_on,
-                512 => s.effects_on = !s.effects_on,
-                768 => s.heffects_on = !s.heffects_on,
-                1024 => s.voice_on = !s.voice_on,
-                1280 => s.voice_group_on[0] = !s.voice_group_on[0],
-                1536 => s.voice_group_on[1] = !s.voice_group_on[1],
-                1792 => s.voice_group_on[2] = !s.voice_group_on[2],
-                2048 => s.voice_group_on[3] = !s.voice_group_on[3],
-                2304 => s.cut_voice = !s.cut_voice,
-                _ => {}
-            },
+            }
         }
         ConfigAction::Stay
     }
@@ -680,13 +686,13 @@ mod tests {
     #[test]
     fn toggles_follow_the_screen_order() {
         let mut s = Settings::default();
-        *confirm_toggle(&mut s, 2) = false;
+        confirm_switch(2).flip(&mut s);
         assert!(!s.confirm[question::QUIT]);
-        *confirm_toggle(&mut s, 6) = false;
+        confirm_switch(6).flip(&mut s);
         assert!(!s.confirm[question::OVERWRITE]);
-        *confirm_toggle(&mut s, 5) = false;
+        confirm_switch(5).flip(&mut s);
         assert!(!s.confirm_extra[DELETE_ALL_SCENES]);
-        *confirm_toggle(&mut s, 10) = false;
+        confirm_switch(10).flip(&mut s);
         assert!(!s.confirm[DELETE_SCENE]);
     }
 }

@@ -1,6 +1,7 @@
 //! The settings page: a long picture (`system_cover_p`) that scrolls under
 //! the controls of `config00.area`.
 
+use crate::controls::{Level, Switch};
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -79,19 +80,37 @@ pub struct Modes {
     pub auto: bool,
 }
 
+/// The setting behind toggle `id`; skip and auto are modes, not settings.
+fn switch_of(id: i32) -> Option<Switch> {
+    Some(match id {
+        ids::TYPEWRITER => Switch::Typewriter,
+        ids::KEEP_AUTO => Switch::KeepAuto,
+        ids::KEEP_SKIP => Switch::KeepSkip,
+        ids::AUTO_SAVE => Switch::AutoSave,
+        ids::HELP_BALLOON => Switch::Tooltips,
+        ids::FIXED_WINDOW => Switch::FixedWindow,
+        _ => Switch::Confirm(confirm_of(id)?),
+    })
+}
+
+fn level_of(id: i32) -> Option<Level> {
+    Some(match id {
+        ids::TEXT_SPEED => Level::TextSpeed,
+        ids::SKIP_SPEED => Level::SkipSpeed,
+        ids::AUTO_SPEED => Level::AutoSpeed,
+        2048..=2050 => Level::Colour((id - ids::COLOUR) as usize),
+        2051 => Level::Transparency,
+        _ => return None,
+    })
+}
+
 /// Whether toggle `id` is on; `None` for other controls.
 pub fn toggle(st: &Settings, m: Modes, id: i32) -> Option<bool> {
-    Some(match id {
-        ids::TYPEWRITER => st.typewriter,
-        ids::SKIP => m.skip,
-        ids::AUTO => m.auto,
-        ids::KEEP_AUTO => st.keep_auto_after_choices,
-        ids::KEEP_SKIP => st.keep_skip_after_choices,
-        ids::AUTO_SAVE => st.auto_save_at_choices,
-        ids::HELP_BALLOON => st.tooltips,
-        ids::FIXED_WINDOW => st.fixed_window,
-        _ => return confirm_of(id).map(|q| st.confirm[q]),
-    })
+    match id {
+        ids::SKIP => Some(m.skip),
+        ids::AUTO => Some(m.auto),
+        id => switch_of(id).map(|s| s.get(st)),
+    }
 }
 
 fn confirm_of(id: i32) -> Option<usize> {
@@ -102,15 +121,14 @@ fn confirm_of(id: i32) -> Option<usize> {
 /// The value of slider `id`, 0 to 1, and whether it can be moved: each
 /// speed only while its toggle is on.
 pub fn slider(st: &Settings, m: Modes, id: i32) -> Option<(f32, bool)> {
-    Some(match id {
-        ids::TEXT_SPEED => (st.text_speed, st.typewriter),
-        ids::SKIP_SPEED => (st.skip_speed, m.skip),
-        ids::AUTO_SPEED => (st.auto_speed, m.auto),
-        2048..=2050 => (st.window_color[(id - ids::COLOUR) as usize], true),
-        // Transparency.
-        2051 => (1.0 - st.window_opacity, true),
-        _ => return None,
-    })
+    let l = level_of(id)?;
+    let on = match l {
+        Level::TextSpeed => st.typewriter,
+        Level::SkipSpeed => m.skip,
+        Level::AutoSpeed => m.auto,
+        _ => true,
+    };
+    Some((l.get(st), on))
 }
 
 /// The slider value for a pointer at `x` on its area: the knob is 16 wide.
@@ -128,12 +146,8 @@ pub fn set_slider(st: &mut Settings, m: Modes, id: i32, v: f32) -> bool {
     if !slider(st, m, id).is_some_and(|(_, on)| on) {
         return false;
     }
-    match id {
-        ids::TEXT_SPEED => st.text_speed = v,
-        ids::SKIP_SPEED => st.skip_speed = v,
-        ids::AUTO_SPEED => st.auto_speed = v,
-        2048..=2050 => st.window_color[(id - ids::COLOUR) as usize] = v,
-        _ => st.window_opacity = 1.0 - v,
+    if let Some(l) = level_of(id) {
+        l.set(st, v);
     }
     true
 }
@@ -142,7 +156,6 @@ pub fn set_slider(st: &mut Settings, m: Modes, id: i32, v: f32) -> bool {
 /// none.
 pub fn apply(st: &mut Settings, m: &mut Modes, id: i32) -> bool {
     match id {
-        ids::TYPEWRITER => st.typewriter ^= true,
         ids::SKIP => {
             m.skip ^= true;
             m.auto = false;
@@ -151,15 +164,10 @@ pub fn apply(st: &mut Settings, m: &mut Modes, id: i32) -> bool {
             m.auto ^= true;
             m.skip = false;
         }
-        ids::KEEP_AUTO => st.keep_auto_after_choices ^= true,
-        ids::KEEP_SKIP => st.keep_skip_after_choices ^= true,
-        ids::AUTO_SAVE => st.auto_save_at_choices ^= true,
-        ids::HELP_BALLOON => st.tooltips ^= true,
-        ids::FIXED_WINDOW => st.fixed_window ^= true,
         2304..=2306 => st.effect_speed = (id - ids::EFFECT) as u8,
         2816..=2821 => st.right_click = RIGHT_CLICKS[(id - ids::RIGHT_CLICK) as usize],
-        _ => match confirm_of(id) {
-            Some(q) => st.confirm[q] ^= true,
+        _ => match switch_of(id) {
+            Some(s) => s.flip(st),
             None => return false,
         },
     }

@@ -14,6 +14,7 @@
 //! colour box shows the game screen behind the menu through the message
 //! window's tint, with a sample line on it.
 
+use crate::controls::{self, Level, Switch};
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -168,15 +169,19 @@ pub fn is_slider(page: Page, id: i32) -> bool {
     }
 }
 
-fn slider(st: &Settings, id: i32) -> Option<f32> {
+fn level_of(id: i32) -> Option<Level> {
     Some(match id {
-        ids::TEXT_SPEED => st.text_speed,
-        ids::SKIP_SPEED => st.skip_speed,
-        ids::AUTO_SPEED => st.auto_speed,
-        ids::ALPHA => 1.0 - st.window_opacity,
-        _ if (ids::COLOR..ids::ALPHA).contains(&id) => st.window_color[(id - ids::COLOR) as usize],
+        ids::TEXT_SPEED => Level::TextSpeed,
+        ids::SKIP_SPEED => Level::SkipSpeed,
+        ids::AUTO_SPEED => Level::AutoSpeed,
+        ids::ALPHA => Level::Transparency,
+        _ if (ids::COLOR..ids::ALPHA).contains(&id) => Level::Colour((id - ids::COLOR) as usize),
         _ => return None,
     })
+}
+
+fn slider(st: &Settings, id: i32) -> Option<f32> {
+    level_of(id).map(|l| l.get(st))
 }
 
 /// The confirmations of page 2 in area order, as dialog questions; `None`
@@ -210,31 +215,44 @@ const LANGUAGES: [Language; 3] = [
     Language::TraditionalChinese,
 ];
 
-/// A switch's state (skip and auto mode are the game's, not settings).
-fn switch(st: &Settings, id: i32, skip: bool, auto: bool) -> Option<bool> {
+/// The switch behind control `id` (skip and auto mode are the game's, not
+/// settings).
+fn switch_of(id: i32) -> Option<Switch> {
     Some(match id {
-        ids::TYPEWRITER => st.typewriter,
-        ids::PUNCTUATION => st.punctuation_pause,
-        ids::SKIP => skip,
-        ids::AUTO => auto,
-        ids::KEEP_AUTO => st.keep_auto_after_choices,
-        ids::KEEP_SKIP => st.keep_skip_after_choices,
-        ids::AUTO_SAVE => st.auto_save_at_choices,
-        ids::FIXED_WINDOW => st.fixed_window,
-        ids::TOOLTIPS => st.tooltips,
+        ids::TYPEWRITER => Switch::Typewriter,
+        ids::PUNCTUATION => Switch::PunctuationPause,
+        ids::KEEP_AUTO => Switch::KeepAuto,
+        ids::KEEP_SKIP => Switch::KeepSkip,
+        ids::AUTO_SAVE => Switch::AutoSave,
+        ids::FIXED_WINDOW => Switch::FixedWindow,
+        ids::TOOLTIPS => Switch::Tooltips,
         _ if (ids::CONFIRM..ids::CONFIRM + 10).contains(&id) => {
-            match CONFIRMS[(id - ids::CONFIRM) as usize] {
-                Some(q) => st.confirm[q],
-                None => st.confirm_event,
-            }
+            CONFIRMS[(id - ids::CONFIRM) as usize].map_or(Switch::ConfirmEvent, Switch::Confirm)
         }
         _ => return None,
     })
 }
 
+/// A switch's state.
+fn switch(st: &Settings, id: i32, skip: bool, auto: bool) -> Option<bool> {
+    match id {
+        ids::SKIP => Some(skip),
+        ids::AUTO => Some(auto),
+        id => switch_of(id).map(|s| s.get(st)),
+    }
+}
+
 /// Changes a setting from a click on control `id`; `value` is the slider
 /// position. Returns false if `id` is not a setting.
 pub fn apply(st: &mut Settings, id: i32, value: f32) -> bool {
+    if let Some(switch) = switch_of(id) {
+        switch.flip(st);
+        return true;
+    }
+    if let Some(level) = level_of(id) {
+        level.set(st, value);
+        return true;
+    }
     match id {
         ids::MODE | 1 => st.classic_mode = id == ids::MODE,
         _ if (ids::SCREEN_SPEED..ids::SCREEN_SPEED + 3).contains(&id) => {
@@ -242,26 +260,6 @@ pub fn apply(st: &mut Settings, id: i32, value: f32) -> bool {
         }
         _ if (ids::MAP_SPEED..ids::MAP_SPEED + 3).contains(&id) => {
             st.map_speed = (id - ids::MAP_SPEED) as u8
-        }
-        ids::TYPEWRITER => st.typewriter ^= true,
-        ids::PUNCTUATION => st.punctuation_pause ^= true,
-        ids::KEEP_AUTO => st.keep_auto_after_choices ^= true,
-        ids::KEEP_SKIP => st.keep_skip_after_choices ^= true,
-        ids::AUTO_SAVE => st.auto_save_at_choices ^= true,
-        ids::FIXED_WINDOW => st.fixed_window ^= true,
-        ids::TOOLTIPS => st.tooltips ^= true,
-        ids::TEXT_SPEED => st.text_speed = value,
-        ids::SKIP_SPEED => st.skip_speed = value,
-        ids::AUTO_SPEED => st.auto_speed = value,
-        ids::ALPHA => st.window_opacity = 1.0 - value,
-        _ if (ids::COLOR..ids::ALPHA).contains(&id) => {
-            st.window_color[(id - ids::COLOR) as usize] = value
-        }
-        _ if (ids::CONFIRM..ids::CONFIRM + 10).contains(&id) => {
-            match CONFIRMS[(id - ids::CONFIRM) as usize] {
-                Some(q) => st.confirm[q] ^= true,
-                None => st.confirm_event ^= true,
-            }
         }
         _ if (ids::RIGHT_CLICK..ids::RIGHT_CLICK + 6).contains(&id) => {
             st.right_click = RIGHT_CLICKS[(id - ids::RIGHT_CLICK) as usize]
@@ -276,20 +274,9 @@ pub fn apply(st: &mut Settings, id: i32, value: f32) -> bool {
 
 /// Puts back the defaults of the system pages (sound and language stay).
 pub fn reset(st: &mut Settings, defaults: &Settings) {
-    let keep = st.clone();
-    *st = defaults.clone();
-    st.language = keep.language;
-    st.master_on = keep.master_on;
-    st.master = keep.master;
-    st.music_on = keep.music_on;
-    st.music = keep.music;
-    st.effects_on = keep.effects_on;
-    st.effects = keep.effects;
-    st.voice_on = keep.voice_on;
-    st.voice = keep.voice;
-    st.voice_group_on = keep.voice_group_on;
-    st.voice_group = keep.voice_group;
-    st.cut_voice = keep.cut_voice;
+    controls::reset_all_but_sound(st, defaults);
+    // The one pair this page puts back among the sound settings.
+    (st.heffects_on, st.heffects) = (defaults.heffects_on, defaults.heffects);
 }
 
 impl System {

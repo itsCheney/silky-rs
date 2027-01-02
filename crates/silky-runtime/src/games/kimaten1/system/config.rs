@@ -1,5 +1,6 @@
 //! The settings page: the places and cells of `config_p`.
 
+use crate::controls::Switch;
 use std::sync::Arc;
 
 use silky_format::akb::Image;
@@ -45,25 +46,30 @@ pub fn family_id(id: i32) -> i32 {
     }
 }
 
+/// The switches this game has besides the family's.
+fn own_switch(id: i32) -> Option<Switch> {
+    Some(match id {
+        ids::PUNCTUATION => Switch::PunctuationPause,
+        ids::EMOTE => Switch::Emote,
+        ids::EMOTE_CG => Switch::EmoteCg,
+        ids::ASK_JUMP => Switch::Confirm(crate::screens::question::JUMP),
+        _ => return None,
+    })
+}
+
 /// Whether check box `id` is on.
 pub fn toggle(st: &Settings, m: Modes, id: i32) -> Option<bool> {
-    match id {
-        ids::PUNCTUATION => Some(st.punctuation_pause),
-        ids::EMOTE => Some(st.emote_animation),
-        ids::EMOTE_CG => Some(st.emote_cg_animation),
-        ids::ASK_JUMP => Some(st.confirm[crate::screens::question::JUMP]),
-        id => family::toggle(st, m, id),
+    match own_switch(id) {
+        Some(s) => Some(s.get(st)),
+        None => family::toggle(st, m, id),
     }
 }
 
 /// A click on a control that is not a slider.
 pub fn apply(st: &mut Settings, m: &mut Modes, id: i32) -> bool {
-    match id {
-        ids::PUNCTUATION => st.punctuation_pause ^= true,
-        ids::EMOTE => st.emote_animation ^= true,
-        ids::EMOTE_CG => st.emote_cg_animation ^= true,
-        ids::ASK_JUMP => st.confirm[crate::screens::question::JUMP] ^= true,
-        id => return family::apply(st, m, id),
+    match own_switch(id) {
+        Some(s) => s.flip(st),
+        None => return family::apply(st, m, id),
     }
     true
 }
@@ -71,9 +77,9 @@ pub fn apply(st: &mut Settings, m: &mut Modes, id: i32) -> bool {
 /// The reset button, for what the family's does not reset.
 pub fn reset(st: &mut Settings, d: &Settings) {
     family::reset(st, d);
-    st.punctuation_pause = d.punctuation_pause;
-    st.emote_animation = d.emote_animation;
-    st.emote_cg_animation = d.emote_cg_animation;
+    for switch in [Switch::PunctuationPause, Switch::Emote, Switch::EmoteCg] {
+        switch.reset(st, d);
+    }
 }
 
 pub fn help(id: i32) -> Option<&'static str> {

@@ -5,6 +5,7 @@
 //! The sample of the text speed and the line of help at the bottom are the
 //! program's own strings, read from the game folder.
 
+use crate::controls::{self, Level, Switch};
 use silky_format::game::Kind;
 
 use super::keys::Arrow;
@@ -232,36 +233,58 @@ impl Screen {
             (Page::System, 1025) => v.auto,
             (Page::System, 1281) => v.skip,
             (Page::System, 1536..=1539) => true,
+            // A volume answers while the switch of its row is on.
             (Page::Sound, id) if id < ids::CLICK_ENDS_VOICE && id & 0xff == 1 => {
-                match (id >> 8) as usize {
-                    0 => v.st.master_on,
-                    1 => v.st.music_on,
-                    2 => v.st.effects_on,
-                    3 => v.st.voice_on,
-                    _ => v.st.voice_group_on[speaker_of(id)],
-                }
+                self.switch_of(id - 1).is_some_and(|s| s.get(v.st))
             }
             _ => false,
         }
     }
 
+    /// The switch behind control `id` of this page. The auto and skip
+    /// switches are modes, not settings.
+    fn switch_of(&self, id: i32) -> Option<Switch> {
+        Some(match (self.page, id) {
+            (Page::System, ids::AUTO_CONTINUE) => Switch::KeepAuto,
+            (Page::System, ids::SKIP_CONTINUE) => Switch::KeepSkip,
+            (Page::System, ids::AUTO_SAVE) => Switch::AutoSave,
+            (Page::System, ids::HELP) => Switch::Tooltips,
+            (Page::System, ids::TEXT) => Switch::Typewriter,
+            (Page::System, 2048..=2055) => Switch::Confirm(QUESTIONS[(id - ids::CONFIRM) as usize]),
+            (Page::Sound, ids::CLICK_ENDS_VOICE) => Switch::CutVoice,
+            (Page::Sound, id) if id & 0xff == 0 => match id >> 8 {
+                0 => Switch::MasterOn,
+                1 => Switch::MusicOn,
+                2 => Switch::EffectsOn,
+                3 => Switch::VoiceOn,
+                _ => Switch::SpeakerOn(speaker_of(id)),
+            },
+            _ => return None,
+        })
+    }
+
+    /// The slider behind control `id` of this page and how far its knob
+    /// runs.
+    fn level_of(&self, id: i32) -> Option<(Level, i32)> {
+        Some(match (self.page, id) {
+            (Page::System, 769) => (Level::TextSpeed, SPEED_MAX),
+            (Page::System, 1025) => (Level::AutoSpeed, SPEED_MAX),
+            (Page::System, 1281) => (Level::SkipSpeed, SPEED_MAX),
+            (Page::System, 1536..=1538) => (Level::Colour((id - ids::COLOUR) as usize), COLOUR_MAX),
+            (Page::System, 1539) => (Level::Transparency, COLOUR_MAX),
+            (Page::Sound, 1) => (Level::Master, VOLUME_MAX),
+            (Page::Sound, 257) => (Level::Music, VOLUME_MAX),
+            (Page::Sound, 513) => (Level::Effects, VOLUME_MAX),
+            (Page::Sound, 769) => (Level::Voice, VOLUME_MAX),
+            (Page::Sound, _) => (Level::Speaker(speaker_of(id)), SPEAKER_MAX),
+            _ => return None,
+        })
+    }
+
     /// The value the slider `id` shows now.
     pub(super) fn shown_value(&self, id: i32, st: &Settings) -> i32 {
-        match (self.page, id) {
-            (Page::System, 769) => part(st.text_speed, SPEED_MAX),
-            (Page::System, 1025) => part(st.auto_speed, SPEED_MAX),
-            (Page::System, 1281) => part(st.skip_speed, SPEED_MAX),
-            (Page::System, 1536..=1538) => {
-                part(st.window_color[(id - ids::COLOUR) as usize], COLOUR_MAX)
-            }
-            (Page::System, 1539) => part(1.0 - st.window_opacity, COLOUR_MAX),
-            (Page::Sound, 1) => part(st.master, VOLUME_MAX),
-            (Page::Sound, 257) => part(st.music, VOLUME_MAX),
-            (Page::Sound, 513) => part(st.effects, VOLUME_MAX),
-            (Page::Sound, 769) => part(st.voice, VOLUME_MAX),
-            (Page::Sound, _) => part(st.voice_group[speaker_of(id)], SPEAKER_MAX),
-            _ => 0,
-        }
+        self.level_of(id)
+            .map_or(0, |(level, max)| part(level.get(st), max))
     }
 
     /// The area of `id` (left, top, right, bottom).
@@ -699,47 +722,27 @@ impl Screen {
     /// Moves the slider `id` to the pointer.
     pub fn slide(&self, id: i32, x: i32, st: &mut Settings) {
         let v = self.value(id, x);
-        match (self.page, id) {
-            (Page::System, 769) => st.text_speed = v as f32 / SPEED_MAX as f32,
-            (Page::System, 1025) => st.auto_speed = v as f32 / SPEED_MAX as f32,
-            (Page::System, 1281) => st.skip_speed = v as f32 / SPEED_MAX as f32,
-            (Page::System, 1536..=1538) => {
-                st.window_color[(id - ids::COLOUR) as usize] = v as f32 / COLOUR_MAX as f32
-            }
-            (Page::System, 1539) => st.window_opacity = (COLOUR_MAX - v) as f32 / COLOUR_MAX as f32,
-            (Page::Sound, 1) => st.master = v as f32 / VOLUME_MAX as f32,
-            (Page::Sound, 257) => st.music = v as f32 / VOLUME_MAX as f32,
-            (Page::Sound, 513) => st.effects = v as f32 / VOLUME_MAX as f32,
-            (Page::Sound, 769) => st.voice = v as f32 / VOLUME_MAX as f32,
-            (Page::Sound, _) => st.voice_group[speaker_of(id)] = v as f32 / SPEAKER_MAX as f32,
-            _ => {}
+        match self.level_of(id) {
+            // The transparency is worked out from the far end, as the
+            // opacity the game keeps.
+            Some((Level::Transparency, max)) => st.window_opacity = (max - v) as f32 / max as f32,
+            Some((level, max)) => level.set(st, v as f32 / max as f32),
+            None => {}
         }
     }
 
     /// A press on a switch or a choice. The auto and skip switches are the
     /// modes themselves, so they are handled by the caller.
     pub fn toggle(&self, id: i32, st: &mut Settings) {
+        if let Some(switch) = self.switch_of(id) {
+            switch.flip(st);
+            return;
+        }
         match (self.page, id) {
-            (Page::System, ids::AUTO_CONTINUE) => st.keep_auto_after_choices ^= true,
-            (Page::System, ids::SKIP_CONTINUE) => st.keep_skip_after_choices ^= true,
-            (Page::System, ids::AUTO_SAVE) => st.auto_save_at_choices ^= true,
-            (Page::System, ids::HELP) => st.tooltips ^= true,
-            (Page::System, ids::TEXT) => st.typewriter ^= true,
             (Page::System, 1792..=1794) => st.effect_speed = (id - ids::EFFECT) as u8,
-            (Page::System, 2048..=2055) => {
-                st.confirm[QUESTIONS[(id - ids::CONFIRM) as usize]] ^= true
-            }
             (Page::System, 2304..=2309) => {
                 st.right_click = RIGHT_CLICKS[(id - ids::RIGHT_CLICK) as usize]
             }
-            (Page::Sound, ids::CLICK_ENDS_VOICE) => st.cut_voice ^= true,
-            (Page::Sound, id) if id & 0xff == 0 => match (id >> 8) as usize {
-                0 => st.master_on ^= true,
-                1 => st.music_on ^= true,
-                2 => st.effects_on ^= true,
-                3 => st.voice_on ^= true,
-                _ => st.voice_group_on[speaker_of(id)] ^= true,
-            },
             _ => {}
         }
     }
@@ -765,17 +768,10 @@ impl Screen {
                 }
             }
             Page::Sound => {
-                st.master_on = d.master_on;
-                st.master = d.master;
-                st.music_on = d.music_on;
-                st.music = d.music;
-                st.effects_on = d.effects_on;
-                st.effects = d.effects;
-                st.voice_on = d.voice_on;
-                st.voice = d.voice;
-                st.voice_group = d.voice_group;
-                st.voice_group_on = d.voice_group_on;
-                st.cut_voice = d.cut_voice;
+                // It has no effects of certain scenes.
+                let h = (st.heffects_on, st.heffects);
+                controls::reset_sound(st, d);
+                (st.heffects_on, st.heffects) = h;
             }
         }
     }

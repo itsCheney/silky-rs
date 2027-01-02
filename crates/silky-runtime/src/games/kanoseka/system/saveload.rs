@@ -23,8 +23,6 @@ const GRID: Grid = Grid {
     rows: 4,
     columns: 2,
 };
-/// Cells on screen.
-pub const CELLS: usize = 8;
 
 pub use family::{entry, View};
 
@@ -41,7 +39,7 @@ pub mod ids {
     pub const DELETE_ALL: i32 = 1025;
 }
 
-/// What the page is showing: `top` counts rows of two.
+/// The page as the family's list sees it: `top` counts rows of two.
 pub(crate) fn view_of(saving: bool, delete_mode: bool, top: usize) -> View {
     View {
         grid: GRID,
