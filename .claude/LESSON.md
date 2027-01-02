@@ -1,12 +1,66 @@
 # Lessons shared across games
 
-Look here first when a game misbehaves: find the symptom, check the cause in your game, then look at the other games named. When a task ends, add what you learned: symptom, cause, what to check, games seen. Extend an entry before adding a new one, and keep it short. Facts about one game belong on its page in `docs/games/`.
+Two parts: how the logic the games share works, and a lookup by symptom. When a game misbehaves, find the symptom, read the shared mechanism it points to, check the cause in your game, then look at the other games named. Port a new game by starting from the shared logic and writing only the differences. When a task ends, add what you learned: symptom, cause, what to check, games seen. Extend an entry before adding a new one, and keep it short. Facts about one game belong on its page in `docs/games/`.
+
+## How the shared logic works
+
+Paths are under `crates/silky-runtime/src/`. This describes this runtime; where a game's original differs and it is not yet handled, that is a fault to fix, not a rule.
+
+### The loop and its states
+- `Session::run` runs the scripts until a call yields a `Pause`, and turns it into a state: `Text` (a message waits), `Choice`, `Busy` (a timed wait or transition), `Title`, `Movie`, `Ended`.
+- While a state other than `Busy` waits, or a screen or box is open over it, the script stands still. Input goes first to what is on top: box, screen, game panel, then the message.
+- A game differs by its `SPEC` (values), its `Pause` and `Screen` enums (`games/mod.rs`), and `Layout` or title checks in `session.rs` and `ui.rs`.
+
+### Story advance and text reveal
+- A new message: logged, `shown_ms` 0, typed out by `revealed()`. Typewriter off, skip, held Ctrl or a load show it whole.
+- Advancing is two steps (`advance`): a line still typing comes up whole; the next one runs the script.
+- Enter, Space and wheel down are `proceed()`: it also ends a key wait, and a hidden window only comes back.
+- A left click does the same on a message, but first stops skip or auto, and stops there.
+- Auto waits for the whole line and the voice. `Busy` waits differ: some end on skip, some on a click or Ctrl, some on neither.
+- Differs: typing interval, punctuation pause and whether the wait comes before or after a character (ドージン, 缶詰, なないろ); ドージン bubbles and シンソウノイズ, なないろ, 同級生 clicks have their own paths; `proceed` has per-game exits for notebooks, boxes and pointer-driven screens.
+
+### Mouse wheel
+- `Session::wheel` takes one notch. Nothing during fades or a box. Then the top layer gets it: a game notebook, なないろ's own handler, the open screen (lists and pages scroll; the backlog closes on down at its newest entry), else the message.
+- On a message: up opens the backlog, down is `proceed()`.
+- Differs: きまぐれテンプテーション's scripts also read a notch counter.
+
+### Right click and Escape
+- Order in `secondary_click`: what has no way out (deduction screens), game panels, the staff roll and movies, `back()` (box, title sub menu, game screen, panel, side menu, screen), the replay question, the game's own handler, a hidden window, then the setting `right_click`.
+- The setting: hide the window (default), settings, skip, auto, load, save. It applies to a message; a selection needs the game's own handler (背徳, シンソウノイズ, the アペイリア family's mail screen).
+- `escape()` is the shorter chain: it cancels and asks, but never runs the setting.
+- Differs: extra choices (背徳 scene recording), what stops skip first, and how a replay is detected and left (H 69 in the アペイリア family, ドージン and リルカ).
+
+### Backlog
+- The session keeps up to 300 entries, each with the speaker, text, voice and a whole save state. Saves do not hold the log.
+- It opens from a message by wheel up or its button (also Backspace in シンソウノイズ, なないろ and 同級生), and in 同級生 also from its room and map screens.
+- A jump restores that entry's state and cuts the log after it. Loading a slot empties the log and starts it with the loaded line.
+- Differs: own screens in シンソウノイズ, 背徳, 同級生 and the アペイリア family; the others use `screens.rs`. Marked voices, rows and wheel steps are per screen.
+
+### Opening and leaving a menu
+Two kinds, and they are left differently.
+- **Opened by the player** (settings, save, load, backlog, boxes): drawn over a script that stands still. Opening turns auto and skip off. Closing (`close_screen`, `finish_close`) only removes it; settings are written then, and some screens fade or slide first.
+- **Called by the script** (extras, staff roll, deduction and other game screens): the script is paused for an answer. Push the result, set `Busy`, call `run()`.
+- A menu opened from the title goes back to the title. A `Yes/no` box sits above both kinds and `back()` closes it first.
+
+### What a load and a return to the title reset
+| | Load a slot or jump in the log | Return to title (`to_title`) |
+| --- | --- | --- |
+| Script variables | from the save | kept, `main.mes` starts again |
+| `Scene` (what is on screen) | from the save | emptied |
+| `Play`, `InPlay`, `Ui` | new (`Ui` keeps the clock) | new |
+| Backlog | emptied by a slot load, cut by a jump | emptied |
+| Settings, system data, unlock flags | kept | kept |
+
+- Anything on screen that is not in `Scene` is gone after a load unless it is rebuilt: `load_state` replays the music, and the game's `after_load` (`SPEC`) rebuilds the rest.
+- A loaded message shows whole. Some loads run a fade first (なないろ), and a save on a selection or walking map reopens it.
+
+# Lookup by symptom
 
 ## Controls
 
 ### Mouse wheel
 Expected: wheel up opens the backlog; wheel down goes on with the story, and a turn while a line is still typing shows the whole line first.
-- The shared path is `Session::wheel` (`session.rs`). Down on a message is `proceed()`, the same as Enter, for every game; なないろ takes it earlier (`nanairo_wheel`) and きまぐれテンプテーション also counts notches for its scripts. Do not add per-title lists here. Test: `wheel_tests.rs`.
+- Shared logic: see Mouse wheel above. Do not add per-title lists for wheel down. Test: `wheel_tests.rs`.
 - Every screen needs its own wheel arm (backlog, extras, save pages, notebooks). A missing arm is silent.
 - Wheel up at a selection opens the backlog only in シンソウノイズ.
 - `f32::signum(0.0)` is 1: a sideways tilt must be dropped before taking the sign (`silky-player`).
@@ -22,8 +76,21 @@ Shared: `Session::press` (`bar::SKIP`, `SKIP_ALL`, `NEXT_CHOICE`) and `Session::
 
 ## Screens
 
+### Save, load and settings: the logic Silky games share
+The screens look different but do the same jobs. Start from this when porting one, and keep only the differences per game.
+- **Settings:** a system and a sound side (同級生 has two system pages). Values live in one `Settings` (`system.json`) for every game. Per game: which controls exist, layout, slider range and steps, voice rows, what Reset covers. Reset goes back to `Settings::for_title`, never `Settings::default`.
+- **Saves:** manual, quick and auto kinds, slot names `save###`, `quick`, `quickNN`, `autoNN`, one file format of our own. A click saves, overwrites, loads or deletes, mostly through a confirmation.
+- **Per game:** slot counts, whether quick saves stack, auto save order, thumbnail size, memo or comment, which clicks ask first, what cannot be deleted. Read these from the program; do not take another game's.
+- **Which save screen:**
+  - Scrolling list with tabs (`screens.rs`): ふゆから, きまぐれ2, リルカ, ドージン. なないろ is drawn with it too, but its program has 13 pages of 10.
+  - 100 manual, 10 quick, 10 auto with quick and auto boxes (`games/apeiria/system/` rules): アペイリア, カサブランカ, 夏の風鈴 (menu column), バタフライシーカー and カオスナイトメア (bottom strip), 缶詰 (bottom bar, own copy of the rules), きまぐれ1. In 缶詰 the boxes load without asking.
+  - Numbered pages of 10: 背徳 (10 manual, 2 auto, 1 quick) and 同級生 (14, 2, 1), each written on its own.
+- **Which settings screen:** `menus.rs` (ふゆから, きまぐれ2, リルカ, ドージン); the アペイリア family logic with per-game looks (the seven above); their own (背徳, なないろ, 同級生 with two system pages and a sound page).
+- A screen with more slots than the save code fills shows empty pages: check counts on both sides, and that the thumbnail size saved is the one drawn.
+- シンソウノイズ is not a Silky game and its screens differ: do not assume this applies to it.
+
 ### Black or blank screen after leaving a screen
-- The script is paused for a screen (extras, staff roll) and must be run again on exit: answer the pause, set `State::Busy`, call `run()`. `advance()` only works at a message and does nothing here. Seen in 背徳 (`answer_extras`).
+- A script-called screen (see Opening and leaving a menu) was not run again on exit. `advance()` only works at a message and does nothing here. Seen in 背徳 (`answer_extras`).
 - A screen drawn without the game behind it: the history screen is an overlay (背徳).
 - An effect may leave the background black on purpose until the script copies it back (景の海のアペイリア attacks).
 
@@ -33,7 +100,7 @@ Shared: `Session::press` (`bar::SKIP`, `SKIP_ALL`, `NEXT_CHOICE`) and `Session::
 
 ### Right click does nothing, or the wrong thing
 - Each game has its own set of choices (some have a seventh, such as scene recording) and its own rules: at a selection, on the title's extras menu, during a replay (asks to go back to the scene list), while a window is hidden.
-- Order matters in `Session::secondary_click`: dialogs and screens close first, then the game's handler, then the shared setting.
+- Check where your case falls in the order under Right click and Escape above.
 - Still open in 背徳: right click in a replayed scene does not ask to go back.
 
 ### Text or tooltips far apart, off screen or missing
@@ -45,7 +112,7 @@ Layer order between window panel, portrait, table panels and boards has to be re
 ## State, saves and settings
 
 ### Something stays behind after a load or a return to the title
-Put per-play state in `Play` (`host.rs`) or `InPlay` (`session.rs`), which are made again on reset and load (ADR 3). Watch pending second steps of effects, timers measured on their own clock, and CG-unlock tracking that is neither saved nor rebuilt. Tests: `leftover_tests.rs`.
+See the reset table above. Put per-play state in `Play` (`host.rs`) or `InPlay` (`session.rs`), which are made again on reset and load (ADR 3). Watch pending second steps of effects, timers measured on their own clock, and CG-unlock tracking that is neither saved nor rebuilt. Tests: `leftover_tests.rs`.
 
 ### Saving at a selection
 Several games can save while the options are up. Check: the save loads back onto the selection, no wait is left over after loading, the thumbnail is fresh, and loading does not take a second auto save (きまぐれテンプテーション, なないろ, シンソウノイズ).
