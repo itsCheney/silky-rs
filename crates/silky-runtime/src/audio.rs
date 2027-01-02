@@ -54,6 +54,17 @@ impl Pcm {
         })
     }
 
+    /// Like [`Pcm::from_ogg`], with the loop points that the file's
+    /// `SampleStart=` and `SampleEnd=` comments give, in frames (end
+    /// exclusive).
+    pub fn from_ogg_looped(data: &[u8]) -> Result<Self> {
+        let mut pcm = Self::from_ogg(data)?;
+        let r = lewton::inside_ogg::OggStreamReader::new(std::io::Cursor::new(data))
+            .map_err(|e| Error::Invalid(format!("Ogg Vorbis: {e}")))?;
+        pcm.loop_frames = loop_points(&r.comment_hdr.comment_list, pcm.frames.len());
+        Ok(pcm)
+    }
+
     pub fn from_ogg(data: &[u8]) -> Result<Self> {
         let err = |e: lewton::VorbisError| Error::Invalid(format!("Ogg Vorbis: {e}"));
         let mut r =
@@ -74,6 +85,21 @@ impl Pcm {
             loop_frames: None,
         })
     }
+}
+
+/// The loop of the `SampleStart=` and `SampleEnd=` comments, clamped to
+/// `len` frames. A missing start is the beginning; without an end there is
+/// no loop.
+fn loop_points(comments: &[(String, String)], len: usize) -> Option<(usize, usize)> {
+    let value = |name: &str| {
+        comments
+            .iter()
+            .find(|(k, _)| k == name)
+            .and_then(|(_, v)| v.trim().parse::<usize>().ok())
+    };
+    let end = value("SampleEnd")?.min(len);
+    let start = value("SampleStart").unwrap_or(0);
+    (start < end).then_some((start, end))
 }
 
 #[derive(Debug)]
@@ -204,6 +230,31 @@ impl Mixer {
         gain: f32,
         decode: impl FnOnce() -> Result<Arc<Pcm>> + Send + 'static,
     ) {
+        self.start_later(bus, channel, looping, false, gain, decode);
+    }
+
+    /// [`Mixer::play_later`] for a sound that also loops when the decoded
+    /// sound turns out to have loop points.
+    pub(crate) fn play_later_by_points(
+        &self,
+        bus: Bus,
+        channel: i32,
+        looping: bool,
+        gain: f32,
+        decode: impl FnOnce() -> Result<Arc<Pcm>> + Send + 'static,
+    ) {
+        self.start_later(bus, channel, looping, true, gain, decode);
+    }
+
+    fn start_later(
+        &self,
+        bus: Bus,
+        channel: i32,
+        looping: bool,
+        loop_by_points: bool,
+        gain: f32,
+        decode: impl FnOnce() -> Result<Arc<Pcm>> + Send + 'static,
+    ) {
         let Some(token) = self.with(|s| {
             s.tracks.remove(&(bus, channel));
             s.next_token += 1;
@@ -223,6 +274,7 @@ impl Mixer {
                             let frames = (rate as u64 * ms as u64 / 1000).max(1) as f32;
                             (gain / frames, gain)
                         });
+                        let looping = looping || (loop_by_points && pcm.loop_frames.is_some());
                         s.tracks.insert(
                             (bus, channel),
                             Track {
@@ -265,12 +317,16 @@ impl Mixer {
         });
     }
 
-    /// Fades a channel out over `ms` milliseconds, then stops it.
+    /// Fades a channel out over `ms` milliseconds, then stops it. A sound
+    /// that is still being decoded is dropped instead.
     pub fn fade_out(&self, bus: Bus, channel: i32, ms: u32) {
         let frames = (self.rate as u64 * ms as u64 / 1000).max(1) as f32;
         self.with(|s| {
             if let Some(t) = s.tracks.get_mut(&(bus, channel)) {
                 t.fade = Some(t.gain / frames);
+            } else {
+                s.pending.remove(&(bus, channel));
+                s.rising.remove(&(bus, channel));
             }
         });
     }
@@ -410,6 +466,51 @@ mod tests {
         let mut out = [0.0f32; 40];
         m.fill(&mut out, 2);
         assert!(!m.is_playing(Bus::Voice, 1));
+    }
+
+    #[test]
+    fn fade_out_while_still_decoding_leaves_silence() {
+        let m = Mixer::new(100);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let (done, finished) = std::sync::mpsc::channel::<()>();
+        m.play_later_by_points(Bus::Effect, 4, false, 1.0, move || {
+            wait.recv().ok();
+            let sound = pcm(10, Some((2, 4)));
+            done.send(()).ok();
+            Ok(sound)
+        });
+        m.fade_out(Bus::Effect, 4, 500);
+        assert!(!m.is_playing(Bus::Effect, 4));
+        go.send(()).unwrap();
+        finished.recv().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let mut out = [1.0f32; 16];
+        m.fill(&mut out, 2);
+        assert!(!m.is_playing(Bus::Effect, 4));
+        assert_eq!(out, [0.0; 16]);
+    }
+
+    #[test]
+    fn a_loop_wraps_at_exactly_its_end() {
+        let comments =
+            [("SampleStart", "2"), ("SampleEnd", "4")].map(|(k, v)| (k.to_string(), v.to_string()));
+        let points = loop_points(&comments, 10);
+        assert_eq!(points, Some((2, 4)));
+        assert_eq!(loop_points(&comments, 3), Some((2, 3)));
+        assert_eq!(loop_points(&comments, 2), None);
+        let m = Mixer::new(100);
+        m.play_later_by_points(Bus::Effect, 0, false, 1.0, move || Ok(pcm(10, points)));
+        for _ in 0..500 {
+            if m.position(Bus::Effect, 0).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        let mut out = [0.0f32; 8];
+        m.fill(&mut out, 1);
+        let got: Vec<i32> = out.iter().map(|v| (v * 200.0).round() as i32).collect();
+        assert_eq!(got, [0, 1, 2, 3, 2, 3, 2, 3]);
+        assert!(m.is_playing(Bus::Effect, 0));
     }
 
     #[test]

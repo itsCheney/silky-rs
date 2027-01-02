@@ -1517,13 +1517,24 @@ impl Runtime {
             }
             _ => 1.0,
         };
-        self.audio.play_later(bus, ch, looping, gain, move || {
-            Ok(Arc::new(if key.ends_with(".ogg") {
+        // シンソウノイズ loops a sound by the points in its Ogg comments,
+        // on any channel.
+        let by_points = self.assets.game().title == Title::ShinsouNoise && key.ends_with(".ogg");
+        let decode = move || {
+            Ok(Arc::new(if by_points {
+                Pcm::from_ogg_looped(&data)?
+            } else if key.ends_with(".ogg") {
                 Pcm::from_ogg(&data)?
             } else {
                 Pcm::from_wav(&data)?
             }))
-        });
+        };
+        if by_points && bus != Bus::Music {
+            self.audio
+                .play_later_by_points(bus, ch, looping, gain, decode);
+        } else {
+            self.audio.play_later(bus, ch, looping, gain, decode);
+        }
         Ok(())
     }
 
