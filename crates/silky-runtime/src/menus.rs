@@ -1590,9 +1590,8 @@ pub fn is_slider(page: Page, id: i32) -> bool {
 
 /// Puts back the defaults of one page.
 pub fn reset(st: &mut Settings, page: Page, title: silky_format::game::Title) {
-    let d = Settings::default();
-    // The speakers' volumes of a new install differ by game.
-    let speakers = Settings::for_title(title).voice_group;
+    // What a new install of this game has.
+    let d = Settings::for_title(title);
     match page {
         Page::System => {
             let sound = (
@@ -1639,7 +1638,7 @@ pub fn reset(st: &mut Settings, page: Page, title: silky_format::game::Title) {
             st.voice_on = d.voice_on;
             st.voice = d.voice;
             st.voice_group_on = [true; crate::system::VOICE_GROUP_SLOTS];
-            st.voice_group = speakers;
+            st.voice_group = d.voice_group;
             st.cut_voice = d.cut_voice;
         }
     }
@@ -1661,5 +1660,24 @@ fn language_option(k: usize) -> Language {
         0 => Language::English,
         1 => Language::SimplifiedChinese,
         _ => Language::TraditionalChinese,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use silky_format::game::Title;
+
+    #[test]
+    fn reset_restores_the_games_own_defaults() {
+        for title in [Title::Fuyukuru, Title::Kimaten2, Title::Doujin] {
+            let new = Settings::for_title(title);
+            let mut st = new.clone();
+            st.window_opacity = 0.1;
+            st.text_speed = 0.9;
+            st.punctuation_pause ^= true;
+            reset(&mut st, Page::System, title);
+            assert_eq!(st, new, "{title:?}");
+        }
     }
 }
