@@ -32,7 +32,7 @@ Paths are under `crates/silky-runtime/src/`. This describes this runtime; where 
 
 ### Backlog
 - The session keeps up to 300 entries, each with the speaker, text, voice and a whole save state. Saves do not hold the log.
-- It opens from a message (wheel up, button, Backspace), and in 同級生 also from its room and map screens.
+- It opens from a message by wheel up or its button (also Backspace in シンソウノイズ, なないろ and 同級生), and in 同級生 also from its room and map screens.
 - A jump restores that entry's state and cuts the log after it. Loading a slot empties the log and starts it with the loaded line.
 - Differs: own screens in シンソウノイズ, 背徳, 同級生 and the アペイリア family; the others use `screens.rs`. Marked voices, rows and wheel steps are per screen.
 
