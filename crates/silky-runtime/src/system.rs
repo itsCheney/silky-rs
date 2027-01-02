@@ -94,13 +94,14 @@ pub struct Settings {
     /// overwrite, delete, delete all (in the order of the dialog
     /// questions, see [`crate::screens::question`]).
     pub confirm: [bool; 9],
-    /// 背徳と欲望の間で: the settings screen's auto mode box and its last two
-    /// confirmations. Kept for the screen; nothing reads them yet.
+    /// 背徳と欲望の間で: the settings screen's auto mode box and two of its
+    /// confirmations (back to the recorded scene list, which nothing asks
+    /// yet, and delete all recorded scenes).
     pub auto_box: bool,
     pub confirm_extra: [bool; 2],
-    /// 背徳と欲望の間で: the seventh right click choice is set. What it does
-    /// is not known, so a right click hides the window.
-    pub right_click_seventh: bool,
+    /// 背徳と欲望の間で: a right click starts or ends recording a scene, in
+    /// place of `right_click`.
+    pub right_click_rec: bool,
     pub right_click: RightClick,
     pub language: Option<Language>,
     pub master_on: bool,
@@ -176,7 +177,7 @@ impl Default for Settings {
             confirm: [true; 9],
             auto_box: true,
             confirm_extra: [true; 2],
-            right_click_seventh: false,
+            right_click_rec: false,
             right_click: RightClick::HideWindow,
             language: None,
             master_on: true,

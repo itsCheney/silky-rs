@@ -2,17 +2,23 @@
 //! (Settings, Save/Load, Backlog, Extras, RecScene, and Staff Roll).
 
 use super::backlog::{Backlog, BacklogAction};
-use super::config::{Config, ConfigAction, NavTab, Tab};
-use super::omake::{Action, Omake};
+use std::sync::Arc;
+
+use super::config::{self, Config, ConfigAction, NavTab, Tab};
+use super::dialog;
+use super::logwnd::{self, LogWindow, WindowAction};
+use super::omake::{self, Action, Omake};
 use super::saveload::{SaveLoad, SaveLoadAction};
 use super::staff::Staff;
 use super::{Pause, Screen};
 use crate::canvas::Canvas;
+use crate::games::doukyuusei::room;
 use crate::games::GameScreen;
+use crate::scene::Scene;
 use crate::screens::{Action as ConfirmAction, Mode, Screen as TopScreen};
 use crate::session::{InPlay, Session};
-use crate::system::Settings;
-use crate::ui::Button;
+use crate::system::{RightClick, Settings};
+use crate::ui::{bar, Button};
 use crate::Result;
 
 impl Session {
@@ -129,7 +135,176 @@ impl Session {
         self.ui.hover = None;
         self.frame = None;
         self.rt.answer_extras(&mut self.vm, value);
-        self.advance()
+        self.state = crate::session::State::Busy;
+        self.run()
+    }
+
+    fn is_haitoku(&self) -> bool {
+        self.rt.assets.game().title == silky_format::game::Title::Haitoku
+    }
+
+    /// A right click or Escape on the title's extras menu goes back to the
+    /// main one.
+    pub(crate) fn haitoku_title_cancel(&mut self) -> Result<bool> {
+        if !self.is_haitoku()
+            || self.state != crate::session::State::Title
+            || self.ui.title != Some(true)
+            || self.play.screen.is_some()
+        {
+            return Ok(false);
+        }
+        self.press(Button::Title(crate::ui::title::BACK))?;
+        self.frame = None;
+        Ok(true)
+    }
+
+    /// A right click at a message or a selection. While skipping it only
+    /// stops that; otherwise it does what the settings screen says. Returns
+    /// whether the click is dealt with.
+    pub(crate) fn haitoku_right_click(&mut self) -> Result<bool> {
+        use crate::session::State;
+        if !self.is_haitoku() || self.state == State::Title {
+            return Ok(false);
+        }
+        // Held Ctrl stops nothing at a selection.
+        if self.ui.skip || self.ctrl_held && self.state != State::Choice {
+            self.ui.skip = false;
+            self.play.skip_to_choice = false;
+            self.frame = None;
+            return Ok(true);
+        }
+        let choice = self.state == State::Choice;
+        if self.state != State::Text && !choice {
+            return Ok(false);
+        }
+        self.frame = None;
+        if self.ui.window_hidden {
+            self.ui.window_hidden = false;
+            self.base = None;
+            return Ok(true);
+        }
+        if self.rt.system.settings.right_click_rec {
+            self.toggle_haitoku_rec();
+            return Ok(true);
+        }
+        match self.rt.system.settings.right_click {
+            RightClick::HideWindow => {
+                self.ui.window_hidden = true;
+                self.base = None;
+            }
+            RightClick::Settings => self.open_system(room::Sys::Settings),
+            // Loading needs a save to load.
+            RightClick::Load if self.saves.as_ref().is_some_and(|s| !s.list().is_empty()) => {
+                self.open_system(room::Sys::Load)
+            }
+            RightClick::Load => self.open_system(room::Sys::Settings),
+            RightClick::Save if self.can_open(room::Sys::Save) => self.open_system(room::Sys::Save),
+            RightClick::Save => self.open_system(room::Sys::Settings),
+            // At a selection the mode starts once it is made.
+            RightClick::Skip if choice => self.play.modes_at_choice.0 ^= true,
+            RightClick::Auto if choice => self.play.modes_at_choice.1 ^= true,
+            RightClick::Skip => self.press(Button::Bar(bar::SKIP))?,
+            RightClick::Auto => self.press(Button::Bar(bar::AUTO))?,
+        }
+        Ok(true)
+    }
+
+    /// The bytes a typed save comment holds, for the games whose box takes
+    /// one this way.
+    pub(crate) fn memo_bytes(&self) -> Option<usize> {
+        if self.is_haitoku() {
+            return Some(dialog::COMMENT_BYTES);
+        }
+        self.ap_system.as_ref().map(|s| s.tables.memo_bytes())
+    }
+
+    /// Whether `action` asks with the save or load box (a slot picked on
+    /// the save screen).
+    pub(crate) fn haitoku_note(&self, action: &ConfirmAction) -> bool {
+        let on_screen = matches!(
+            self.play.screen,
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::SaveLoad(_))))
+        );
+        on_screen
+            && matches!(
+                action,
+                ConfirmAction::Save(_) | ConfirmAction::SaveNew(_) | ConfirmAction::Load(_)
+            )
+    }
+
+    /// Whether `slot` is a recorded scene of this game.
+    pub(crate) fn haitoku_scene(&self, slot: &str) -> bool {
+        self.is_haitoku() && is_scene(slot)
+    }
+
+    /// The setting that says whether `action` is asked about.
+    pub(crate) fn confirm_flag(&mut self, action: &ConfirmAction) -> &mut bool {
+        let haitoku = self.is_haitoku();
+        let s = &mut self.rt.system.settings;
+        match action {
+            ConfirmAction::Delete(slot) if haitoku && is_scene(slot) => {
+                &mut s.confirm[config::DELETE_SCENE]
+            }
+            ConfirmAction::DeleteAllScenes => &mut s.confirm_extra[config::DELETE_ALL_SCENES],
+            _ => &mut s.confirm[action.question()],
+        }
+    }
+
+    pub(crate) fn haitoku_delete_scenes(&mut self) -> Result<()> {
+        if let Some(saves) = &self.saves {
+            for i in 0..omake::REC_SLOTS {
+                let slot = Omake::rec_slot_name(i);
+                if saves.read(&slot).is_ok() {
+                    saves.delete(&slot)?;
+                }
+            }
+        }
+        self.refresh_screen();
+        Ok(())
+    }
+
+    pub(crate) fn haitoku_dialog_hit(&self, x: i32, y: i32) -> Option<Button> {
+        let d = self.play.dialog.as_ref()?;
+        let note = self.haitoku_note(&d.action).then_some(d.commenting);
+        dialog::hit(&self.rt.assets, note, x, y)
+    }
+
+    pub(crate) fn haitoku_draw_dialog(&mut self, canvas: &mut Canvas) -> Result<()> {
+        let Some(d) = &self.play.dialog else {
+            return Ok(());
+        };
+        use dialog::question as q;
+        let question = match &d.action {
+            ConfirmAction::Save(_) if !d.fresh => q::OVERWRITE,
+            ConfirmAction::Load(_) => q::LOAD,
+            ConfirmAction::Delete(slot) if is_scene(slot) => q::DELETE_SCENE,
+            ConfirmAction::Delete(_) => q::DELETE,
+            ConfirmAction::DeleteAll => q::DELETE_ALL,
+            ConfirmAction::DeleteAllScenes => q::DELETE_ALL_SCENES,
+            ConfirmAction::Title => q::TITLE,
+            ConfirmAction::Quit => q::QUIT,
+            _ => q::SAVE,
+        };
+        let note = self.haitoku_note(&d.action);
+        let picture = match (&d.action, &self.saves) {
+            (ConfirmAction::Load(slot), Some(saves)) if note => saves.thumb(slot),
+            _ => self.play.thumb.clone(),
+        }
+        .map(Arc::new);
+        let note = note.then_some(dialog::Note {
+            picture: picture.as_ref(),
+            edit: d.commenting,
+        });
+        let text = self.renderer.text();
+        dialog::draw(
+            canvas,
+            &mut self.rt.assets,
+            &self.ui,
+            d,
+            question,
+            note,
+            text,
+        )
     }
 
     pub(crate) fn open_haitoku_config(&mut self, tab: Tab) {
@@ -170,12 +345,113 @@ impl Session {
         for e in &mut self.log {
             e.marked = false;
         }
-        if let Ok(bl) = Backlog::open(&self.rt.assets, self.log.len()) {
-            self.play.screen = Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(bl))));
-            self.ui.skip = false;
-            self.ui.auto = false;
-            self.ui.hover = None;
-            self.frame = None;
+        // The history comes back in the form it was left in.
+        if self.rt.system.settings.window_log {
+            self.open_haitoku_log_window(self.log.len() - 1);
+        } else {
+            self.open_haitoku_full_log(self.log.len());
+        }
+    }
+
+    /// The full history screen, with the message before `end` at the
+    /// bottom.
+    fn open_haitoku_full_log(&mut self, end: usize) {
+        if let Ok(bl) = Backlog::open(&self.rt.assets, end) {
+            self.show_haitoku_log(Screen::Backlog(bl), false);
+        }
+    }
+
+    fn open_haitoku_log_window(&mut self, index: usize) {
+        if let Ok(w) = LogWindow::open(&self.rt.assets, index) {
+            self.show_haitoku_log(Screen::LogWindow(w), true);
+            self.haitoku_log_auto_voice();
+        }
+    }
+
+    fn show_haitoku_log(&mut self, screen: Screen, window: bool) {
+        self.play.screen = Some(TopScreen::Game(GameScreen::Haitoku(screen)));
+        if self.rt.system.settings.window_log != window {
+            self.rt.system.settings.window_log = window;
+            self.rt.system_changed = true;
+            self.flush_system();
+        }
+        self.ui.skip = false;
+        self.ui.auto = false;
+        self.ui.hover = None;
+        self.frame = None;
+    }
+
+    /// Plays the voice of the message in the history window.
+    fn haitoku_log_voice(&mut self) {
+        let Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) =
+            &mut self.play.screen
+        else {
+            return;
+        };
+        if let Some(file) = self.log.get(w.index).and_then(|e| e.voice.clone()) {
+            self.play.voice_queue.clear();
+            self.play.playing_marked = false;
+            let _ = self.rt.replay_voice(&file);
+            w.voiced = true;
+        }
+    }
+
+    /// Another message has come into the history window.
+    fn haitoku_log_moved(&mut self) {
+        // "Stop the voice at a click".
+        if self.rt.system.settings.cut_voice {
+            self.rt.stop_sound_voice();
+        }
+        self.haitoku_log_auto_voice();
+    }
+
+    fn haitoku_log_auto_voice(&mut self) {
+        if self.rt.system.settings.log_voice_auto {
+            self.haitoku_log_voice();
+        }
+    }
+
+    fn press_haitoku_log_window(&mut self, id: i32, y: i32) -> Result<()> {
+        let len = self.log.len();
+        let Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) =
+            &mut self.play.screen
+        else {
+            return Ok(());
+        };
+        let index = w.index;
+        let action = w.press(id, y, len);
+        self.frame = None;
+        let s = &mut self.rt.system.settings;
+        match action {
+            WindowAction::Stay => {}
+            WindowAction::Close => self.close_screen(),
+            // The shown message goes to the bottom row.
+            WindowAction::Full => self.open_haitoku_full_log(index + 1),
+            WindowAction::PlayVoice => self.haitoku_log_voice(),
+            WindowAction::ToggleAuto => {
+                s.log_voice_auto = !s.log_voice_auto;
+                self.rt.system_changed = true;
+                self.flush_system();
+            }
+            WindowAction::ToggleLoop => {
+                s.log_voice_loop = !s.log_voice_loop;
+                self.rt.system_changed = true;
+                self.flush_system();
+            }
+            WindowAction::Moved => self.haitoku_log_moved(),
+        }
+        Ok(())
+    }
+
+    /// A click while the history window is put away only brings it back.
+    pub(crate) fn haitoku_log_unhide(&mut self) -> bool {
+        match &mut self.play.screen {
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) if w.hidden => {
+                w.hidden = false;
+                self.frame = None;
+                true
+            }
+            _ => false,
         }
     }
 
@@ -225,6 +501,10 @@ impl Session {
     }
 
     pub(crate) fn haitoku_screen_press_down(&mut self, x: i32, y: i32) {
+        if self.haitoku_log_unhide() {
+            self.press_done = true;
+            return;
+        }
         let can_save = self.can_save_here() && self.saves.is_some();
         let has_log = !self.log.is_empty();
         let log_len = self.log.len();
@@ -250,6 +530,9 @@ impl Session {
                     } else {
                         false
                     }
+                }
+                Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) => {
+                    matches!(w.hit(x, y, log), Some(Button::Screen(id)) if w.press_down(id, y, log_len))
                 }
                 Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => {
                     if let Some(Button::Screen(id)) = omake.hit(x, y) {
@@ -290,6 +573,9 @@ impl Session {
                 Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(bl)))) => {
                     bl.drag(y, log_len)
                 }
+                Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) => {
+                    w.drag(y, log_len)
+                }
                 Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => {
                     if let Some(v) = omake.drag(x) {
                         rt.system.settings.music = v as f32 / 351.0;
@@ -314,6 +600,7 @@ impl Session {
         let released = match &mut self.play.screen {
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Config(cfg)))) => cfg.release(),
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(bl)))) => bl.release(),
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) => w.release(),
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => omake.release(),
             _ => false,
         };
@@ -324,10 +611,13 @@ impl Session {
     }
 
     pub(crate) fn haitoku_screen_back(&mut self) -> Result<()> {
+        if self.haitoku_log_unhide() {
+            return Ok(());
+        }
         if matches!(
             &self.play.screen,
             Some(TopScreen::Game(GameScreen::Haitoku(
-                Screen::Config(_) | Screen::SaveLoad(_) | Screen::Backlog(_)
+                Screen::Config(_) | Screen::SaveLoad(_) | Screen::Backlog(_) | Screen::LogWindow(_)
             )))
         ) {
             self.close_screen();
@@ -338,7 +628,10 @@ impl Session {
                 return Ok(());
             };
             match screen {
-                Screen::Config(_) | Screen::SaveLoad(_) | Screen::Backlog(_) => unreachable!(),
+                Screen::Config(_)
+                | Screen::SaveLoad(_)
+                | Screen::Backlog(_)
+                | Screen::LogWindow(_) => unreachable!(),
                 Screen::Omake(omake) => omake.back(),
                 Screen::Staff(_) => Action::Return(1),
             }
@@ -349,6 +642,7 @@ impl Session {
             }
             Action::Return(v) => self.finish_haitoku_pause(v)?,
             Action::PlayMusic(_)
+            | Action::DeleteAllRec
             | Action::StopMusic
             | Action::SetVolume(_)
             | Action::LoadRec(_)
@@ -358,9 +652,32 @@ impl Session {
     }
 
     pub(crate) fn haitoku_screen_wheel(&mut self, up: bool) -> bool {
+        if self.haitoku_log_unhide() {
+            return true;
+        }
         let saves = self.saves.as_ref();
         let log_len = self.log.len();
+        // Turning down past the newest message leaves the history.
+        let leave = !up
+            && match &self.play.screen {
+                Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(bl)))) => {
+                    bl.at_newest(log_len)
+                }
+                Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) => {
+                    w.index + 1 >= log_len
+                }
+                _ => false,
+            };
+        if leave {
+            self.close_screen();
+            return true;
+        }
+        let mut voice = false;
         let changed = match &mut self.play.screen {
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) => {
+                voice = w.step(up, log_len);
+                voice
+            }
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Omake(omake)))) => {
                 omake.wheel(up, saves)
             }
@@ -370,6 +687,9 @@ impl Session {
             }
             _ => false,
         };
+        if voice {
+            self.haitoku_log_moved();
+        }
         if changed {
             self.frame = None;
         }
@@ -387,6 +707,9 @@ impl Session {
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Backlog(_)))) => {
                 return self.press_haitoku_backlog(id, y);
             }
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(_)))) => {
+                return self.press_haitoku_log_window(id, y);
+            }
             _ => {}
         }
         let action = {
@@ -395,7 +718,10 @@ impl Session {
                 return Ok(());
             };
             match screen {
-                Screen::Config(_) | Screen::SaveLoad(_) | Screen::Backlog(_) => unreachable!(),
+                Screen::Config(_)
+                | Screen::SaveLoad(_)
+                | Screen::Backlog(_)
+                | Screen::LogWindow(_) => unreachable!(),
                 Screen::Omake(omake) => omake.press(&self.rt.assets, id, x, saves),
                 Screen::Staff(_) => Action::Stay,
             }
@@ -426,6 +752,7 @@ impl Session {
             Action::DeleteRec(slot) => {
                 self.ask(ConfirmAction::Delete(slot))?;
             }
+            Action::DeleteAllRec => self.ask(ConfirmAction::DeleteAllScenes)?,
             Action::Return(v) => self.finish_haitoku_pause(v)?,
         }
         Ok(())
@@ -510,6 +837,7 @@ impl Session {
             SaveLoadAction::SaveOverwrite(slot) => self.ask(ConfirmAction::Save(Some(slot))),
             SaveLoadAction::Load(slot) => self.ask(ConfirmAction::Load(slot)),
             SaveLoadAction::Delete(slot) => self.ask(ConfirmAction::Delete(slot)),
+            SaveLoadAction::DeleteAll => self.ask(ConfirmAction::DeleteAll),
             SaveLoadAction::ReturnTitle => self.ask(ConfirmAction::Title),
             SaveLoadAction::Back => {
                 self.close_screen();
@@ -538,7 +866,10 @@ impl Session {
                 self.close_screen();
                 Ok(())
             }
-            BacklogAction::Jump(idx) => self.ask(ConfirmAction::Jump(idx)),
+            BacklogAction::Window(idx) => {
+                self.open_haitoku_log_window(idx);
+                Ok(())
+            }
             BacklogAction::PlayVoice(file) => {
                 self.play.voice_queue.clear();
                 self.play.playing_marked = false;
@@ -583,12 +914,25 @@ impl Session {
             }
             Screen::SaveLoad(sl) => sl.hit(x, y, !self.log.is_empty()),
             Screen::Backlog(bl) => bl.hit(x, y, &self.log),
+            Screen::LogWindow(w) => w.hit(x, y, &self.log),
             Screen::Omake(omake) => omake.hit(x, y),
             Screen::Staff(_) => None,
         }
     }
 
     pub(crate) fn haitoku_screen_tick(&mut self) -> Result<()> {
+        // The loop repeats a voice the window has already played.
+        let voiced = matches!(
+            &self.play.screen,
+            Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) if w.voiced
+        );
+        if voiced {
+            if !self.rt.voice_playing() && self.rt.system.settings.log_voice_loop {
+                self.haitoku_log_voice();
+            }
+            // The speaker sign moves while the voice plays.
+            self.frame = None;
+        }
         let done = match &mut self.play.screen {
             Some(TopScreen::Game(GameScreen::Haitoku(Screen::Staff(staff)))) => {
                 self.frame = None;
@@ -603,7 +947,17 @@ impl Session {
     }
 
     pub(crate) fn haitoku_screen_frame(&mut self) -> Result<Canvas> {
-        let mut canvas = self.renderer.canvas();
+        // The history screens lie over the game picture, without the
+        // message window.
+        let mut canvas = match &self.play.screen {
+            Some(TopScreen::Game(GameScreen::Haitoku(
+                Screen::Backlog(_) | Screen::LogWindow(_),
+            ))) => self
+                .renderer
+                .render_scene(&self.rt.scene, &mut self.rt.assets, false)?,
+            _ => self.renderer.canvas(),
+        };
+        self.haitoku_draw_log_window(&mut canvas)?;
         let can_save = self.can_save_here() && self.saves.is_some();
         let has_log = !self.log.is_empty();
         let text = self.renderer.text();
@@ -628,6 +982,8 @@ impl Session {
                     |entry| entry.speaker_name.clone(),
                     text,
                 )?,
+                // Drawn above.
+                Screen::LogWindow(_) => {}
                 Screen::Omake(omake) => omake.draw(
                     &mut canvas,
                     &mut self.rt.assets,
@@ -639,4 +995,48 @@ impl Session {
         }
         Ok(canvas)
     }
+
+    fn haitoku_draw_log_window(&mut self, canvas: &mut Canvas) -> Result<()> {
+        let Some(TopScreen::Game(GameScreen::Haitoku(Screen::LogWindow(w)))) = &self.play.screen
+        else {
+            return Ok(());
+        };
+        if w.hidden {
+            return Ok(());
+        }
+        // The frame has its own colour: the window colour setting is not
+        // used here.
+        let parts = self.rt.assets.image(logwnd::SHEET)?;
+        canvas.draw_part(&parts, logwnd::BAND, 0, logwnd::TOP, false, 255);
+        if let Some(entry) = self.log.get(w.index) {
+            let scene = Scene {
+                text: Some(entry.text.clone()),
+                ..Default::default()
+            };
+            let line = self.renderer.text_layout.line;
+            self.renderer.text_layout.line = logwnd::LINE;
+            self.renderer
+                .draw_text_at(canvas, &scene, None, logwnd::TEXT_SHIFT);
+            self.renderer.text_layout.line = line;
+            if let (Some(name), Some(tr)) = (&entry.speaker_name, self.renderer.text()) {
+                let size = super::window::text_layout(crate::Language::Japanese).size;
+                let (x, y) = logwnd::NAME_AT;
+                self.renderer.draw_edged(tr, canvas, name, x, y, size);
+            }
+        }
+        let playing = w.voiced && self.rt.voice_playing();
+        w.draw_controls(
+            canvas,
+            &mut self.rt.assets,
+            &self.ui,
+            &self.log,
+            &self.rt.system.settings,
+            playing,
+        )
+    }
+}
+
+/// Whether the slot holds a recorded scene.
+fn is_scene(slot: &str) -> bool {
+    slot.starts_with("rec")
 }

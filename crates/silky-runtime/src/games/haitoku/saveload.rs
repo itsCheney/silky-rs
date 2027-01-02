@@ -43,6 +43,7 @@ pub enum SaveLoadAction {
     SaveOverwrite(String),
     Load(String),
     Delete(String),
+    DeleteAll,
     ReturnTitle,
     Back,
     Quit,
@@ -197,14 +198,7 @@ impl SaveLoad {
                 self.delete_mode = !self.delete_mode;
                 SaveLoadAction::Stay
             }
-            769 => {
-                // Jump back to page 0.
-                if self.page != 0 {
-                    self.page = 0;
-                    self.refresh(saves);
-                }
-                SaveLoadAction::Stay
-            }
+            769 => SaveLoadAction::DeleteAll,
             0..=9 => {
                 let idx = id as usize;
                 let Some(card) = self.cards.get(idx) else {
@@ -290,7 +284,7 @@ impl SaveLoad {
             canvas.draw_part(&sheet, (idx * 60, st * 60, 60, 60), dx, 654, false, 255);
         }
 
-        // Action buttons (Delete mode toggle, Jump).
+        // Action buttons (delete mode toggle, delete all).
         for (idx, (id, dx, active)) in [(768, 806, self.delete_mode), (769, 873, false)]
             .into_iter()
             .enumerate()

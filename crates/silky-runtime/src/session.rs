@@ -102,7 +102,7 @@ pub struct Session {
     pub(crate) town_pointer_down: bool,
     /// The press just handled acted already (a walk cancel or a map jump
     /// choice), so its release does nothing.
-    press_done: bool,
+    pub(crate) press_done: bool,
     /// The screen element being clicked (for a dialog it opens).
     clicked: Option<Button>,
     /// 同級生 Remake's system menu screens.
@@ -1364,7 +1364,7 @@ impl Session {
     pub fn text_input(&mut self, text: &str) {
         use crate::games::doukyuusei::savenote;
         let english = self.rt.config.language == Language::English;
-        let family = self.ap_system.as_ref().map(|s| s.tables.memo_bytes());
+        let family = self.memo_bytes();
         if let Some(d) = self.play.dialog.as_mut().filter(|d| d.commenting) {
             d.preedit.clear();
             if let Some(max) = family {
@@ -1420,7 +1420,7 @@ impl Session {
     /// goes in as the program does.
     pub fn paste(&mut self, text: &str) {
         use crate::games::doukyuusei::savenote;
-        let family = self.ap_system.as_ref().map(|s| s.tables.memo_bytes());
+        let family = self.memo_bytes();
         if let Some(d) = self.play.dialog.as_mut().filter(|d| d.commenting) {
             if let Some(max) = family {
                 // Pasted text goes to the end, like typed text.
@@ -2100,6 +2100,9 @@ impl Session {
         if self.replaying() {
             return self.ask(self.replay_action());
         }
+        if self.haitoku_right_click()? {
+            return Ok(());
+        }
         if self.k1_replay_ask()? {
             return Ok(());
         }
@@ -2680,6 +2683,9 @@ impl Session {
         }
         if self.play.dialog.take().is_some() {
             self.frame = None;
+            return Ok(true);
+        }
+        if self.haitoku_title_cancel()? {
             return Ok(true);
         }
         if self.koto_title_cancel() || self.kano_title_cancel() || self.shinsou_title_cancel() {
@@ -3541,7 +3547,9 @@ impl Session {
         // The jump to an event has its own setting.
         let confirm = match action {
             Action::FlagJump => self.rt.system.settings.confirm_event,
-            _ => always || self.rt.system.settings.confirm[action.question()],
+            // A recorded scene of 背徳と欲望の間で plays without asking.
+            Action::Load(ref slot) if self.haitoku_scene(slot) => false,
+            _ => always || *self.confirm_flag(&action),
         };
         if !confirm {
             return self.carry_out(action);
@@ -3551,7 +3559,7 @@ impl Session {
             _ => false,
         };
         let douk = self.douk_system.is_some();
-        let commenting = (douk || self.ap_system.is_some())
+        let commenting = (douk || self.ap_system.is_some() || self.haitoku_note(&action))
             && matches!(action, Action::Save(_) | Action::SaveNew(_));
         // Overwriting starts with the old comment.
         let comment = match (&action, &self.saves) {
@@ -3606,7 +3614,7 @@ impl Session {
                     } else if d.dont_ask
                         && d.action.question() < self.rt.system.settings.confirm.len()
                     {
-                        self.rt.system.settings.confirm[d.action.question()] = false;
+                        *self.confirm_flag(&d.action) = false;
                         self.rt.system_changed = true;
                     }
                     self.play.save_comment = d.comment;
@@ -3622,19 +3630,21 @@ impl Session {
             dialog_ids::DONT_ASK => {
                 if let Some(d) = &mut self.play.dialog {
                     d.dont_ask = !d.dont_ask;
-                    // 同級生 Remake writes the setting when the box is
-                    // ticked, whatever the answer.
+                    // 同級生 Remake and 背徳と欲望の間で write the setting when
+                    // the box is ticked, whatever the answer.
                     if matches!(
                         self.rt.assets.game().title,
                         silky_format::game::Title::Doukyuusei
                             | silky_format::game::Title::Nanairo
                             | silky_format::game::Title::Kimaten1
+                            | silky_format::game::Title::Haitoku
                     ) {
-                        let s = &mut self.rt.system.settings;
+                        let on = !d.dont_ask;
                         if d.action == Action::FlagJump {
-                            s.confirm_event = !d.dont_ask;
-                        } else if let Some(c) = s.confirm.get_mut(d.action.question()) {
-                            *c = !d.dont_ask;
+                            self.rt.system.settings.confirm_event = on;
+                        } else if d.action.question() < self.rt.system.settings.confirm.len() {
+                            let action = d.action.clone();
+                            *self.confirm_flag(&action) = on;
                         }
                         self.rt.system_changed = true;
                     }
@@ -3677,6 +3687,7 @@ impl Session {
                 self.k1_save_deleted(Some(&slot));
                 self.refresh_screen();
             }
+            Action::DeleteAllScenes => self.haitoku_delete_scenes()?,
             Action::DeleteAll => {
                 if let Some(saves) = &self.saves {
                     saves.delete_all()?;
@@ -4502,6 +4513,9 @@ impl Session {
 
     pub(crate) fn hit(&self, x: i32, y: i32) -> Option<Button> {
         if let Some(d) = &self.play.dialog {
+            if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
+                return self.haitoku_dialog_hit(x, y);
+            }
             return self.screens.hit_dialog(d, x, y);
         }
         match &self.play.screen {
@@ -5270,7 +5284,9 @@ impl Session {
                 let base = self.game_frame()?;
                 frame = Canvas::blend(&base, &frame, fx.alpha(self.ui.clock), None);
             }
-            if let Some(d) = &self.play.dialog {
+            if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
+                self.haitoku_draw_dialog(&mut frame)?;
+            } else if let Some(d) = &self.play.dialog {
                 let font = self
                     .douk_system
                     .as_ref()

@@ -573,6 +573,8 @@ pub enum Action {
     Load(String),
     Delete(String),
     DeleteAll,
+    /// 背徳と欲望の間で: every recorded scene.
+    DeleteAllScenes,
     /// Go back to a backlog entry.
     Jump(usize),
     Title,
@@ -602,7 +604,7 @@ impl Action {
             Action::Save(Some(_)) => question::OVERWRITE,
             Action::Load(_) | Action::ReplayEnd => question::LOAD,
             Action::Delete(_) => question::DELETE,
-            Action::DeleteAll => question::DELETE_ALL,
+            Action::DeleteAll | Action::DeleteAllScenes => question::DELETE_ALL,
             Action::Jump(_) => question::JUMP,
             Action::Title | Action::ComicReturn => question::TITLE,
             Action::Quit => question::QUIT,
