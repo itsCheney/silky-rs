@@ -1,11 +1,20 @@
-//! Where the arrow keys take the pointer on the reasoning boards: for each
-//! board and key, the control under the pointer and the controls it goes to,
-//! depending on the board's state. Made by running the original's handlers
-//! over every state they read.
+//! Where the arrow keys take the pointer: for each screen and key, the
+//! control under the pointer and the controls it goes to, depending on the
+//! screen's state. Made by running the original's handlers over every
+//! state they read.
 
 use Nav::{Go, On};
 
-/// A value of the board the handlers read.
+/// A move to a slider's knob: `SLIDER | group << 8 | number`.
+pub const SLIDER: u16 = 0x8000;
+/// The CG viewer's next and previous picture.
+pub const NEXT: u16 = 0xfffe;
+pub const PREVIOUS: u16 = 0xffff;
+/// The cast comments' and the music room's volume sliders.
+pub const CAST_VOLUME: u16 = 0xfffd;
+pub const MUSIC_VOLUME: u16 = 0xfffc;
+
+/// A value the handlers read.
 #[derive(Debug, Clone, Copy)]
 pub enum Var {
     /// Global 17: which side is up (choices or cards).
@@ -20,6 +29,10 @@ pub enum Var {
     Scrollable,
     /// Whether the board has this control now.
     Has(u16),
+    /// A field of the screen, by its place in the original's object.
+    Field(u16),
+    /// A byte of the script's.
+    Byte(u16),
 }
 
 #[derive(Debug)]
@@ -29,6 +42,7 @@ pub enum Nav {
     /// By a value: the listed cases, else the last.
     On(Var, &'static [(i8, Nav)], &'static Nav),
 }
+
 
 const N0: Nav = On(Var::Len, &[(0, Go(&[0x0])), (1, Go(&[0x0]))], &Go(&[0xa01]));
 const N1: Nav = On(Var::Len, &[(0, Go(&[0x0])), (1, Go(&[0x0])), (2, Go(&[0x0]))], &Go(&[0xa02]));
@@ -466,6 +480,92 @@ const N432: Nav = On(Var::Group, &[(-1, Go(&[0x100])), (0, On(Var::Item, &[(1, N
 const N433: Nav = On(Var::Group, &[(-1, Go(&[0x0])), (0, On(Var::Scrollable, &[(1, Go(&[0x400]))], &N170)), (1, N429)], &Go(&[]));
 const N434: Nav = On(Var::Group, &[(0, N170), (1, On(Var::Item, &[(2, Go(&[0x700]))], &Go(&[])))], &Go(&[]));
 const N435: Nav = On(Var::Group, &[(-1, Go(&[0x100])), (0, N170), (1, N398)], &Go(&[]));
+const N436: Nav = On(Var::Field(0xb0), &[(1, On(Var::Field(0xa8), &[(1, Go(&[0x8001]))], &Go(&[0x0])))], &Go(&[0x0]));
+const N437: Nav = On(Var::Field(0xb8), &[(1, On(Var::Field(0xb0), &[(1, Go(&[0x8101]))], &Go(&[0x100])))], &Go(&[0x0]));
+const N438: Nav = On(Var::Field(0xa8), &[(1, On(Var::Field(0xb0), &[(1, Go(&[0x8101]))], &Go(&[0x100])))], &Go(&[0x0]));
+const N439: Nav = On(Var::Field(0xb0), &[(1, On(Var::Field(0xb8), &[(1, Go(&[0x8201]))], &Go(&[0x200])))], &Go(&[0x0]));
+const N440: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0xec), &[(1, Go(&[0x8502]))], &Go(&[])))], &Go(&[0x0]));
+const N441: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0x100), &[(1, Go(&[0x407]))], &Go(&[0x0])))], &Go(&[0x0]));
+const N442: Nav = On(Var::Byte(1000), &[(1, Go(&[]))], &On(Var::Field(0xec), &[(1, Go(&[0x8502]))], &Go(&[0x402])));
+const N443: Nav = On(Var::Field(0x10c), &[(1, On(Var::Field(0x104), &[(1, Go(&[0x8508]))], &Go(&[0x408])))], &Go(&[0x0]));
+const N444: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0x100), &[(1, Go(&[0x8507]))], &Go(&[0x600])))], &Go(&[0x0]));
+const N445: Nav = On(Var::Field(0x104), &[(1, Go(&[0x8508]))], &On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600])));
+const N446: Nav = On(Var::Field(0x108), &[(1, Go(&[0x8509]))], &On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600])));
+const N447: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0xec), &[(1, Go(&[0x407]))], &Go(&[0x0])))], &Go(&[0x600]));
+const N448: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0x100), &[(1, Go(&[0x600]))], &Go(&[0x0])))], &Go(&[0x0]));
+const N449: Nav = On(Var::Field(0x104), &[(1, On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600])))], &Go(&[0x0]));
+const N450: Nav = On(Var::Field(0x108), &[(1, On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600])))], &Go(&[0x0]));
+const N451: Nav = On(Var::Byte(1000), &[(1, Go(&[0x406]))], &Go(&[0x0, 0x406]));
+const N452: Nav = On(Var::Field(0xe8), &[(1, On(Var::Field(0xe4), &[(1, Go(&[0x8500]))], &Go(&[0x100])))], &Go(&[0x0]));
+const N453: Nav = On(Var::Field(0xe8), &[(1, Go(&[0x8501]))], &On(Var::Field(0xe4), &[(1, Go(&[0x8500]))], &Go(&[0x100])));
+const N454: Nav = On(Var::Field(0xf0), &[(1, On(Var::Field(0xec), &[(1, Go(&[0x8502]))], &N453))], &Go(&[0x0]));
+const N455: Nav = On(Var::Field(0xf0), &[(1, Go(&[0x8503]))], &On(Var::Field(0xec), &[(1, Go(&[0x8502]))], &N453));
+const N456: Nav = On(Var::Field(0xfc), &[(1, On(Var::Field(0xf8), &[(1, Go(&[0x8505]))], &Go(&[0x300])))], &Go(&[0x0]));
+const N457: Nav = On(Var::Field(0xfc), &[(1, Go(&[0x8506]))], &On(Var::Field(0xf8), &[(1, Go(&[0x8505]))], &Go(&[0x300])));
+const N458: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0x100), &[(1, N457)], &Go(&[0x0])))], &Go(&[0x0]));
+const N459: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0x100), &[(1, Go(&[0x8507]))], &N457))], &N457);
+const N460: Nav = On(Var::Field(0x108), &[(1, On(Var::Field(0x104), &[(1, Go(&[0x8508]))], &N459))], &Go(&[0x0]));
+const N461: Nav = On(Var::Field(0xc8), &[(1, On(Var::Field(0xe4), &[(1, Go(&[0x8500]))], &Go(&[0x400])))], &Go(&[0x0]));
+const N462: Nav = On(Var::Field(0xd0), &[(1, On(Var::Field(0xf8), &[(1, Go(&[0x8505]))], &Go(&[0x405])))], &Go(&[0x0]));
+const N463: Nav = On(Var::Byte(1000), &[(1, Go(&[0x408]))], &Go(&[0x0, 0x408]));
+const N464: Nav = On(Var::Field(0xf0), &[(1, Go(&[0x8503]))], &On(Var::Field(0xf4), &[(1, Go(&[0x8504]))], &Go(&[])));
+const N465: Nav = On(Var::Field(0xe8), &[(1, Go(&[0x8501]))], &On(Var::Field(0xec), &[(1, Go(&[0x8502]))], &N464));
+const N466: Nav = On(Var::Field(0xe8), &[(1, On(Var::Field(0xec), &[(1, Go(&[0x8502]))], &N464))], &Go(&[0x0]));
+const N467: Nav = On(Var::Field(0xf0), &[(1, On(Var::Field(0xf4), &[(1, Go(&[0x8504]))], &Go(&[])))], &Go(&[0x0]));
+const N468: Nav = On(Var::Field(0x104), &[(1, Go(&[0x8508]))], &On(Var::Field(0x108), &[(1, Go(&[0x8509]))], &Go(&[])));
+const N469: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0x100), &[(1, Go(&[0x8507]))], &N468))], &N468);
+const N470: Nav = On(Var::Field(0xf8), &[(1, On(Var::Field(0xfc), &[(1, Go(&[0x8506]))], &N469))], &Go(&[0x0]));
+const N471: Nav = On(Var::Byte(1000), &[(1, On(Var::Field(0x100), &[(1, N468)], &Go(&[0x0])))], &Go(&[0x0]));
+const N472: Nav = On(Var::Field(0x104), &[(1, On(Var::Field(0x108), &[(1, Go(&[0x8509]))], &Go(&[])))], &Go(&[0x0]));
+const N473: Nav = On(Var::Field(0xe4), &[(1, Go(&[0x1]))], &On(Var::Field(0xe0), &[(1, Go(&[0x0]))], &Go(&[])));
+const N474: Nav = On(Var::Field(0xec), &[(1, Go(&[0x3]))], &On(Var::Field(0xe8), &[(1, Go(&[0x2]))], &N473));
+const N475: Nav = On(Var::Field(0xf4), &[(1, Go(&[0x5]))], &On(Var::Field(0xf0), &[(1, Go(&[0x4]))], &N474));
+const N476: Nav = On(Var::Field(0xfc), &[(1, Go(&[0x7]))], &On(Var::Field(0xf8), &[(1, Go(&[0x6]))], &N475));
+const N477: Nav = On(Var::Field(0x104), &[(1, Go(&[0x9]))], &On(Var::Field(0x100), &[(1, Go(&[0x8]))], &N476));
+const N478: Nav = On(Var::Field(0x10c), &[(1, Go(&[0xb]))], &On(Var::Field(0x108), &[(1, Go(&[0xa]))], &N477));
+const N479: Nav = On(Var::Field(0xd0), &[(1, Go(&[0x1]))], &On(Var::Field(0xcc), &[(1, Go(&[0x0]))], &Go(&[])));
+const N480: Nav = On(Var::Field(0xd8), &[(1, Go(&[0x3]))], &On(Var::Field(0xd4), &[(1, Go(&[0x2]))], &N479));
+const N481: Nav = On(Var::Field(0xe0), &[(1, Go(&[0x5]))], &On(Var::Field(0xdc), &[(1, Go(&[0x4]))], &N480));
+const N482: Nav = On(Var::Field(0xe8), &[(1, Go(&[0x7]))], &On(Var::Field(0xe4), &[(1, Go(&[0x6]))], &N481));
+const N483: Nav = On(Var::Field(0xf0), &[(1, Go(&[0x9]))], &On(Var::Field(0xec), &[(1, Go(&[0x8]))], &N482));
+const N484: Nav = On(Var::Field(0xf8), &[(1, Go(&[0xb]))], &On(Var::Field(0xf4), &[(1, Go(&[0xa]))], &N483));
+const N485: Nav = On(Var::Field(0x100), &[(1, Go(&[0xd]))], &On(Var::Field(0xfc), &[(1, Go(&[0xc]))], &N484));
+const N486: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0x104), &[(1, Go(&[0xe]))], &N485));
+const N487: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xe0), &[(1, Go(&[0x5]))], &Go(&[0x100])));
+const N488: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xe4), &[(1, Go(&[0x6]))], &Go(&[0x100])));
+const N489: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xe8), &[(1, Go(&[0x7]))], &Go(&[0x100])));
+const N490: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xec), &[(1, Go(&[0x8]))], &Go(&[0x100])));
+const N491: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xf0), &[(1, Go(&[0x9]))], &Go(&[0x100])));
+const N492: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xf4), &[(1, Go(&[0xa]))], &Go(&[0x100])));
+const N493: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xf8), &[(1, Go(&[0xb]))], &Go(&[0x100])));
+const N494: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0xfc), &[(1, Go(&[0xc]))], &Go(&[0x100])));
+const N495: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0x100), &[(1, Go(&[0xd]))], &Go(&[0x100])));
+const N496: Nav = On(Var::Field(0x130), &[(1, Go(&[]))], &On(Var::Field(0x104), &[(1, Go(&[0xe]))], &Go(&[0x100])));
+const N497: Nav = On(Var::Field(0x88), &[(1, Go(&[0x200])), (2, Go(&[0x201])), (3, Go(&[0x202])), (4, Go(&[0x203])), (5, Go(&[0x204])), (6, Go(&[0x205])), (7, Go(&[0x206]))], &Go(&[0x2ff]));
+const N498: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xd0), &[(1, Go(&[0x1]))], &Go(&[])));
+const N499: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xd4), &[(1, Go(&[0x2]))], &Go(&[])));
+const N500: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xd8), &[(1, Go(&[0x3]))], &Go(&[])));
+const N501: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xdc), &[(1, Go(&[0x4]))], &Go(&[])));
+const N502: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xe4), &[(1, Go(&[0x6]))], &Go(&[])));
+const N503: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xe8), &[(1, Go(&[0x7]))], &Go(&[])));
+const N504: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xec), &[(1, Go(&[0x8]))], &Go(&[])));
+const N505: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xf0), &[(1, Go(&[0x9]))], &Go(&[])));
+const N506: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xf8), &[(1, Go(&[0xb]))], &Go(&[])));
+const N507: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0xfc), &[(1, Go(&[0xc]))], &Go(&[])));
+const N508: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x100), &[(1, Go(&[0xd]))], &Go(&[])));
+const N509: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x104), &[(1, Go(&[0xe]))], &Go(&[])));
+const N510: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x88), &[(1, Go(&[0x101]))], &Go(&[0x201])));
+const N511: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x88), &[(2, Go(&[0x101]))], &Go(&[0x202])));
+const N512: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x88), &[(3, Go(&[0x101]))], &Go(&[0x203])));
+const N513: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x88), &[(4, Go(&[0x101]))], &Go(&[0x204])));
+const N514: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x88), &[(5, Go(&[0x101]))], &Go(&[0x205])));
+const N515: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x88), &[(6, Go(&[0x101]))], &Go(&[0x206])));
+const N516: Nav = On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &On(Var::Field(0x88), &[(7, Go(&[0x101]))], &Go(&[0x207])));
+const N517: Nav = On(Var::Field(0xa8), &[(1, On(Var::Field(0x9c), &[(1, Go(&[0x2]))], &Go(&[0x100])))], &Go(&[0x100]));
+const N518: Nav = On(Var::Field(0xa8), &[(1, On(Var::Field(0x9c), &[(1, Go(&[0x100]))], &Go(&[0x2])))], &Go(&[0x100]));
+const N519: Nav = On(Var::Field(0xa8), &[(1, On(Var::Field(0x9c), &[(1, Go(&[]))], &Go(&[0x100])))], &Go(&[0x100]));
+const N520: Nav = On(Var::Field(0xa8), &[(1, On(Var::Field(0x9c), &[(1, Go(&[0x100]))], &Go(&[])))], &Go(&[0x100]));
+const N521: Nav = On(Var::Field(0xa8), &[(1, On(Var::Field(0x9c), &[(1, Go(&[0x0]))], &Go(&[0x1])))], &Go(&[]));
 
 const B1_UP: &[(i32, Nav)] = &[
     (-1, Go(&[0x0])),
@@ -4261,10 +4361,828 @@ const B10_RIGHT: &[(i32, Nav)] = &[
     (0x110a, Go(&[0x400])),
     (0x110b, Go(&[0x400])),
 ];
+const CONFIG_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x0])),
+    (0x1, Go(&[0x0])),
+    (0x100, Go(&[0x0])),
+    (0x101, N436),
+    (0x200, Go(&[0x100])),
+    (0x201, N437),
+    (0x300, Go(&[0x200])),
+    (0x400, Go(&[0x300])),
+    (0x500, Go(&[0x400])),
+    (0x600, Go(&[0x500])),
+    (0x700, Go(&[0x600])),
+    (0x800, Go(&[0x700])),
+    (0x801, Go(&[0x8800])),
+    (0x802, Go(&[0x8801])),
+    (0x803, Go(&[0x8802])),
+    (0xa00, Go(&[0x900])),
+    (0xa01, Go(&[0x900])),
+    (0xa02, Go(&[0xa00])),
+    (0xa03, Go(&[0xa01])),
+    (0xa04, Go(&[0xa02])),
+    (0xa05, Go(&[0xa03])),
+    (0xa06, Go(&[0xa04])),
+    (0xa07, Go(&[0xa05])),
+    (0xb00, Go(&[0xa06])),
+    (0xb01, Go(&[0xa07])),
+    (0xb02, Go(&[0xb00])),
+    (0xb03, Go(&[0xb01])),
+    (0xb04, Go(&[0xb02])),
+    (0xb05, Go(&[0xb03])),
+    (0xf00, Go(&[0x8803])),
+    (0xf01, Go(&[0x8803])),
+    (0xf02, Go(&[0x8803])),
+    (0xf03, Go(&[0x8803])),
+    (0xf04, Go(&[0x8803])),
+    (0xf05, Go(&[0xb05])),
+    (0xf06, Go(&[0xb05])),
+    (0xf07, Go(&[0xb05])),
+    (0xf08, Go(&[0xb05])),
+    (0xf09, Go(&[0xb05])),
+];
+const CONFIG_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x100])),
+    (0x1, N438),
+    (0x100, Go(&[0x200])),
+    (0x101, N439),
+    (0x200, Go(&[0x300])),
+    (0x201, On(Var::Field(0xbc), &[(1, Go(&[0x300]))], &Go(&[0x0]))),
+    (0x300, Go(&[0x400])),
+    (0x400, Go(&[0x500])),
+    (0x500, Go(&[0x600])),
+    (0x600, Go(&[0x700])),
+    (0x700, Go(&[0x8800])),
+    (0x800, Go(&[0x8801])),
+    (0x801, Go(&[0x8802])),
+    (0x802, Go(&[0x8803])),
+    (0x803, Go(&[0xf04])),
+    (0x900, Go(&[0xa00])),
+    (0x901, Go(&[0xa00])),
+    (0x902, Go(&[0xa00])),
+    (0xa00, Go(&[0xa02])),
+    (0xa01, Go(&[0xa03])),
+    (0xa02, Go(&[0xa04])),
+    (0xa03, Go(&[0xa05])),
+    (0xa04, Go(&[0xa06])),
+    (0xa05, Go(&[0xa07])),
+    (0xa06, Go(&[0xb00])),
+    (0xa07, Go(&[0xb01])),
+    (0xb00, Go(&[0xb02])),
+    (0xb01, Go(&[0xb03])),
+    (0xb02, Go(&[0xb04])),
+    (0xb03, Go(&[0xb05])),
+    (0xb04, Go(&[0xf05])),
+    (0xb05, Go(&[0xf05])),
+];
+const CONFIG_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, On(Var::Field(0xa8), &[(1, Go(&[0x8001]))], &Go(&[]))),
+    (0x1, On(Var::Field(0xa8), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x100, On(Var::Field(0xb0), &[(1, Go(&[0x8101]))], &Go(&[]))),
+    (0x101, On(Var::Field(0xb0), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x200, On(Var::Field(0xb8), &[(1, Go(&[0x8201]))], &Go(&[]))),
+    (0x201, On(Var::Field(0xb8), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x300, Go(&[0x300])),
+    (0x400, Go(&[0x400])),
+    (0x500, Go(&[0x500])),
+    (0x600, Go(&[0x600])),
+    (0x700, Go(&[0x700])),
+    (0x800, Go(&[0x800])),
+    (0x801, Go(&[0x801])),
+    (0x802, Go(&[0x802])),
+    (0x803, Go(&[0x803])),
+    (0x900, Go(&[0x0])),
+    (0x901, Go(&[0x900])),
+    (0x902, Go(&[0x901])),
+    (0xa00, Go(&[0x300])),
+    (0xa01, Go(&[0xa00])),
+    (0xa02, Go(&[0x400])),
+    (0xa03, Go(&[0xa02])),
+    (0xa04, Go(&[0x500])),
+    (0xa05, Go(&[0xa04])),
+    (0xa06, Go(&[0x600])),
+    (0xa07, Go(&[0xa06])),
+    (0xb00, Go(&[0x8800])),
+    (0xb01, Go(&[0xb00])),
+    (0xb02, Go(&[0x8800])),
+    (0xb03, Go(&[0xb02])),
+    (0xb04, Go(&[0x8800])),
+    (0xb05, Go(&[0xb04])),
+    (0xf01, Go(&[0xf00])),
+    (0xf02, Go(&[0xf01])),
+    (0xf03, Go(&[0xf02])),
+    (0xf04, Go(&[0xf03])),
+    (0xf05, Go(&[0xf04])),
+    (0xf06, Go(&[0xf05])),
+    (0xf07, Go(&[0xf05])),
+    (0xf08, Go(&[0xf07])),
+    (0xf09, Go(&[0xf08])),
+];
+const CONFIG_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x900])),
+    (0x1, Go(&[0x0])),
+    (0x100, Go(&[0x900])),
+    (0x101, On(Var::Field(0xb0), &[(1, Go(&[0x100]))], &Go(&[0x0]))),
+    (0x200, Go(&[0x900])),
+    (0x201, On(Var::Field(0xb8), &[(1, Go(&[0x200]))], &Go(&[0x0]))),
+    (0x300, Go(&[0xa00])),
+    (0x400, Go(&[0xa02])),
+    (0x500, Go(&[0xa04])),
+    (0x600, Go(&[0xa06])),
+    (0x700, Go(&[0xa06])),
+    (0x800, Go(&[0xb00])),
+    (0x801, Go(&[0xb00])),
+    (0x802, Go(&[0xb00])),
+    (0x803, Go(&[0xb00])),
+    (0x900, Go(&[0x901])),
+    (0x901, Go(&[0x902])),
+    (0xa00, Go(&[0xa01])),
+    (0xa02, Go(&[0xa03])),
+    (0xa04, Go(&[0xa05])),
+    (0xa06, Go(&[0xa07])),
+    (0xb00, Go(&[0xb01])),
+    (0xb02, Go(&[0xb03])),
+    (0xb04, Go(&[0xb05])),
+    (0xf00, Go(&[0xf01])),
+    (0xf01, Go(&[0xf02])),
+    (0xf02, Go(&[0xf03])),
+    (0xf03, Go(&[0xf04])),
+    (0xf04, Go(&[0xf05])),
+    (0xf05, Go(&[0xf07])),
+    (0xf06, Go(&[0xf07])),
+    (0xf07, Go(&[0xf08])),
+    (0xf08, Go(&[0xf09])),
+];
+const SOUND_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x0])),
+    (0x1, Go(&[0x0])),
+    (0x100, On(Var::Field(0xc4), &[(1, Go(&[0x8001]))], &Go(&[0x0]))),
+    (0x101, On(Var::Field(0xc8), &[(1, Go(&[0x100]))], &Go(&[0x0]))),
+    (0x200, On(Var::Field(0xc8), &[(1, Go(&[0x8101]))], &Go(&[0x100]))),
+    (0x201, On(Var::Field(0xcc), &[(1, Go(&[0x200]))], &Go(&[0x0]))),
+    (0x300, On(Var::Field(0xcc), &[(1, Go(&[0x8201]))], &Go(&[0x200]))),
+    (0x301, On(Var::Field(0xd0), &[(1, Go(&[0x300]))], &Go(&[0x0]))),
+    (0x405, On(Var::Field(0xe4), &[(1, Go(&[0x8500]))], &Go(&[]))),
+    (0x406, On(Var::Field(0xe8), &[(1, Go(&[0x8501]))], &Go(&[]))),
+    (0x407, N440),
+    (0x408, On(Var::Field(0xf0), &[(1, Go(&[0x8503]))], &Go(&[]))),
+    (0x409, On(Var::Field(0xf4), &[(1, Go(&[0x8504]))], &Go(&[]))),
+    (0x500, On(Var::Field(0xe4), &[(1, Go(&[0x400]))], &Go(&[0x0]))),
+    (0x501, On(Var::Field(0xe8), &[(1, Go(&[0x401]))], &Go(&[0x0]))),
+    (0x502, On(Var::Field(0xec), &[(1, Go(&[0x402]))], &Go(&[0x0]))),
+    (0x503, On(Var::Field(0xf0), &[(1, Go(&[0x403]))], &Go(&[0x0]))),
+    (0x504, On(Var::Field(0xf4), &[(1, Go(&[0x404]))], &Go(&[0x0]))),
+    (0x505, On(Var::Field(0xf8), &[(1, Go(&[0x405]))], &Go(&[0x0]))),
+    (0x506, On(Var::Field(0xfc), &[(1, Go(&[0x406]))], &Go(&[0x0]))),
+    (0x507, N441),
+    (0x508, On(Var::Field(0x104), &[(1, Go(&[0x408]))], &Go(&[0x0]))),
+    (0x509, On(Var::Field(0x108), &[(1, Go(&[0x409]))], &Go(&[0x0]))),
+    (0x600, N442),
+    (0x601, N443),
+    (0x700, On(Var::Field(0xd0), &[(1, Go(&[0x8300]))], &Go(&[0x300]))),
+    (0xf00, Go(&[0x700])),
+    (0xf01, Go(&[0x700])),
+    (0xf02, Go(&[0x700])),
+    (0xf03, Go(&[0x700])),
+    (0xf04, Go(&[0x700])),
+    (0xf05, On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600]))),
+    (0xf06, On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600]))),
+    (0xf07, On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600]))),
+    (0xf08, On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600]))),
+    (0xf09, On(Var::Field(0x10c), &[(1, Go(&[0x8600]))], &Go(&[0x600]))),
+];
+const SOUND_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, On(Var::Field(0xc4), &[(1, Go(&[0x8001]))], &Go(&[0x100]))),
+    (0x1, On(Var::Field(0xc4), &[(1, Go(&[0x100]))], &Go(&[0x0]))),
+    (0x100, On(Var::Field(0xc8), &[(1, Go(&[0x8101]))], &Go(&[0x200]))),
+    (0x101, On(Var::Field(0xc8), &[(1, Go(&[0x200]))], &Go(&[0x0]))),
+    (0x200, On(Var::Field(0xcc), &[(1, Go(&[0x8201]))], &Go(&[0x300]))),
+    (0x201, On(Var::Field(0xcc), &[(1, Go(&[0x300]))], &Go(&[0x0]))),
+    (0x300, On(Var::Field(0xd0), &[(1, Go(&[0x8301]))], &Go(&[0x700]))),
+    (0x301, On(Var::Field(0xd0), &[(1, Go(&[0x700]))], &Go(&[0x0]))),
+    (0x400, On(Var::Field(0xe4), &[(1, Go(&[0x8500]))], &Go(&[]))),
+    (0x401, On(Var::Field(0xe8), &[(1, Go(&[0x8501]))], &Go(&[]))),
+    (0x402, On(Var::Field(0xec), &[(1, Go(&[0x8502]))], &Go(&[]))),
+    (0x403, On(Var::Field(0xf0), &[(1, Go(&[0x8503]))], &Go(&[]))),
+    (0x404, On(Var::Field(0xf4), &[(1, Go(&[0x8504]))], &Go(&[]))),
+    (0x405, On(Var::Field(0xf8), &[(1, Go(&[0x8505]))], &Go(&[0x600]))),
+    (0x406, On(Var::Field(0xfc), &[(1, Go(&[0x8506]))], &Go(&[0x600]))),
+    (0x407, N444),
+    (0x408, N445),
+    (0x409, N446),
+    (0x500, On(Var::Field(0xe4), &[(1, Go(&[0x405]))], &Go(&[0x0]))),
+    (0x501, On(Var::Field(0xe8), &[(1, Go(&[0x406]))], &Go(&[0x0]))),
+    (0x502, N447),
+    (0x503, On(Var::Field(0xf0), &[(1, Go(&[0x408]))], &Go(&[0x0]))),
+    (0x504, On(Var::Field(0xf4), &[(1, Go(&[0x409]))], &Go(&[0x0]))),
+    (0x505, On(Var::Field(0xf8), &[(1, Go(&[0x600]))], &Go(&[0x0]))),
+    (0x506, On(Var::Field(0xfc), &[(1, Go(&[0x600]))], &Go(&[0x0]))),
+    (0x507, N448),
+    (0x508, N449),
+    (0x509, N450),
+    (0x600, Go(&[0xf05])),
+    (0x601, On(Var::Field(0x10c), &[(1, Go(&[0xf05]))], &Go(&[0x0]))),
+    (0x700, Go(&[0xf04])),
+];
+const SOUND_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x1, On(Var::Field(0xc4), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x101, On(Var::Field(0xc8), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x201, On(Var::Field(0xcc), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x301, On(Var::Field(0xd0), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x400, Go(&[0x0])),
+    (0x401, Go(&[0x400])),
+    (0x402, Go(&[0x401])),
+    (0x403, Go(&[0x402])),
+    (0x404, Go(&[0x403])),
+    (0x405, Go(&[0x200])),
+    (0x406, Go(&[0x405])),
+    (0x407, N451),
+    (0x408, On(Var::Byte(1000), &[(1, Go(&[0x407]))], &Go(&[0x406]))),
+    (0x409, Go(&[0x408])),
+    (0x500, On(Var::Field(0xe4), &[(1, Go(&[0x100]))], &Go(&[0x0]))),
+    (0x501, N452),
+    (0x502, On(Var::Field(0xec), &[(1, N453)], &Go(&[0x0]))),
+    (0x503, N454),
+    (0x504, On(Var::Field(0xf4), &[(1, N455)], &Go(&[0x0]))),
+    (0x505, On(Var::Field(0xf8), &[(1, Go(&[0x300]))], &Go(&[0x0]))),
+    (0x506, N456),
+    (0x507, N458),
+    (0x508, On(Var::Field(0x104), &[(1, N459)], &Go(&[0x0]))),
+    (0x509, N460),
+    (0x600, Go(&[0x700])),
+    (0x601, On(Var::Field(0x10c), &[(1, Go(&[0x600]))], &Go(&[0x0]))),
+    (0xf01, Go(&[0xf00])),
+    (0xf02, Go(&[0xf01])),
+    (0xf03, Go(&[0xf02])),
+    (0xf04, Go(&[0xf03])),
+    (0xf05, Go(&[0xf04])),
+    (0xf06, Go(&[0xf05])),
+    (0xf07, Go(&[0xf05])),
+    (0xf08, Go(&[0xf07])),
+    (0xf09, Go(&[0xf08])),
+];
+const SOUND_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0xf00])),
+    (0x0, Go(&[0x400])),
+    (0x1, On(Var::Field(0xc4), &[(1, Go(&[0x400]))], &Go(&[0x0]))),
+    (0x100, On(Var::Field(0xe4), &[(1, Go(&[0x8500]))], &Go(&[0x400]))),
+    (0x101, N461),
+    (0x200, Go(&[0x500])),
+    (0x201, On(Var::Field(0xcc), &[(1, Go(&[0x500]))], &Go(&[0x0]))),
+    (0x300, On(Var::Field(0xf8), &[(1, Go(&[0x8505]))], &Go(&[0x405]))),
+    (0x301, N462),
+    (0x400, Go(&[0x401])),
+    (0x401, Go(&[0x402])),
+    (0x402, Go(&[0x403])),
+    (0x403, Go(&[0x404])),
+    (0x405, Go(&[0x406])),
+    (0x406, On(Var::Byte(1000), &[(1, Go(&[0x407]))], &Go(&[0x408]))),
+    (0x407, N463),
+    (0x408, Go(&[0x409])),
+    (0x500, On(Var::Field(0xe4), &[(1, N465)], &Go(&[0x0]))),
+    (0x501, N466),
+    (0x502, On(Var::Field(0xec), &[(1, N464)], &Go(&[0x0]))),
+    (0x503, N467),
+    (0x504, On(Var::Field(0xf4), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x505, N470),
+    (0x506, On(Var::Field(0xfc), &[(1, N469)], &Go(&[0x0]))),
+    (0x507, N471),
+    (0x508, N472),
+    (0x509, On(Var::Field(0x108), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x600, On(Var::Field(0x10c), &[(1, Go(&[]))], &Go(&[0x8601]))),
+    (0x601, On(Var::Field(0x10c), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x700, On(Var::Field(0xf8), &[(1, Go(&[0x8505]))], &Go(&[0x405]))),
+    (0xf00, Go(&[0xf01])),
+    (0xf01, Go(&[0xf02])),
+    (0xf02, Go(&[0xf03])),
+    (0xf03, Go(&[0xf04])),
+    (0xf04, Go(&[0xf05])),
+    (0xf05, Go(&[0xf07])),
+    (0xf06, Go(&[0xf07])),
+    (0xf07, Go(&[0xf08])),
+    (0xf08, Go(&[0xf09])),
+];
+const CGMODE_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x4, Go(&[0x0])),
+    (0x5, Go(&[0x1])),
+    (0x6, Go(&[0x2])),
+    (0x7, Go(&[0x3])),
+    (0x8, Go(&[0x4])),
+    (0x9, Go(&[0x5])),
+    (0xa, Go(&[0x6])),
+    (0xb, Go(&[0x7])),
+    (0x100, N478),
+    (0x101, N478),
+    (0x200, N478),
+    (0x201, N478),
+    (0x202, N478),
+    (0x203, N478),
+    (0x204, N478),
+    (0x205, N478),
+    (0x206, N478),
+    (0x300, N478),
+    (0xf01, Go(&[0xf00])),
+    (0xf02, Go(&[0xf01])),
+    (0xf03, Go(&[0xf02])),
+];
+const CGMODE_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, On(Var::Field(0xf0), &[(1, Go(&[0x4]))], &Go(&[0x100]))),
+    (0x1, On(Var::Field(0xf4), &[(1, Go(&[0x5]))], &Go(&[0x100]))),
+    (0x2, On(Var::Field(0xf8), &[(1, Go(&[0x6]))], &Go(&[0x100]))),
+    (0x3, On(Var::Field(0xfc), &[(1, Go(&[0x7]))], &Go(&[0x100]))),
+    (0x4, On(Var::Field(0x100), &[(1, Go(&[0x8]))], &Go(&[0x100]))),
+    (0x5, On(Var::Field(0x104), &[(1, Go(&[0x9]))], &Go(&[0x100]))),
+    (0x6, On(Var::Field(0x108), &[(1, Go(&[0xa]))], &Go(&[0x100]))),
+    (0x7, On(Var::Field(0x10c), &[(1, Go(&[0xb]))], &Go(&[0x100]))),
+    (0x8, On(Var::Field(0x110), &[(1, Go(&[0xc]))], &Go(&[0x100]))),
+    (0x9, On(Var::Field(0x114), &[(1, Go(&[0xd]))], &Go(&[0x100]))),
+    (0xa, On(Var::Field(0x118), &[(1, Go(&[0xe]))], &Go(&[0x100]))),
+    (0xb, On(Var::Field(0x11c), &[(1, Go(&[0xf]))], &Go(&[0x100]))),
+    (0xf00, Go(&[0xf01])),
+    (0xf01, Go(&[0xf02])),
+    (0xf02, Go(&[0xf03])),
+];
+const CGMODE_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0xff])),
+    (0x1, Go(&[0xf00])),
+    (0x2, Go(&[0xf00])),
+    (0x3, Go(&[0xf00])),
+    (0x4, Go(&[0x3])),
+    (0x5, Go(&[0xf00])),
+    (0x6, Go(&[0xf00])),
+    (0x7, Go(&[0xf00])),
+    (0x8, Go(&[0x7])),
+    (0x9, Go(&[0xf00])),
+    (0xa, Go(&[0xf00])),
+    (0xb, Go(&[0xf00])),
+    (0x100, Go(&[0xf03])),
+    (0x101, Go(&[0x206])),
+    (0x200, Go(&[0x100])),
+    (0x201, Go(&[0x200])),
+    (0x202, Go(&[0x201])),
+    (0x203, Go(&[0x202])),
+    (0x204, Go(&[0x203])),
+    (0x205, Go(&[0x204])),
+    (0x206, Go(&[0x205])),
+    (0x300, Go(&[0x101])),
+];
+const CGMODE_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, On(Var::Field(0xe4), &[(1, Go(&[0x1]))], &Go(&[]))),
+    (0x1, On(Var::Field(0xe8), &[(1, Go(&[0x2]))], &Go(&[]))),
+    (0x2, On(Var::Field(0xec), &[(1, Go(&[0x3]))], &Go(&[]))),
+    (0x4, On(Var::Field(0xf4), &[(1, Go(&[0x5]))], &Go(&[]))),
+    (0x5, On(Var::Field(0xf8), &[(1, Go(&[0x6]))], &Go(&[]))),
+    (0x6, On(Var::Field(0xfc), &[(1, Go(&[0x7]))], &Go(&[]))),
+    (0x8, On(Var::Field(0x104), &[(1, Go(&[0x9]))], &Go(&[]))),
+    (0x9, On(Var::Field(0x108), &[(1, Go(&[0xa]))], &Go(&[]))),
+    (0xa, On(Var::Field(0x10c), &[(1, Go(&[0xb]))], &Go(&[]))),
+    (0x100, Go(&[0x200])),
+    (0x101, Go(&[0x300])),
+    (0x200, Go(&[0x201])),
+    (0x201, Go(&[0x202])),
+    (0x202, Go(&[0x203])),
+    (0x203, Go(&[0x204])),
+    (0x204, Go(&[0x205])),
+    (0x205, Go(&[0x206])),
+    (0x206, Go(&[0x101])),
+    (0xf00, Go(&[0x0])),
+    (0xf01, Go(&[0x0])),
+    (0xf02, Go(&[0x0])),
+    (0xf03, Go(&[0x0])),
+];
+const CGVIEW_UP: &[(i32, Nav)] = &[
+    (-1, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x5, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x6, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x1]))),
+    (0x7, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x2]))),
+    (0x8, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x3]))),
+    (0x9, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x4]))),
+    (0xa, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x5]))),
+    (0xb, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x6]))),
+    (0xc, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x7]))),
+    (0xd, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x8]))),
+    (0xe, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x9]))),
+    (0x100, N486),
+    (0x101, N486),
+    (0x200, N486),
+    (0x201, N486),
+    (0x202, N486),
+    (0x203, N486),
+    (0x204, N486),
+    (0x205, N486),
+    (0x206, N486),
+    (0x207, N486),
+    (0x300, N486),
+];
+const CGVIEW_DOWN: &[(i32, Nav)] = &[
+    (-1, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x0, N487),
+    (0x1, N488),
+    (0x2, N489),
+    (0x3, N490),
+    (0x4, N491),
+    (0x5, N492),
+    (0x6, N493),
+    (0x7, N494),
+    (0x8, N495),
+    (0x9, N496),
+    (0xa, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x100]))),
+    (0xb, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x100]))),
+    (0xc, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x100]))),
+    (0xd, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x100]))),
+    (0xe, On(Var::Field(0x130), &[(1, Go(&[]))], &Go(&[0x100]))),
+];
+const CGVIEW_LEFT: &[(i32, Nav)] = &[
+    (-1, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x0]))),
+    (0x0, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[]))),
+    (0x1, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x0]))),
+    (0x2, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x1]))),
+    (0x3, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x2]))),
+    (0x4, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x3]))),
+    (0x5, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[]))),
+    (0x6, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x5]))),
+    (0x7, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x6]))),
+    (0x8, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x7]))),
+    (0x9, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x8]))),
+    (0xa, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[]))),
+    (0xb, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0xa]))),
+    (0xc, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0xb]))),
+    (0xd, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0xc]))),
+    (0xe, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0xd]))),
+    (0x100, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[]))),
+    (0x101, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &N497)),
+    (0x200, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x100]))),
+    (0x201, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x200]))),
+    (0x202, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x201]))),
+    (0x203, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x202]))),
+    (0x204, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x203]))),
+    (0x205, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x204]))),
+    (0x206, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x205]))),
+    (0x207, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x206]))),
+    (0x300, On(Var::Field(0x130), &[(1, Go(&[0xffff]))], &Go(&[0x101]))),
+];
+const CGVIEW_RIGHT: &[(i32, Nav)] = &[
+    (-1, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[0x0]))),
+    (0x0, N498),
+    (0x1, N499),
+    (0x2, N500),
+    (0x3, N501),
+    (0x4, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[]))),
+    (0x5, N502),
+    (0x6, N503),
+    (0x7, N504),
+    (0x8, N505),
+    (0x9, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[]))),
+    (0xa, N506),
+    (0xb, N507),
+    (0xc, N508),
+    (0xd, N509),
+    (0xe, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[]))),
+    (0x100, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[0x200]))),
+    (0x101, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[0x300]))),
+    (0x200, N510),
+    (0x201, N511),
+    (0x202, N512),
+    (0x203, N513),
+    (0x204, N514),
+    (0x205, N515),
+    (0x206, N516),
+    (0x207, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[0x208]))),
+    (0x300, On(Var::Field(0x130), &[(1, Go(&[0xfffe]))], &Go(&[]))),
+];
+const SCENE_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x2, Go(&[0x0])),
+    (0x3, Go(&[0x1])),
+    (0x100, Go(&[0x2])),
+    (0x101, Go(&[0x3])),
+    (0x200, Go(&[0x2])),
+    (0x201, Go(&[0x2])),
+    (0x202, Go(&[0x3])),
+    (0x300, Go(&[0x3])),
+    (0xf01, Go(&[0xf00])),
+    (0xf02, Go(&[0xf01])),
+    (0xf03, Go(&[0xf02])),
+];
+const SCENE_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x2])),
+    (0x1, Go(&[0x3])),
+    (0x2, Go(&[0x100])),
+    (0x3, Go(&[0x101])),
+    (0xf00, Go(&[0xf01])),
+    (0xf01, Go(&[0xf02])),
+    (0xf02, Go(&[0xf03])),
+];
+const SCENE_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0xf00])),
+    (0x1, Go(&[0x0])),
+    (0x2, Go(&[0xf00])),
+    (0x3, Go(&[0x2])),
+    (0x100, Go(&[0xf03])),
+    (0x101, Go(&[0x202])),
+    (0x200, Go(&[0x100])),
+    (0x201, Go(&[0x200])),
+    (0x202, Go(&[0x201])),
+    (0x300, Go(&[0x101])),
+];
+const SCENE_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x1])),
+    (0x2, Go(&[0x3])),
+    (0x100, Go(&[0x200])),
+    (0x101, Go(&[0x300])),
+    (0x200, Go(&[0x201])),
+    (0x201, Go(&[0x202])),
+    (0x202, Go(&[0x101])),
+    (0xf00, Go(&[0x0])),
+    (0xf01, Go(&[0x0])),
+    (0xf02, Go(&[0x0])),
+    (0xf03, Go(&[0x0])),
+];
+const MUSIC_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x100])),
+    (0x0, Go(&[0x2])),
+    (0x1, Go(&[0xfffc])),
+    (0x3, Go(&[0x1])),
+    (0x100, Go(&[0x0])),
+    (0x200, Go(&[0x100])),
+    (0xf01, Go(&[0xf00])),
+    (0xf03, Go(&[0xf01])),
+    (0xf04, Go(&[0x3])),
+];
+const MUSIC_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x100])),
+    (0x1, Go(&[0x3])),
+    (0x2, Go(&[0x0])),
+    (0x3, Go(&[0xf04])),
+    (0x100, Go(&[0xfffc])),
+    (0x200, Go(&[0x1])),
+    (0xf00, Go(&[0xf01])),
+    (0xf01, Go(&[0xf03])),
+    (0xf04, Go(&[0xf05])),
+];
+const MUSIC_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0xf01])),
+    (0x1, Go(&[0xf03])),
+    (0x2, Go(&[0xf00])),
+    (0x3, Go(&[0xf03])),
+    (0x100, Go(&[0xf01])),
+    (0x200, Go(&[0xf01])),
+    (0xf04, Go(&[0xf03])),
+];
+const MUSIC_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0xf00, Go(&[0x2])),
+    (0xf01, Go(&[0x0])),
+    (0xf03, Go(&[0x3])),
+];
+const ENDLIST_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x1, Go(&[0x0])),
+    (0x2, Go(&[0x1])),
+    (0x3, Go(&[0x2])),
+    (0x5, Go(&[0x4])),
+    (0x6, Go(&[0x5])),
+    (0x7, Go(&[0x6])),
+    (0x100, Go(&[0x7])),
+    (0x300, Go(&[0x100])),
+    (0xf01, Go(&[0xf00])),
+    (0xf02, Go(&[0xf01])),
+    (0xf03, Go(&[0xf02])),
+];
+const ENDLIST_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x1])),
+    (0x1, Go(&[0x2])),
+    (0x2, Go(&[0x3])),
+    (0x3, Go(&[0x100])),
+    (0x4, Go(&[0x5])),
+    (0x5, Go(&[0x6])),
+    (0x6, Go(&[0x7])),
+    (0x7, Go(&[0x100])),
+    (0x100, Go(&[0x300])),
+    (0xf00, Go(&[0xf01])),
+    (0xf01, Go(&[0xf02])),
+    (0xf02, Go(&[0xf03])),
+];
+const ENDLIST_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0xf00])),
+    (0x1, Go(&[0xf01])),
+    (0x2, Go(&[0xf02])),
+    (0x3, Go(&[0xf03])),
+    (0x4, Go(&[0x0])),
+    (0x5, Go(&[0x1])),
+    (0x6, Go(&[0x2])),
+    (0x7, Go(&[0x3])),
+    (0x100, Go(&[0x3])),
+    (0x300, Go(&[0x100])),
+];
+const ENDLIST_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x4])),
+    (0x1, Go(&[0x5])),
+    (0x2, Go(&[0x6])),
+    (0x3, Go(&[0x7])),
+    (0x100, Go(&[0x300])),
+    (0xf00, Go(&[0x0])),
+    (0xf01, Go(&[0x1])),
+    (0xf02, Go(&[0x2])),
+    (0xf03, Go(&[0x3])),
+];
+const CAST_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x100, 0x300])),
+    (0x0, Go(&[0x300])),
+    (0x1, Go(&[0x300])),
+    (0x2, Go(&[0x300])),
+    (0x3, Go(&[0x300])),
+    (0x4, Go(&[0x300])),
+    (0x5, Go(&[0x300])),
+    (0x6, Go(&[0x300])),
+    (0x100, Go(&[0x4])),
+    (0x200, Go(&[0x6])),
+];
+const CAST_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0, 0x100])),
+    (0x0, Go(&[0x100])),
+    (0x1, Go(&[0x100])),
+    (0x2, Go(&[0x100])),
+    (0x3, Go(&[0x100])),
+    (0x4, Go(&[0x100])),
+    (0x5, Go(&[0x100])),
+    (0x6, Go(&[0x100])),
+    (0x300, Go(&[0x6])),
+];
+const CAST_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0, 0xfe])),
+    (0x1, Go(&[0x0])),
+    (0x2, Go(&[0x1])),
+    (0x3, Go(&[0x2])),
+    (0x4, Go(&[0x3])),
+    (0x5, Go(&[0x4])),
+    (0x6, Go(&[0x5])),
+    (0x100, Go(&[0xfffd])),
+    (0x200, Go(&[0x100])),
+];
+const CAST_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0, 0x0])),
+    (0x0, Go(&[0x1])),
+    (0x1, Go(&[0x2])),
+    (0x2, Go(&[0x3])),
+    (0x3, Go(&[0x4])),
+    (0x4, Go(&[0x5])),
+    (0x5, Go(&[0x6])),
+    (0x100, Go(&[0x200])),
+    (0x400, Go(&[0x100])),
+];
+const PHONE_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x100, Go(&[0x0])),
+    (0x101, Go(&[0x100])),
+    (0x102, Go(&[0x101])),
+    (0x103, Go(&[0x102])),
+    (0x104, Go(&[0x103])),
+    (0x105, Go(&[0x104])),
+    (0x106, Go(&[0x105])),
+    (0x107, On(Var::Field(0xc4), &[(1, Go(&[0x106]))], &Go(&[0x0]))),
+    (0x108, On(Var::Field(0xc4), &[(1, Go(&[0x107]))], &Go(&[0x0]))),
+    (0x109, On(Var::Field(0xc4), &[(1, Go(&[0x108]))], &Go(&[0x0]))),
+];
+const PHONE_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x100])),
+    (0x1, Go(&[0x100])),
+    (0x100, Go(&[0x101])),
+    (0x101, Go(&[0x102])),
+    (0x102, Go(&[0x103])),
+    (0x103, Go(&[0x104])),
+    (0x104, Go(&[0x105])),
+    (0x105, Go(&[0x106])),
+    (0x106, On(Var::Field(0xc4), &[(1, Go(&[0x107]))], &Go(&[0x100]))),
+    (0x107, On(Var::Field(0xc4), &[(1, Go(&[0x108]))], &Go(&[0x0]))),
+    (0x108, On(Var::Field(0xc4), &[(1, Go(&[0x109]))], &Go(&[0x0]))),
+    (0x109, On(Var::Field(0xc4), &[(1, Go(&[0x100]))], &Go(&[0x0]))),
+];
+const PHONE_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x0])),
+    (0x1, Go(&[0x0])),
+    (0x107, On(Var::Field(0xc4), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x108, On(Var::Field(0xc4), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x109, On(Var::Field(0xc4), &[(1, Go(&[]))], &Go(&[0x0]))),
+];
+const PHONE_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x0])),
+    (0x0, Go(&[0x1])),
+    (0x1, Go(&[0x1])),
+    (0x107, On(Var::Field(0xc4), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x108, On(Var::Field(0xc4), &[(1, Go(&[]))], &Go(&[0x0]))),
+    (0x109, On(Var::Field(0xc4), &[(1, Go(&[]))], &Go(&[0x0]))),
+];
+const ABILITY_UP: &[(i32, Nav)] = &[
+    (-1, Go(&[0x100])),
+    (0x0, N517),
+    (0x1, N518),
+    (0x101, Go(&[0x100])),
+    (0x102, Go(&[0x101])),
+    (0x103, Go(&[0x102])),
+    (0x104, Go(&[0x103])),
+    (0x105, Go(&[0x104])),
+    (0x106, Go(&[0x105])),
+    (0x107, Go(&[0x106])),
+    (0x108, Go(&[0x107])),
+    (0x109, Go(&[0x108])),
+    (0x10a, Go(&[0x109])),
+    (0x10b, Go(&[0x10a])),
+    (0x10c, Go(&[0x10b])),
+    (0x10d, Go(&[0x10c])),
+    (0x10e, Go(&[0x10d])),
+];
+const ABILITY_DOWN: &[(i32, Nav)] = &[
+    (-1, Go(&[0x100])),
+    (0x0, N519),
+    (0x1, N520),
+    (0x2, N521),
+    (0x100, Go(&[0x101])),
+    (0x101, Go(&[0x102])),
+    (0x102, Go(&[0x103])),
+    (0x103, Go(&[0x104])),
+    (0x104, Go(&[0x105])),
+    (0x105, Go(&[0x106])),
+    (0x106, Go(&[0x107])),
+    (0x107, Go(&[0x108])),
+    (0x108, Go(&[0x109])),
+    (0x109, Go(&[0x10a])),
+    (0x10a, Go(&[0x10b])),
+    (0x10b, Go(&[0x10c])),
+    (0x10c, Go(&[0x10d])),
+    (0x10d, Go(&[0x10e])),
+    (0x10e, Go(&[0x10f])),
+];
+const ABILITY_LEFT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x100, 0x100])),
+    (0x0, Go(&[0x100])),
+    (0x1, Go(&[0x100])),
+    (0x2, Go(&[0x100])),
+    (0x100, Go(&[0x2])),
+    (0x101, Go(&[0x2])),
+    (0x102, Go(&[0x2])),
+    (0x103, Go(&[0x2])),
+    (0x104, Go(&[0x2])),
+    (0x105, Go(&[0x2])),
+    (0x106, Go(&[0x2])),
+    (0x107, Go(&[0x2])),
+    (0x108, Go(&[0x2])),
+    (0x109, Go(&[0x2])),
+    (0x10a, Go(&[0x2])),
+    (0x10b, Go(&[0x2])),
+    (0x10c, Go(&[0x2])),
+    (0x10d, Go(&[0x2])),
+    (0x10e, Go(&[0x2])),
+];
+const ABILITY_RIGHT: &[(i32, Nav)] = &[
+    (-1, Go(&[0x2])),
+    (0x0, N519),
+    (0x1, N520),
+    (0x100, Go(&[0x2])),
+    (0x101, Go(&[0x2])),
+    (0x102, Go(&[0x2])),
+    (0x103, Go(&[0x2])),
+    (0x104, Go(&[0x2])),
+    (0x105, Go(&[0x2])),
+    (0x106, Go(&[0x2])),
+    (0x107, Go(&[0x2])),
+    (0x108, Go(&[0x2])),
+    (0x109, Go(&[0x2])),
+    (0x10a, Go(&[0x2])),
+    (0x10b, Go(&[0x2])),
+    (0x10c, Go(&[0x2])),
+    (0x10d, Go(&[0x2])),
+    (0x10e, Go(&[0x2])),
+];
+
+/// A screen's tables: up, down, left, right.
+pub type Table = [&'static [(i32, Nav)]; 4];
 
 /// The tables of a chapter (counted from 0), in the order up, down, left,
 /// right. Chapters 5 and 6 have their own code.
-pub fn tables(chapter: i32) -> Option<[&'static [(i32, Nav)]; 4]> {
+pub fn tables(chapter: i32) -> Option<Table> {
     Some(match chapter {
         0 => [B1_UP, B1_DOWN, B1_LEFT, B1_RIGHT],
         1 => [B2_UP, B2_DOWN, B2_LEFT, B2_RIGHT],
@@ -4277,3 +5195,13 @@ pub fn tables(chapter: i32) -> Option<[&'static [(i32, Nav)]; 4]> {
         _ => return None,
     })
 }
+pub const CONFIG: Table = [CONFIG_UP, CONFIG_DOWN, CONFIG_LEFT, CONFIG_RIGHT];
+pub const SOUND: Table = [SOUND_UP, SOUND_DOWN, SOUND_LEFT, SOUND_RIGHT];
+pub const CGMODE: Table = [CGMODE_UP, CGMODE_DOWN, CGMODE_LEFT, CGMODE_RIGHT];
+pub const CGVIEW: Table = [CGVIEW_UP, CGVIEW_DOWN, CGVIEW_LEFT, CGVIEW_RIGHT];
+pub const SCENE: Table = [SCENE_UP, SCENE_DOWN, SCENE_LEFT, SCENE_RIGHT];
+pub const MUSIC: Table = [MUSIC_UP, MUSIC_DOWN, MUSIC_LEFT, MUSIC_RIGHT];
+pub const ENDLIST: Table = [ENDLIST_UP, ENDLIST_DOWN, ENDLIST_LEFT, ENDLIST_RIGHT];
+pub const CAST: Table = [CAST_UP, CAST_DOWN, CAST_LEFT, CAST_RIGHT];
+pub const PHONE: Table = [PHONE_UP, PHONE_DOWN, PHONE_LEFT, PHONE_RIGHT];
+pub const ABILITY: Table = [ABILITY_UP, ABILITY_DOWN, ABILITY_LEFT, ABILITY_RIGHT];

@@ -2191,43 +2191,24 @@ impl ReasoningState {
         hover: Option<i32>,
         key: crate::games::apeiria::keys::Arrow,
     ) -> Option<(i32, i32)> {
-        use super::arrows_data::{tables, Nav, Var};
-        use crate::games::apeiria::keys::Arrow;
-        let table = tables(self.chapter)?[match key {
-            Arrow::Up => 0,
-            Arrow::Down => 1,
-            Arrow::Left => 2,
-            Arrow::Right => 3,
-        }];
-        let from = hover.unwrap_or(-1);
-        let mut nav = &table.iter().find(|row| row.0 == from)?.1;
+        use super::arrows_data::{tables, Var};
+        let table = tables(self.chapter)?;
         let controls = self.controls(vm);
         let (len, vis, _) = self.scroll_info(vm);
-        loop {
-            match nav {
-                Nav::Go(to) => {
-                    return to
-                        .iter()
-                        .rev()
-                        .find_map(|&id| controls.get(&i32::from(id)).copied());
-                }
-                Nav::On(var, cases, other) => {
-                    let value = match *var {
-                        Var::Group => vm.var_g(17).int(),
-                        Var::Item => vm.var_g(21).int(),
-                        Var::Len => self.list_len(vm) as i32,
-                        Var::Scroll => self.scroll as i32,
-                        Var::Visible => vis as i32,
-                        Var::Scrollable => i32::from(len > vis),
-                        Var::Has(id) => i32::from(controls.contains_key(&i32::from(id))),
-                    };
-                    nav = cases
-                        .iter()
-                        .find(|c| i32::from(c.0) == value)
-                        .map_or(*other, |c| &c.1);
-                }
-            }
-        }
+        let value = |var| match var {
+            Var::Group => vm.var_g(17).int(),
+            Var::Item => vm.var_g(21).int(),
+            Var::Len => self.list_len(vm) as i32,
+            Var::Scroll => self.scroll as i32,
+            Var::Visible => vis as i32,
+            Var::Scrollable => i32::from(len > vis),
+            Var::Has(id) => i32::from(controls.contains_key(&i32::from(id))),
+            Var::Field(_) | Var::Byte(_) => 0,
+        };
+        super::arrows::walk(&table, hover.unwrap_or(-1), key, value, |id| {
+            controls.get(&i32::from(id)).copied()
+        })
+        .to
     }
 
     pub fn arrow(

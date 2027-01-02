@@ -9,6 +9,9 @@
 //! and splits it into page (`g[21] = g[18] / 256`) and `1 + row`
 //! (`g[13] = g[18] % 256`).
 
+use crate::games::apeiria::keys::Arrow;
+use crate::games::shinsounoise::arrows::{walk, Walk};
+use crate::games::shinsounoise::arrows_data::{self as data, Var};
 use crate::games::shinsounoise::Screen as ShinsouScreen;
 use crate::games::GameScreen;
 use std::sync::Arc;
@@ -56,6 +59,24 @@ pub struct PhoneSelect {
 impl PhoneSelect {
     pub fn new() -> Self {
         Self { page: 0 }
+    }
+
+    /// An arrow key on the list.
+    pub(crate) fn arrow(&self, from: i32, key: Arrow) -> Walk {
+        walk(
+            &data::PHONE,
+            from,
+            key,
+            |var| match var {
+                Var::Field(0xc4) => self.page as i32,
+                Var::Field(0xb4) => -1,
+                _ => 0,
+            },
+            |m| {
+                let a = PHONE_SEL_AREA.iter().find(|a| a.0 == i32::from(m))?;
+                Some(((a.1 + a.3) / 2, (a.2 + a.4) / 2))
+            },
+        )
     }
 
     pub fn hit(&self, x: i32, y: i32) -> Option<i32> {

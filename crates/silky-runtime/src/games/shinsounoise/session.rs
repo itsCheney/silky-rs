@@ -491,6 +491,21 @@ impl Session {
             }
             return Some(Ok(()));
         }
+        // Enter clicks where the pointer is.
+        if self.shinsou_title_up()
+            || matches!(
+                self.play.screen,
+                Some(Screen::Game(GameScreen::ShinsouNoise(
+                    ShinsouScreen::Config(_)
+                        | ShinsouScreen::Omake(_)
+                        | ShinsouScreen::Phone(_)
+                        | ShinsouScreen::Ability(_)
+                )))
+            )
+        {
+            let (x, y) = self.ui.pointer;
+            return Some(self.pointer_down(x, y).and_then(|()| self.pointer_up(x, y)));
+        }
         self.shinsou_screen_take_down()
     }
 

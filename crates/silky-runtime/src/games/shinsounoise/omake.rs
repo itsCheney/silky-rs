@@ -12,6 +12,9 @@
 //! tabs (`0xf00` to `0xf03`) switch modes inside the screen, just as the
 //! original's `Game` handler loops between the four classes.
 
+use crate::games::apeiria::keys::Arrow;
+use crate::games::shinsounoise::arrows::{walk, Walk};
+use crate::games::shinsounoise::arrows_data::{self as data, Var};
 use crate::games::shinsounoise::Screen as ShinsouScreen;
 use crate::games::GameScreen;
 use crate::screens::Screen;
@@ -327,6 +330,113 @@ impl Omake {
         slot < 4 && scene_unlocked(vm, self.sc.page * 4 + slot)
     }
 
+    /// An arrow key on the extras screens.
+    pub(crate) fn arrow(&self, vm: &Vm, st: &Settings, from: i32, key: Arrow) -> Walk {
+        let middle = |areas: &[(i32, i32, i32, i32, i32)], m: u16| {
+            let a = areas.iter().find(|a| a.0 == i32::from(m))?;
+            Some(((a.1 + a.3) / 2, (a.2 + a.4) / 2))
+        };
+        let knob = |left: i32, width: f32, y: i32, v: f32| {
+            Some((left + (v.clamp(0.0, 1.0) * width) as i32, y))
+        };
+        if self.cc.is_some() {
+            return walk(
+                &data::CAST,
+                from,
+                key,
+                |_| 0,
+                |m| match m {
+                    data::CAST_VOLUME => knob(466, 203.0, 590, st.voice),
+                    m => middle(CASTCOMMENT_AREA, m),
+                },
+            );
+        }
+        match (self.mode, &self.cg.view) {
+            (0, Some(view)) => {
+                let g = &CG_GROUPS[view.group];
+                let pages = view_pages(g);
+                let first = view.page * 15;
+                let n = g.entries.len().saturating_sub(first).min(15);
+                let seen = |i: usize| i < n && cg_seen(vm, g.entries[first + i].index);
+                let single = view.single.is_some();
+                walk(
+                    &data::CGVIEW,
+                    // Over the whole picture there are no controls.
+                    if single { -1 } else { from },
+                    key,
+                    |var| match var {
+                        Var::Field(0x130) => i32::from(single),
+                        Var::Field(0x88) => pages as i32,
+                        Var::Field(at @ 0xd0..=0x108) => {
+                            i32::from(seen(usize::from(at - 0xd0) / 4))
+                        }
+                        _ => 0,
+                    },
+                    |m| {
+                        if single {
+                            return None;
+                        }
+                        let id = i32::from(m);
+                        let bar = |x: i32| Some((x, 630));
+                        match id {
+                            0..=14 => {
+                                let i = id as usize;
+                                (i < n).then(|| {
+                                    let (x, y, w, h) = view_cell_rect(i, n);
+                                    (x + w as i32 / 2, y + h as i32 / 2)
+                                })
+                            }
+                            256 if pages > 1 => bar(view_page_bar_x(pages).0 + 48),
+                            257 if pages > 1 => {
+                                bar(view_page_bar_x(pages).1 + pages as i32 * 58 + 48)
+                            }
+                            512.. if pages > 1 && ((id - 512) as usize) < pages => {
+                                bar(view_page_bar_x(pages).1 + (id - 512) * 58 + 23)
+                            }
+                            BACK_ID => Some((1229, 687)),
+                            _ => None,
+                        }
+                    },
+                )
+            }
+            (0, None) => walk(
+                &data::CGMODE,
+                from,
+                key,
+                |var| match var {
+                    Var::Field(at @ 0xe0..=0x10c) => {
+                        let i = self.cg.page * 12 + usize::from(at - 0xe0) / 4;
+                        i32::from(
+                            CG_GROUPS
+                                .get(i)
+                                .is_some_and(|g| group_stats(vm, g).2.is_some()),
+                        )
+                    }
+                    _ => 0,
+                },
+                |m| middle(CGMODE_AREA, m),
+            ),
+            (1, _) => walk(&data::SCENE, from, key, |_| 0, |m| middle(SCMODE_AREA, m)),
+            (2, _) => walk(
+                &data::MUSIC,
+                from,
+                key,
+                |_| 0,
+                |m| match m {
+                    data::MUSIC_VOLUME => knob(1067, 190.0, 418, st.music),
+                    m => middle(SOUNDMODE_AREA, m),
+                },
+            ),
+            _ => walk(
+                &data::ENDLIST,
+                from,
+                key,
+                |_| 0,
+                |m| middle(ENDLIST_AREA, m),
+            ),
+        }
+    }
+
     /// The control under `(x, y)` that takes the pointer (and shows hover).
     pub fn hit(&self, vm: &Vm, x: i32, y: i32) -> Option<i32> {
         if self.cc.is_some() {
@@ -569,6 +679,18 @@ fn resume_omake_bgm(session: &mut Session) {
 }
 
 impl Session {
+    /// An arrow key in the full-size viewer: the picture before or after.
+    pub(crate) fn step_shinsou_viewer(&mut self, forward: bool) {
+        let clock = self.ui.clock;
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
+            &mut self.play.screen
+        {
+            s.step_single(&self.vm, forward, clock);
+            self.ui.hover = None;
+            self.frame = None;
+        }
+    }
+
     /// `Game.30` to `Game.33` paused the VM: put up the extras screen.
     pub(crate) fn open_shinsou_omake(&mut self, mode: u8) {
         let mode = mode.min(3);
@@ -1935,6 +2057,34 @@ mod tests {
         o.cc = Some(CcState::default());
         assert_eq!(o.press_sound(&vm, 256), None);
         assert_eq!(o.press_sound(&vm, 768), Some(true));
+    }
+
+    /// Arrows move the pointer over the extras and Enter clicks there.
+    /// Needs `SILKY_SHINSOU`.
+    #[test]
+    fn arrows_and_enter_on_the_extras() {
+        use crate::games::apeiria::keys::Arrow;
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = silky_format::game::Game::open(&folder).unwrap();
+        let mut s = Session::new(game, crate::Config::default(), None, "start.mes").unwrap();
+        s.open_shinsou_omake(1);
+        assert_eq!(s.arrow(Arrow::Down).unwrap(), Some((564, 253)));
+        // Down to the greyed previous page button, then right along the
+        // dots to the next page button, and Enter.
+        s.arrow(Arrow::Down).unwrap();
+        assert_eq!(s.arrow(Arrow::Down).unwrap(), Some((619, 630)));
+        for _ in 0..4 {
+            s.arrow(Arrow::Right).unwrap();
+        }
+        assert_eq!(s.ui.hover, Some(Button::Screen(257)));
+        s.enter().unwrap();
+        assert!(matches!(
+            &s.play.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(o))))
+                if o.sc.page == 1
+        ));
     }
 
     /// The music room's right click stops the track before it leaves.

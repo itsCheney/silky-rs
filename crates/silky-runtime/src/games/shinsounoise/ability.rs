@@ -6,6 +6,9 @@
 //! mode 1). The final tab has two subpages toggled by left/right arrow buttons.
 
 use crate::canvas::Canvas;
+use crate::games::apeiria::keys::Arrow;
+use crate::games::shinsounoise::arrows::{walk, Walk};
+use crate::games::shinsounoise::arrows_data::{self as data, Var};
 use crate::games::shinsounoise::Screen as ShinsouScreen;
 use crate::games::GameScreen;
 use crate::screens::Screen;
@@ -102,6 +105,36 @@ impl AbilityList {
         } else {
             MODE1_PAGES[idx.min(MODE1_PAGES.len() - 1)]
         }
+    }
+
+    /// An arrow key on the list.
+    pub(crate) fn arrow(&self, from: i32, key: Arrow) -> Walk {
+        walk(
+            &data::ABILITY,
+            from,
+            key,
+            |var| match var {
+                Var::Field(0x9c) => self.subpage as i32,
+                Var::Field(0xa8) => i32::from(self.has_subpages()),
+                _ => 0,
+            },
+            |m| {
+                let id = i32::from(m);
+                let (l, t, r, b) = match id {
+                    CLOSE_ID => CLOSE_RECT,
+                    PREV_ID if self.has_subpages() && self.subpage > 0 => LEFT_RECT,
+                    NEXT_ID if self.has_subpages() && self.subpage == 0 => RIGHT_RECT,
+                    _ => {
+                        let i = id - TAB_BASE;
+                        if !(0..self.tab_count() as i32).contains(&i) {
+                            return None;
+                        }
+                        (235, i * 40, 405, i * 40 + 40)
+                    }
+                };
+                Some(((l + r) / 2, (t + b) / 2))
+            },
+        )
     }
 
     pub fn hit(&self, x: i32, y: i32) -> Option<i32> {

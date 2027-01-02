@@ -3068,6 +3068,9 @@ impl Session {
         if let Some(to) = self.shinsou_system_arrow(key) {
             return Ok(to);
         }
+        if let Some(to) = self.shinsou_screen_arrow(key) {
+            return Ok(to);
+        }
         if let Some(to) = self.shinsou_title_arrow(key) {
             return Ok(to);
         }

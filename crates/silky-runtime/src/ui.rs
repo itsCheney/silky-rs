@@ -176,6 +176,9 @@ pub struct Ui {
     pub hover: Option<Button>,
     /// Where the pointer last was.
     pub pointer: (i32, i32),
+    /// シンソウノイズ: the control an arrow key last moved to, and the place:
+    /// a greyed one takes no hover but the next arrow still starts there.
+    pub shinsou_arrow: Option<((i32, i32), i32)>,
     pub pressed: Option<Button>,
     /// 同級生 Remake: the menu or room button that was clicked last. It is
     /// drawn as if the pointer were not on it until the pointer leaves it.

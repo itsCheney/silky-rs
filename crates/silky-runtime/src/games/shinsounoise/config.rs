@@ -102,6 +102,8 @@ pub mod ids {
     pub const HEART_BAR: i32 = 1537;
     /// A click cuts the voice of the message.
     pub const CUT_VOICE: i32 = 1792;
+    /// The channel number of the inner voice's bar.
+    pub const HEART_CHANNEL: usize = 14;
 }
 
 /// The confirmation questions of the eight confirm toggles, in page order
@@ -258,7 +260,7 @@ impl Config {
         self.page == Page::Sound && !self.hikari_unlocked && matches!(id, 1031 | 1287)
     }
 
-    fn areas(&self, assets: &Assets) -> Vec<Area> {
+    pub(crate) fn areas(&self, assets: &Assets) -> Vec<Area> {
         let name = match self.page {
             Page::Config => "config00.area",
             Page::Sound => "config01.area",
@@ -468,7 +470,7 @@ pub fn sound_bar(id: i32) -> Option<usize> {
 }
 
 /// The travel of each volume bar on the sound page: left edge and width.
-fn bar_travel(k: usize) -> (i32, i32) {
+pub(crate) fn bar_travel(k: usize) -> (i32, i32) {
     match k {
         0..=3 => (53, 302),
         4..=13 => {
@@ -491,7 +493,7 @@ pub fn is_slider(page: Page, id: i32) -> bool {
     }
 }
 
-fn channel_on(st: &Settings, k: usize) -> bool {
+pub(crate) fn channel_on(st: &Settings, k: usize) -> bool {
     match k {
         0 => st.master_on,
         1 => st.music_on,
@@ -503,7 +505,7 @@ fn channel_on(st: &Settings, k: usize) -> bool {
     }
 }
 
-fn channel_volume(st: &Settings, k: usize) -> f32 {
+pub(crate) fn channel_volume(st: &Settings, k: usize) -> f32 {
     match k {
         0 => st.master,
         1 => st.music,
