@@ -379,6 +379,14 @@ pub enum Screen {
 pub(crate) const COMMENT_FLAGS: std::ops::Range<usize> = 3479..3486;
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    playback: crate::games::playback::Playback {
+        stops_auto: true,
+        replay: |vm, _| match crate::games::playback::h(vm, crate::games::apeiria::REPLAY_VAR) {
+            0 => crate::games::playback::Replay::No,
+            1 => crate::games::playback::Replay::Ask(crate::screens::Action::ReplayReturn),
+            _ => crate::games::playback::Replay::Ignore,
+        },
+    },
     screen: (1920, 1080),
     text_layout: crate::games::fuyukuru::text_layout,
     defaults,

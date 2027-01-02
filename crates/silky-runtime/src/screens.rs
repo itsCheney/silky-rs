@@ -587,6 +587,11 @@ pub enum Action {
     /// 景の海のアペイリア: leave the scene being replayed for the scene
     /// list.
     ReplayReturn,
+    /// 背徳と欲望の間で: leave a scene of the scene collection, by starting
+    /// `omake.mes` again or by ending the wait.
+    CollectionReturn {
+        restart: bool,
+    },
     /// なないろリンカネーション: the cancel in a replay marked 2 in
     /// variable H 69, asked with the question of the load.
     ReplayEnd,
@@ -609,7 +614,9 @@ impl Action {
             Action::Title | Action::ComicReturn => question::TITLE,
             Action::Quit => question::QUIT,
             Action::FlagJump => question::FLAG_JUMP,
-            Action::Scene(_) | Action::ReplayReturn => question::SCENE_SELECT,
+            Action::Scene(_) | Action::ReplayReturn | Action::CollectionReturn { .. } => {
+                question::SCENE_SELECT
+            }
             Action::Unlock(k) => question::UNLOCK + *k as usize,
         }
     }

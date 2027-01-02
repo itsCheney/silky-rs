@@ -32,6 +32,7 @@ The story was compared with the original under Wine by replaying its random play
 ```sh
 silky-run snap <game folder> --xml /Config/Movie/Play=0 --lines 9999 --path 0,1,2,3,4,5,0,1,2,3,4,5,...
 ```
+- A right click or Escape in a replayed scene (`h[69]` = 1, or at a message `h[55]` = 1) asks to go back to the scene list; yes ends the message with 1, a selection with -1. Read from the program.
 
 ## Not done yet
 
@@ -82,3 +83,4 @@ Addresses in `ChaosNightmare.exe` 1.0.0.0 as linked (image base 0x400000).
 | Scene mode: page, click | 0x4686d0, 0x467f10 |
 | Music mode: click, track list, volume bar | 0x473440, 0x473ec0, 0x474410 |
 | Title extras panel: strip, entries, click | 0x48fc50, 0x4904b0, 0x48ff70 |
+| Question that leaves a replayed scene | 0x4ba7a0 |

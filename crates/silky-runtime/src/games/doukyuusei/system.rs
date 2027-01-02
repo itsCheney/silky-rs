@@ -941,7 +941,7 @@ pub fn draw_dialog(
         Action::Delete(_) => 5,
         Action::DeleteAll | Action::DeleteAllScenes => 6,
         Action::Jump(_) => 7,
-        Action::Scene(_) | Action::ReplayReturn => 8,
+        Action::Scene(_) | Action::ReplayReturn | Action::CollectionReturn { .. } => 8,
         Action::FlagJump => 9,
         Action::Unlock(_) => 10,
     };

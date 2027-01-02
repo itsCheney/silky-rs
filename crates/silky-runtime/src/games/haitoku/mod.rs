@@ -64,6 +64,10 @@ fn load_layout(
 }
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    playback: crate::games::playback::Playback {
+        stops_auto: false,
+        replay: replay_exit,
+    },
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
     defaults: window::defaults,
@@ -83,3 +87,26 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     screens: crate::games::ScreensLook::Common,
     nothing_to_do: commands::nothing_to_do,
 };
+
+/// Variable H 72 of 背徳と欲望の間で: a scene of the scene collection plays.
+pub(crate) const RECORDED_VAR: usize = 72;
+
+/// Leaving a replay: a scene of the scene mode (H 69 is 1), or one of the
+/// scene collection (H 69 is 2, or H 72).
+fn replay_exit(
+    vm: &silky_vm::Vm,
+    _: crate::games::playback::Waiting,
+) -> crate::games::playback::Replay {
+    use crate::games::playback::{h, Replay};
+    use crate::screens::Action;
+    match (
+        h(vm, crate::games::apeiria::REPLAY_VAR),
+        h(vm, RECORDED_VAR),
+    ) {
+        (0, 0) => Replay::No,
+        (0, _) => Replay::Ask(Action::CollectionReturn { restart: false }),
+        (1, _) => Replay::Ask(Action::ReplayReturn),
+        (2, _) => Replay::Ask(Action::CollectionReturn { restart: true }),
+        _ => Replay::Ignore,
+    }
+}

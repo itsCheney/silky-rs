@@ -237,6 +237,9 @@ impl Session {
                 &mut s.confirm[config::DELETE_SCENE]
             }
             ConfirmAction::DeleteAllScenes => &mut s.confirm_extra[config::DELETE_ALL_SCENES],
+            ConfirmAction::CollectionReturn { .. } if haitoku => {
+                &mut s.confirm_extra[config::COLLECTION_RETURN]
+            }
             _ => &mut s.confirm[action.question()],
         }
     }
@@ -274,6 +277,8 @@ impl Session {
             ConfirmAction::DeleteAllScenes => q::DELETE_ALL_SCENES,
             ConfirmAction::Title => q::TITLE,
             ConfirmAction::Quit => q::QUIT,
+            ConfirmAction::ReplayReturn => q::SCENE_SELECT,
+            ConfirmAction::CollectionReturn { .. } => q::COLLECTION,
             _ => q::SAVE,
         };
         let note = self.haitoku_note(&d.action);

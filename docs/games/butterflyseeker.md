@@ -41,6 +41,7 @@ What a bullet does not call compared has not been compared on screen with the or
 - The staff roll plays when `/Config/Movie/Play` is not 1; otherwise the script plays `end0N.vsd`.
 - The notebook (`Game.22`) reads the chapter from byte 899 when c is large; bytes 800 and up decide what it shows. Its button works once byte 800 is set.
 - Fill-in-the-blank puzzles: all 21 are in code, from the executable's table. The game seeds cloud and card positions from the clock; the runtime uses a fixed seed.
+- A right click or Escape in a replayed scene (`h[69]` = 1, or at a message `h[55]` = 1) asks to go back to the scene list; yes ends the message with 1, a selection with -1. Read from the program.
 
 ## Skip and chapter 6
 
@@ -136,3 +137,4 @@ Addresses in `ButterflySeeker.exe` 1.0.1.0 as linked (image base 0x400000). The 
 | Skip flag read by the search select, the puzzle and the case allocation (cached when each is set up) | 0x47d41b, 0x43e750, 0x453835 |
 | `st.r8` (raw area store) | 0x49cc80 |
 | `Flag.11` (merge bytes from 1000 on into the flag file) | 0x45cd60 |
+| Question that leaves a replayed scene | 0x4b2190 |

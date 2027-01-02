@@ -103,6 +103,7 @@ mod tests {
 }
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    playback: crate::games::playback::Playback::OWN,
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
     defaults,

@@ -28,7 +28,7 @@ Paths are under `crates/silky-runtime/src/`. This describes this runtime; where 
 - Order in `secondary_click`: what has no way out (deduction screens), game panels, the staff roll and movies, `back()` (box, title sub menu, game screen, panel, side menu, screen), stopping skip, the replay question, the game's own handler, a hidden window, then the setting `right_click`.
 - The setting: hide the window (default), settings, skip, auto, load, save. It applies to a message; a selection needs the game's own handler (背徳, シンソウノイズ, the アペイリア family's mail screen).
 - `escape()` is the shorter chain: it cancels and asks, but never runs the setting.
-- Differs: extra choices (背徳 scene recording), whether auto is stopped first, and how a replay is detected and left (H 69 in the アペイリア family, ドージン and リルカ).
+- Differs: extra choices (背徳 scene recording), and in `SPEC.playback` whether auto mode stops with skip and how a replay is left.
 
 ### Backlog
 - The session keeps up to 300 entries, each with the speaker, text, voice and a whole save state. Saves do not hold the log.
@@ -56,8 +56,11 @@ Two kinds, and they are left differently.
 
 ### Scene replay and leaving it
 - The extras answer a scene number, the script plays it, and H 69 is usually 1 while it plays. Saving and loading are locked or greyed.
-- Right click or Escape asks to return to the scene list. Handled for the アペイリア family (アペイリア, カサブランカ, 夏の風鈴, 缶詰), ドージン and リルカ (`replaying()`), and by their own code for きまぐれテンプテーション, なないろ and シンソウノイズ.
-- No such code was found for ふゆから, きまぐれテンプテーション2, バタフライシーカー, カオスナイトメア, 背徳 or 同級生. Check what each original does.
+- Right click or Escape asks to leave. Each title's rule is `SPEC.playback.replay` (`games/playback.rs`); きまぐれテンプテーション, なないろ and シンソウノイズ run it in code of their own (`Playback::OWN`). `Session::replay_click` brings back a hidden window first. Yes ends a message with 1 and a selection with -1.
+- The programs share one shape: one question routine, called from the message's and the selection's right click, over a table of (question number, script, title) per kind of exit. To find it in a new program, search for the pointer to `scmode.mes`. H `i` sits at `i * size` in the value array, plus 4 for its number (size 0x20 in the older programs, 0x4c in the newer).
+- Differs: H 69 alone at a message (アペイリア family, ドージン, リルカ) or also at a selection (the others); H 55 of 1 at a message as well (ふゆから, きまぐれテンプテーション2, バタフライシーカー, カオスナイトメア); 背徳 has a second list (H 69 = 2 restarts `omake.mes`; H 72 marks a recorded scene, set by the engine when it loads one).
+- Any other non-zero H 69 takes the click and does nothing in the newer rules.
+- Not carried out: アペイリア's program also restarts the extras at H 69 = 2 and asks with H 51 set. Check what sets them.
 
 ### Extras, title menu and staff roll
 - **Extras:** CG, scene and music modes (some games add an ending list or saved scenes) behind tabs. A script call that answers -1 to leave or the scene picked. Mostly: CG seen bits from byte 3300, scenes from byte 3101, tracks from byte 3050, all kept across games. Full-screen view steps through seen pictures only. Grid size, tab unlock bytes, "unlock all" and the byte of each entry differ: read them from the program. One module per game, except 夏の風鈴 and 缶詰, which use アペイリア's logic.
@@ -82,7 +85,7 @@ The programs share one scheme (read from each, 2027-01; 同級生 has no such bu
 - **Two kinds of skip.** Read skip is a saved setting that passes read lines. Skip all and the jump to the next scene share one flag that passes lines without the setting; the jump also turns the script's scene skip on and covers the screen with `skip.akb`.
 - **The jump** passes read lines at once and ends at an unread line, a selection, a load or a scene start (`Game.10` sub 4; 背徳 `Game.26`). A scene end (`Game.10` sub 5; 背徳 `Game.27`) stops it and skip all. A new game with this button needs nothing unless its scripts number the markers differently.
 - **The button is grey** on an unread line, during skip or the jump, over a read line in read skip, in a replay (H 69) and while H 68 is set. 背徳 also reads H 72 and leaves it on during skip all. きまぐれテンプテーション and シンソウノイズ grey their bars themselves.
-- **Right click or Escape at a message** while skipping or jumping only stops that, before a hidden window, the replay question and the setting. Auto mode is stopped the same way, except in アペイリア, カサブランカ, 言の葉 and 背徳.
+- **Right click or Escape at a message** while skipping or jumping only stops that, before a hidden window, the replay question and the setting. Auto mode is stopped the same way, except in アペイリア, カサブランカ, 言の葉 and 背徳 (`SPEC.playback.stops_auto`).
 - `Layout::jumps()` covers every game but なないろ, 同級生 and シンソウノイズ (asked for by `is_shinsou`). Do not go back to lists of the games that have it: four games were missing and their jump ran through unread text.
 - Test: `skip_tests.rs` runs the jump and right click for every program without game files.
 - **Left click** stops skip and auto. In シンソウノイズ it also goes on a line during skip all.
@@ -118,7 +121,7 @@ The screens look different but do the same jobs. Start from this when porting on
 ### Right click does nothing, or the wrong thing
 - Each game has its own set of choices (some have a seventh, such as scene recording) and its own rules: at a selection, on the title's extras menu, during a replay (asks to go back to the scene list), while a window is hidden.
 - Check where your case falls in the order under Right click and Escape above.
-- Still open in 背徳: right click in a replayed scene does not ask to go back.
+- A replayed scene with no way out: the title's `SPEC.playback` (see Scene replay).
 
 ### Text or tooltips far apart, off screen or missing
 The renderer takes character pitch as a multiple of the text size, not in pixels (シンソウノイズ tooltips).

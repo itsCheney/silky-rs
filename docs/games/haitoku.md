@@ -27,12 +27,12 @@ What a bullet does not call compared has not been compared with the original.
 - The history comes back in the form it was left in, screen or window. A row of the screen plays its voice; the button beside it opens the window at that line.
 - Voice sliders follow the fourth character of `hi_*.ogg`: `a` 神谷愛美, `b` 桐生心, `c` 加納涼子, others その他.
 - Global byte flags kept across saves (`3000..3400`): extras tab unlocks `3002` (CG), `3003` (scene), `3004` (music); saved-scene count `3006` and page `3007`; music tracks `3050..=3058`; scenes `3101..=3173`; CG seen bitset `3300+` (`Game.42`) and `3200+` (`Game.29`).
+- A right click or Escape in a replayed scene asks to leave it: from the scene mode (`h[69]` = 1) to the scene list, from the scene collection (`h[69]` = 2, or `h[72]` while a recorded scene plays) to the collection. Read from the program, not tried with the game's files.
 
 ## Not done yet
 
 - The scripts never call `Game.23`, `28`, `29`, `40`, `50`, `812`, `1010`, `2011` or `2012`. `23`, `28`, `40` and `1010` are not carried out and would be reported; the others have not been seen in play.
 - The settings screen keeps the auto mode box and the "back to the recorded scene list" confirmation, but nothing acts on them.
-- A right click during a replayed scene does not ask to go back.
 - The history window has no hover help and does not recolour a line while its voice plays.
 - The dialogs, save boxes and history screens have not been compared with Wine screenshots, nor have all late-game stage effects.
 
@@ -61,3 +61,4 @@ Addresses in `haitoku.exe` (image base `0x400000`). The code does not name them.
 | `Game.810` `.brt` breath animations, `Game.812` layer-5 move | `0x46fc20`, `0x470110` |
 | `Game.2011`/`2012` mosaic transitions, `Game.2013` CG zoom | `0x470740`, `0x4704f0`, `0x4711e0` |
 | Voice group classifier and default settings | `0x472ff0`, `0x473950`, `0x473be0` |
+| Question that leaves a replayed scene | `0x493a50` |

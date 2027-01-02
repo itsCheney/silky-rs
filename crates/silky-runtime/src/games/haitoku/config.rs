@@ -91,8 +91,8 @@ const CONFIRM_MAP: [Confirm; 11] = [
     Confirm::Shared(question::LOAD),
     Confirm::Shared(question::QUIT),
     Confirm::Shared(question::TITLE),
-    // Back to the recorded scene list: not asked yet.
-    Confirm::Extra(0),
+    // Back to the scene collection from one of its scenes.
+    Confirm::Extra(COLLECTION_RETURN),
     Confirm::Extra(DELETE_ALL_SCENES),
     Confirm::Shared(question::OVERWRITE),
     Confirm::Shared(question::DELETE_ALL),
@@ -101,6 +101,8 @@ const CONFIRM_MAP: [Confirm; 11] = [
     Confirm::Shared(DELETE_SCENE),
 ];
 
+/// Where "back to the scene collection" is kept in `confirm_extra`.
+pub const COLLECTION_RETURN: usize = 0;
 /// Where "delete all recorded scenes" is kept in `confirm_extra`.
 pub const DELETE_ALL_SCENES: usize = 1;
 /// Where "delete a recorded scene" is kept in `confirm`: the place of the

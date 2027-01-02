@@ -112,6 +112,7 @@ It is an adventure in a town: the hero spends a summer break going from place to
 - Music: four discs, 58 tracks, flags from byte 4100; any album ending opens all. The record label does not spin here.
 - Comments page: eight messages, the first always open, the others by bytes 3475 to 3482.
 - The original writes bytes 3479 to 3485 to its system file when the hero's computer is opened. 3475 to 3477 are never written there, so those three messages last one game, there and here.
+- A right click or Escape in a memory scene (`h[69]` = 1) asks to go back to the scene list; yes ends the message with 1, a selection with -1. Read from the program.
 
 ## Not done yet
 
@@ -281,3 +282,4 @@ Addresses in the program as it runs (the Steam wrapper unpacks it at its own ima
 | Variable file (`FLAG<nnn>`) written, read | 0x455fe0, 0x454050 |
 | Save store (`SaveData<nnn>`) written, read; `Save` class handler | 0x45ac60, 0x45ad80; 0x45a980 |
 | Restart after a load: pages rebuilt | 0x4eded0 |
+| Question that leaves a replayed scene | 0x4e85c0 |

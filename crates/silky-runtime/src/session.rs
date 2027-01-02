@@ -18,6 +18,7 @@ use crate::games::doukyuusei::room;
 use crate::games::doukyuusei::town::CANCEL_VAR;
 use crate::games::doukyuusei::Panel as DoukPanel;
 use crate::games::kimaten2::archive::{Archive, Book};
+use crate::games::playback::{Replay, Waiting};
 use crate::menus::{self, extras_ids, ids as set_ids, ExtrasScreen, Menus, Page, SettingsScreen};
 use crate::movie::Movie;
 use crate::render::{Canvas, Renderer};
@@ -2251,8 +2252,8 @@ impl Session {
         if self.modes_off() {
             return Ok(());
         }
-        if self.replaying() {
-            return self.ask(self.replay_action());
+        if self.replay_click()? {
+            return Ok(());
         }
         if self.haitoku_right_click()? {
             return Ok(());
@@ -2325,8 +2326,8 @@ impl Session {
         if self.modes_off() {
             return Ok(());
         }
-        if self.replaying() {
-            return self.ask(self.replay_action());
+        if self.replay_click()? {
+            return Ok(());
         }
         if self.k1_replay_ask()? {
             return Ok(());
@@ -2346,7 +2347,6 @@ impl Session {
     /// own handling; 同級生 Remake is not checked and keeps the right-click
     /// setting.
     pub(crate) fn modes_off(&mut self) -> bool {
-        use silky_format::game::Title;
         if self.state != State::Text
             || self.is_nanairo()
             || self.is_shinsou()
@@ -2354,12 +2354,10 @@ impl Session {
         {
             return false;
         }
-        // These leave auto mode on.
-        let keeps_auto = matches!(
-            self.rt.assets.game().title,
-            Title::Apeiria | Title::Casablanca | Title::Kotonatsu | Title::Haitoku
-        );
-        let auto = self.ui.auto && !keeps_auto;
+        let stops_auto = crate::games::spec(self.rt.assets.game().title)
+            .playback
+            .stops_auto;
+        let auto = self.ui.auto && stops_auto;
         if !(self.ui.skip || auto || self.ui.k1_read_wait) {
             return false;
         }
@@ -2626,8 +2624,8 @@ impl Session {
         if self.douk_cancel_key()? || self.cancel_walk() {
             return Ok(());
         }
-        if self.replaying() {
-            return self.ask(self.replay_action());
+        if self.replay_click()? {
+            return Ok(());
         }
         if self.mail_select_up() {
             return self.mail_select_secondary();
@@ -2671,58 +2669,76 @@ impl Session {
         Ok(())
     }
 
-    /// 景の海のアペイリア, 先輩が私の妄想にドージンする and リルカは幾重に夜を彩る:
-    /// a scene of the scene list is being replayed (variable H 69, set by the
-    /// scene list) and its text waits, so a secondary click, Escape or Delete
-    /// asks about going back to the list.
-    fn replaying(&self) -> bool {
+    /// A right click, Escape or Delete in a replayed scene, by the title's
+    /// rule ([`games::playback`](crate::games::playback)). A hidden window
+    /// comes back first. Returns whether the click is dealt with.
+    fn replay_click(&mut self) -> Result<bool> {
         if self.shinsou_message_up() {
-            return self.shinsou_replay();
+            return match self.shinsou_replay() {
+                true => self.ask(Action::ReplayReturn).map(|_| true),
+                false => Ok(false),
+            };
+        }
+        let at = match self.state {
+            State::Text => Waiting::Message,
+            State::Choice => Waiting::Selection,
+            _ => return Ok(false),
+        };
+        if self.play.dialog.is_some() || self.play.screen.is_some() {
+            return Ok(false);
         }
         let title = self.rt.assets.game().title;
-        (title.is_apeiria()
-            || title == silky_format::game::Title::Doujin
-            || title == silky_format::game::Title::Riruka)
-            && self.state == State::Text
-            && self.play.dialog.is_none()
-            && self.play.screen.is_none()
-            && self.vm.var_h(REPLAY_VAR).int() == 1
-    }
-
-    /// The question asked before leaving a replay: the doujinshi screen
-    /// asks to go back to the title.
-    fn replay_action(&self) -> Action {
-        if self.rt.assets.game().title == silky_format::game::Title::Doujin {
-            Action::ComicReturn
-        } else {
-            Action::ReplayReturn
+        let rule = (crate::games::spec(title).playback.replay)(&self.vm, at);
+        if matches!(rule, Replay::No) {
+            return Ok(false);
         }
+        self.frame = None;
+        if self.ui.window_hidden {
+            self.ui.window_hidden = false;
+            self.base = None;
+        } else if let Replay::Ask(action) = rule {
+            self.ask(action)?;
+        }
+        Ok(true)
     }
 
-    /// Ends the waiting text with result 1, which the scene scripts take
-    /// (in variable G 16) as the sign to return to the scene list.
-    /// リルカは幾重に夜を彩る restarts `omake.mes` directly (as its replay
-    /// exit dialog does) while preserving the scene page.
+    /// Starts `omake.mes` again, as a way out of a replay does.
+    fn restart_extras(&mut self) -> Result<()> {
+        let script = self.rt.assets.script("omake.mes")?;
+        self.rt.reset();
+        self.vm.restart_at("omake.mes", script);
+        self.apply_global_bytes();
+        self.clear_play()
+    }
+
+    /// Ends the waiting message with result 1, which the scene scripts take
+    /// (in variable G 16) as the sign to return to the scene list, or a
+    /// selection with -1. リルカは幾重に夜を彩る restarts `omake.mes` instead,
+    /// keeping the scene page.
     pub(crate) fn leave_replay(&mut self) -> Result<()> {
         if self.shinsou_leave_replay()? {
             return Ok(());
         }
-        if self.state != State::Text {
-            return Ok(());
-        }
-        if self.rt.assets.game().title == silky_format::game::Title::Riruka {
-            let page = self.rt.scene.riruka.sc_page;
-            let script = self.rt.assets.script("omake.mes")?;
-            self.rt.reset();
-            self.rt.scene.riruka.sc_page = page;
-            self.vm.set_g(19, 1);
-            self.vm.set_h(REPLAY_VAR, 1);
-            self.vm.restart_at("omake.mes", script);
-            self.apply_global_bytes();
-            return self.clear_play();
-        }
-        if self.vm.pop().is_ok() {
-            self.vm.push(1);
+        match self.state {
+            State::Text => {
+                if self.rt.assets.game().title == silky_format::game::Title::Riruka {
+                    let page = self.rt.scene.riruka.sc_page;
+                    self.restart_extras()?;
+                    self.rt.scene.riruka.sc_page = page;
+                    self.vm.set_g(19, 1);
+                    self.vm.set_h(REPLAY_VAR, 1);
+                    return Ok(());
+                }
+                if self.vm.pop().is_ok() {
+                    self.vm.push(1);
+                }
+            }
+            State::Choice => {
+                self.ui.choices.clear();
+                self.ui.choice_status.clear();
+                self.rt.cancel_choice(&mut self.vm);
+            }
+            _ => return Ok(()),
         }
         self.play.shown_chars = None;
         self.ui.window_hidden = false;
@@ -3930,7 +3946,11 @@ impl Session {
             }
             Action::Load(slot) => {
                 self.play.thumb = None;
+                let recorded = self.haitoku_scene(&slot);
                 self.load(&slot)?;
+                if recorded {
+                    self.vm.set_h(crate::games::haitoku::RECORDED_VAR, 1);
+                }
             }
             Action::Delete(slot) => {
                 if let Some(saves) = &self.saves {
@@ -3976,6 +3996,8 @@ impl Session {
             }
             Action::Scene(i) => self.leave_extras(i as i32)?,
             Action::ReplayReturn | Action::ComicReturn => self.leave_replay()?,
+            Action::CollectionReturn { restart: false } => self.leave_replay()?,
+            Action::CollectionReturn { restart: true } => self.restart_extras()?,
             Action::ReplayEnd => self.nanairo_replay_end(),
             Action::Unlock(_) if matches!(self.ui.panel, Some(DoukPanel::Reel(_))) => {
                 if let Some(DoukPanel::Reel(r)) = &mut self.ui.panel {

@@ -21,6 +21,7 @@ mod window_session;
 
 /// Built from nearly the same code as 景の海のアペイリア's.
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    playback: crate::games::playback::Playback::SCENE_LIST,
     text_layout: window::text_layout,
     layout: load_layout,
     defaults,

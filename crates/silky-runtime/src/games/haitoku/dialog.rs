@@ -39,8 +39,12 @@ pub mod question {
     pub const OVERWRITE: usize = 2;
     pub const DELETE: usize = 3;
     pub const DELETE_ALL: usize = 4;
+    /// Back to the scene mode from a replay.
+    pub const SCENE_SELECT: usize = 5;
     pub const TITLE: usize = 7;
     pub const QUIT: usize = 8;
+    /// Back to the scene collection.
+    pub const COLLECTION: usize = 11;
     pub const DELETE_SCENE: usize = 12;
     pub const DELETE_ALL_SCENES: usize = 13;
 }

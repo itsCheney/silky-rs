@@ -52,6 +52,7 @@ The script loads an `hg030100_*` model pair into slot 0; the player picks an act
 - `bm` 0x100 to 0x10b are blends that read the picture below; 0x10c is the mosaic, with cells of 25 px on the 2000 x 2000 model picture (80 across). For a scene screen model that picture lies 4 px below the model's origin.
 - On load the game plays difference timelines 28, 0, 13 (and 18 when byte 708 is 1), then main timeline 0. These models sit 26 px higher than standing ones at the same numbers.
 - A layer with an empty key (type 0) is not drawn, but its children are.
+- A right click or Escape in a replayed scene (`h[69]` = 1, or at a message `h[55]` = 1) asks to go back to the scene list; yes ends the message with 1, a selection with -1. Read from the program.
 
 ## Not done yet
 
@@ -116,3 +117,4 @@ Addresses in the `emotedriver.dll` that comes with it:
 | Shader blobs and their sizes | 0x10d32310, 0x1014fcf0 |
 | Mosaic cell size from the blend parameter | 0x10060390 |
 | Copy of the picture below, snapped to the mosaic cells | 0x10065ef0 |
+| Question that leaves a replayed scene | 0x4c9220 |

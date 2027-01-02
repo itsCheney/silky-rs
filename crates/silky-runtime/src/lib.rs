@@ -33,6 +33,8 @@ pub mod movie;
 #[cfg(feature = "ffmpeg")]
 mod movie_ff;
 pub mod render;
+#[cfg(test)]
+mod replay_tests;
 pub mod save;
 pub mod scene;
 pub mod screens;

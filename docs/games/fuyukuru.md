@@ -24,6 +24,7 @@ Headless, all 56 scripts and 3,255 images decode, and every route reaches its en
 - `Game.12` sub 10 names a still that the download does not contain.
 - `Flag` calls keep bytes 1000 and up across games in the system data, as the original does.
 - The title buttons take the pointer 16 pixels above where they rest, as in the original.
+- A right click or Escape in a replayed scene (`h[69]` = 1, or at a message `h[55]` = 1) asks to go back to the scene list; yes ends the message with 1, a selection with -1. Read from the program.
 
 ## Not done yet
 
@@ -45,3 +46,4 @@ Addresses in `fuyukuru.exe` of the download build above. The code itself does no
 | Jump button: start (skip picture, scene skip on), end at a scene start | 0x474540, 0x474790 |
 | Selection bars (size and placement, drawing) | 0x485aa0, 0x485ea0 |
 | Character hop and swing steps, keyframe table | 0x460a40, 0x45fb50 |
+| Question that leaves a replayed scene | 0x4a5370 |

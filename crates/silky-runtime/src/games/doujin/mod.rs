@@ -18,6 +18,18 @@ pub(crate) fn movie_file(game: &silky_format::game::Game, name: &str) -> Option<
 }
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    playback: crate::games::playback::Playback {
+        stops_auto: true,
+        replay: |vm, at| match at {
+            // The doujinshi screen goes back to the title.
+            crate::games::playback::Waiting::Message
+                if crate::games::playback::h(vm, crate::games::apeiria::REPLAY_VAR) == 1 =>
+            {
+                crate::games::playback::Replay::Ask(crate::screens::Action::ComicReturn)
+            }
+            _ => crate::games::playback::Replay::No,
+        },
+    },
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
     defaults,

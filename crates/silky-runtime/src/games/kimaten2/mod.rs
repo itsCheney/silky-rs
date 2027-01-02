@@ -247,6 +247,7 @@ pub enum Screen {
 }
 
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
+    playback: crate::games::playback::Playback::SCENE_LIST_OR_H55,
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout,
     defaults: crate::games::plain_defaults,

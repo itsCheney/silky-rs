@@ -26,6 +26,7 @@ pub mod kimaten1;
 pub mod kimaten2;
 pub mod kotonatsu;
 pub mod nanairo;
+pub(crate) mod playback;
 pub mod riruka;
 pub mod shinsounoise;
 
@@ -67,6 +68,8 @@ pub(crate) struct Spec {
     pub global_bytes: &'static [Range<usize>],
     /// How it keeps its saves.
     pub saves: SaveRules,
+    /// What a right click stops and how a scene replay is left.
+    pub playback: playback::Playback,
     /// The scripts keep records of their own saves (`SAVE` calls, see
     /// [`crate::store`]).
     pub save_records: bool,
@@ -160,6 +163,7 @@ const UNKNOWN: Spec = Spec {
     voice_group: Settings::voice_group_of,
     global_bytes: &[],
     saves: SaveRules::PLAIN,
+    playback: playback::Playback::OWN,
     save_records: false,
     after_load: |_, _| {},
     layout: common_layout,

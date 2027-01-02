@@ -755,6 +755,15 @@ impl Runtime {
         vm.push(result);
     }
 
+    /// Ends a selection with -1, as leaving a replay there does.
+    pub fn cancel_choice(&mut self, vm: &mut Vm) {
+        self.play.choices.clear();
+        self.play.choice_status.clear();
+        self.play.option_count = 0;
+        self.scene.plate = false;
+        vm.push(-1);
+    }
+
     /// What a selection returns for its option at `index` (from 0).
     pub fn option_result(&self, index: usize) -> i32 {
         // 先輩が私の妄想にドージンする, きまぐれテンプテーション,
