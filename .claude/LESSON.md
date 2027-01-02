@@ -27,7 +27,11 @@ The screens look different but do the same jobs. Start from this when porting on
 - **Settings:** a system and a sound side (同級生 has two system pages). Values live in one `Settings` (`system.json`) for every game. Per game: which controls exist, layout, slider range and steps, voice rows, what Reset covers. Reset goes back to `Settings::for_title`, never `Settings::default`.
 - **Saves:** manual, quick and auto kinds, slot names `save###`, `quick`, `quickNN`, `autoNN`, one file format of our own. A click saves, overwrites, loads or deletes, mostly through a confirmation.
 - **Per game:** slot counts, whether quick saves stack, auto save order, thumbnail size, memo or comment, which clicks ask first, what cannot be deleted. Read these from the program; do not take another game's.
-- **Screen shapes:** a scrolling list (`screens.rs`), the アペイリア family's list (`games/apeiria/system/`), numbered pages of slots (背徳, 同級生).
+- **Which save screen:**
+  - Scrolling list with tabs (`screens.rs`): ふゆから, きまぐれ2, リルカ, ドージン. なないろ is drawn with it too, but its program has 13 pages of 10.
+  - 100 manual, 10 quick, 10 auto with quick and auto boxes (`games/apeiria/system/` rules): アペイリア, カサブランカ, 夏の風鈴 (menu column), バタフライシーカー and カオスナイトメア (bottom strip), 缶詰 (bottom bar, own copy of the rules), きまぐれ1. In 缶詰 the boxes load without asking.
+  - Numbered pages of 10: 背徳 (10 manual, 2 auto, 1 quick) and 同級生 (14, 2, 1), each written on its own.
+- **Which settings screen:** `menus.rs` (ふゆから, きまぐれ2, リルカ, ドージン); the アペイリア family logic with per-game looks (the seven above); their own (背徳, なないろ, 同級生 with two system pages and a sound page).
 - A screen with more slots than the save code fills shows empty pages: check counts on both sides, and that the thumbnail size saved is the one drawn.
 - シンソウノイズ is not a Silky game and its screens differ: do not assume this applies to it.
 
