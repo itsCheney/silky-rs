@@ -120,6 +120,8 @@ const TIP_TAIL_SY: u32 = 150;
 const TIP_CORNER: u32 = 30;
 const TIP_MID_STEP: u32 = 18;
 const TIP_FONT_SIZE: f32 = 16.0;
+/// Pitch of a full-width character and of a line; half-width ones take half.
+const TIP_CELL: f32 = 18.0;
 const TIP_LINE_H: i32 = 18;
 
 /// Bottom shadow strip: `src (0, 551, 50, 45)` drawn at `y = 675` across
@@ -243,7 +245,8 @@ pub fn draw_bar(canvas: &mut Canvas, parts: &Arc<Image>, ui: &Ui, help: Option<&
         let sy = BAR_SY0 + BAR_SY_PITCH * state;
         let left = BAR_X0 - BAR_PITCH * i as i32;
         canvas.draw_part(parts, (sx, sy, BAR_W, BAR_H), left, BAR_Y, false, 255);
-        if ui.hover == Some(b) {
+        // A folded bar has no tooltips.
+        if ui.hover == Some(b) && !ui.shinsou_bar_closed {
             hovered = Some((i, left));
         }
     }
@@ -479,7 +482,8 @@ fn draw_tooltip(
     canvas.draw(&Arc::new(balloon), bx, by, false);
 
     // Text rendered inside the balloon at (30, 30), 16px font on 18px cells.
-    tr.with_fixed_cells(18.0, |tr| {
+    // The renderer takes the pitch as a multiple of the size.
+    tr.with_fixed_cells(TIP_CELL / TIP_FONT_SIZE, |tr| {
         for (i, line) in tip.split('\n').enumerate() {
             tr.draw_line(
                 canvas,
@@ -547,6 +551,66 @@ mod tests {
         let (bx11, by11, tx11) = balloon_layout(11, left11, 180, 18);
         assert_eq!(by11, BAR_Y - 18 - 45);
         assert_eq!(bx11 + tx11 + 15, left11 + BAR_W as i32 / 2);
+    }
+
+    /// Bounds `(left, top, right, bottom)` of the pixels `pick` takes,
+    /// above the bar.
+    fn bounds(c: &Canvas, pick: impl Fn(&[u8]) -> bool) -> (u32, u32, u32, u32) {
+        let mut b = (u32::MAX, u32::MAX, 0, 0);
+        for y in 0..BAR_Y as u32 {
+            for x in 0..c.width {
+                let i = ((y * c.width + x) * 4) as usize;
+                if pick(&c.rgba[i..i + 4]) {
+                    b = (b.0.min(x), b.1.min(y), b.2.max(x + 1), b.3.max(y + 1));
+                }
+            }
+        }
+        b
+    }
+
+    /// Every tooltip's text lies inside its balloon. Any font will do: the
+    /// characters stand in cells. Skipped on a machine without this one.
+    #[test]
+    fn tooltip_text_stays_in_its_balloon() {
+        let Ok(font) = std::fs::read("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") else {
+            return;
+        };
+        let tr = TextRenderer::new(&[font]).unwrap();
+        // A sheet of nothing but a green balloon.
+        let (w, h) = (1441, 180);
+        let mut rgba = vec![0; (w * h * 4) as usize];
+        for y in 0..h {
+            for x in TIP_SX_L..TIP_SX_R + TIP_CORNER {
+                let i = ((y * w + x) * 4) as usize;
+                rgba[i..i + 4].copy_from_slice(&[0, 128, 0, 255]);
+            }
+        }
+        let parts = Arc::new(Image {
+            width: w,
+            height: h,
+            rgba,
+        });
+        for (i, tip) in TOOLTIPS.iter().enumerate() {
+            let ui = Ui {
+                hover: Some(Button::Bar(BAR_IDS[i])),
+                ..Default::default()
+            };
+            let mut c = Canvas::new(1280, 720);
+            draw_bar(&mut c, &parts, &ui, Some(&tr));
+            let balloon = bounds(&c, |p| p[1] >= 100);
+            let text = bounds(&c, |p| p[0] > 128);
+            let (text_w, text_h) = measure_tooltip(tip);
+            // The text area, 30 pixels in from the balloon's corner.
+            let (left, top) = (balloon.0 + TIP_CORNER, balloon.1 + TIP_CORNER);
+            let lines = tip.split('\n').count() as u32;
+            let longest = tip.split('\n').map(|l| l.chars().count()).max().unwrap();
+            assert!(text.0 >= left - 1 && text.1 >= top - 2, "{i}: {text:?}");
+            assert!(text.2 <= left + text_w as u32 + 1, "{i}: {text:?}");
+            assert!(text.3 <= top + text_h as u32 + 3, "{i}: {text:?}");
+            // All the characters are there, 18 pixels apart.
+            assert!(text.2 - text.0 > (longest as u32 - 1) * 18, "{i}: {text:?}");
+            assert!(text.3 - text.1 > (lines - 1) * 18, "{i}: {text:?}");
+        }
     }
 
     #[test]
