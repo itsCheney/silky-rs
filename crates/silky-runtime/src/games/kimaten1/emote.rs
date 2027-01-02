@@ -358,6 +358,11 @@ impl Runtime {
                         ..Default::default()
                     },
                 );
+                // With the CG animation switched off it is there at once.
+                if !self.system.settings.emote_cg_animation {
+                    effects::drop_fade(&mut self.scene.effects, CG_SLOT);
+                    return true;
+                }
                 // The model it replaces stays under it until it is in.
                 if let Some(old) = old {
                     let gk = effects::leave(&mut self.scene, CG_SLOT, old);

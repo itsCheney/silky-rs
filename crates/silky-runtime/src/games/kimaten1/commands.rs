@@ -157,7 +157,11 @@ impl Runtime {
                 command,
                 sub,
                 args: args.to_vec(),
-                labels: if list { vm.option_labels.clone() } else { Vec::new() },
+                labels: if list {
+                    vm.option_labels.clone()
+                } else {
+                    Vec::new()
+                },
                 numbers: if list {
                     self.play.option_numbers.clone()
                 } else {
