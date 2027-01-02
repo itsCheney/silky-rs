@@ -1798,7 +1798,7 @@ impl Session {
             &mut self.rt.system.settings,
             page,
             id,
-            menus::slider_value(&a, x),
+            self.menus.slider_value(page, &a, x),
         ) {
             self.settings_changed(old);
         }
@@ -3919,7 +3919,7 @@ impl Session {
                 let value = self
                     .menus
                     .settings_area(s, id)
-                    .map_or(0.0, |a| menus::slider_value(&a, x));
+                    .map_or(0.0, |a| self.menus.slider_value(page, &a, x));
                 let old = self.rt.system.settings.clone();
                 if menus::apply(&mut self.rt.system.settings, page, id, value) {
                     self.settings_changed(old);
@@ -5160,7 +5160,7 @@ impl Session {
                     // The settings screen's window sample shows the game
                     // screen through it.
                     let under = match screen {
-                        Screen::Settings(_) if !self.layout.is_kimaten2() => {
+                        Screen::Settings(_) => {
                             let c = self
                                 .renderer
                                 .render_scene(&self.rt.scene, &mut self.rt.assets, false)?
