@@ -131,6 +131,7 @@ Unlock flags and kept byte ranges must be listed in the game's `SPEC`, and some 
 
 ## Script and engine calls
 
+- **A text that never arrives:** a script may call something else (`Xml.0`) while the text is still on the stack, and that call takes it along. Print the arguments of the calls around the empty one (シンソウノイズ, バタフライシーカー).
 - **A missing feature with no error:** read the unhandled list printed by `silky-run snap`. A catch-all arm that counts unknown subs as done hides them (ADR 5).
 - **Same number, different command** across games: check the scripts before using the common set. こ夏 and 叶とメグ once ran another game's effects under the same numbers.
 - **A command number may be computed** in the script (`push a; push b; add`), so a text search for it finds nothing (背徳).
@@ -138,12 +139,16 @@ Unlock flags and kept byte ranges must be listed in the game's `SPEC`, and some 
 - **Stack errors** in a new game: `silky_vm::native::returns_value` first.
 
 ## Sound, voice and movies
+- A sound that plays once but should loop: look for `SampleStart`/`SampleEnd` comments in the Ogg (end not included). A fade out must also drop a sound still decoding, or a loop never stops (シンソウノイズ, なないろ).
+- Music or effects too loud against voices: the program may give DirectSound attenuations, not linear gain. Check the title is in `db_volumes()` (`host.rs`) (シンソウノイズ).
 - Voice names carry the speaker's letter at a position that differs by game (`ko_`, `bs_`, `bsf_x...`), and chorus lines name several. Check the position before wiring per-character volume.
 - Switching sound off must silence it; lowering the attenuation alone leaves it audible.
 - `.vo` files (changes timed to the voice) differ between games, even within one series.
 - Typing speed: intervals and whether the wait comes before or after a character differ by game.
 
 ## Checking work
+- A status page that says a screen works "using the runtime's own screens" has not been checked. Audit every system screen and button against the program and the game's own sheets and `.area` files, not against our docs (シンソウノイズ: save, load and backlog never opened).
+- A test that sets the engine state by hand can hide that the scripts never reach it. Also run one real script line to the feature (シンソウノイズ narration lines).
 - Passing tests and a clean trace show the calls match, not that the screen is right. Several faults above passed tests and were found by playing: open every button on every screen and come back out.
 - A change to shared code (`session.rs`, `ui.rs`, `screens.rs`, `render.rs`) reaches every game. Look at the title lists and `is_*` branches around it.
 - Against the original: compare the same screen side by side, and check rectangles from `.area` files against the art, which a game may not follow (きまぐれテンプテーション2 backlog rows). A Wine screenshot shows one moment: note anything that moves.

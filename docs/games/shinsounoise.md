@@ -11,16 +11,19 @@ The scripts with letter scenes, sketch panels and board animations run headless 
 What a bullet does not call compared has not been compared with the original.
 
 - All scripts, images and archives decode.
-- Title menu and extras page.
+- Title menu with its waving picture, bubbles and fades, and the extras page.
 - Story text, backgrounds, standing characters, voice and music.
 - Message window for speech and inner voices, with its twelve buttons, tooltips and dragging. Text and name placement compared with a screenshot (to 1 px).
 - The game's own settings screen (config and sound pages), from the title menu or the window's gear button.
-- Save, load and backlog, using the runtime's own screens, and the auto save point.
+- The game's own save and load pages (manual, quick and auto), yes/no boxes with the save memo, backlog (full screen and window view) and choice screen with pages: read from the program.
+- Keys, wheel, right click, jump, replay exit and the window menu: read from the program.
+- Interface sounds, volume curve, looping sounds, held Ctrl and Shift: read from the program.
 - Extras: CG mode, scene mode, music mode, ending list, with scene and ending replays. Compared with screenshots of the original on Windows.
 - Cast Comment, opened from the ending list once all eight endings are unlocked.
 - All ten reasoning boards (`Game.111`), with IME input in chapters 6 and 7 and arrow-key focus: read from the program.
 - Reasoning board animations (`Game.111.10` to `14`), letter scenes (`Game.960`), sketch-in panels (`Game.1001`) and stopping a breath animation (`Game.1006.10`): read from the program.
 - Phone call-log picker (`Game.113`) and title logo card (`Game.114`).
+- Full-screen narration lines (`Game.1003`), the phone on the message window and the inner-voice window transition (`Game.10.7` to `10.9`): read from the program.
 - Ending staff rolls, chapter eyecatch, ability list and key-hit prompt (`Game.990`, `991`, `994`, `996`).
 - Music volume (`Game.15`), character motions and stage effects (`Game.13`, `989` to `1009`): read from the program.
 
@@ -36,7 +39,12 @@ What a bullet does not call compared has not been compared with the original.
 ## Not done yet
 
 - Full start-to-ending playthroughs of every route, and comparison with a trace of the original.
-- `Game.1003`, `Game.1010` (writes a zero-filled init file) and `Game.1011` (`CFuncSelect`, unused by the scripts) do nothing.
+- Nothing added from reading the program (the screens and effects above) has been looked at beside the original.
+- Moving `.mov` backgrounds are shown as stills.
+- Window menu: the settings dialogs are greyed. The message bar folds without its animation.
+- The effect speed setting does not reach the movie crossfade, and the CG viewer has no scrolling pictures.
+- Arrow keys on the boards of chapters 6 and 7 have not been checked against the program.
+- `Game.1010` (writes a zero-filled init file) and `Game.1011` (`CFuncSelect`, unused by the scripts) do nothing.
 - Settings screen: the sample window's ground is a flat colour (151, 238, 241, measured; its source picture was not found), and the help line uses the runtime's font (the original's is a pixel smaller).
 - A few minor visual details.
 
@@ -47,6 +55,19 @@ Addresses in `shinsounoise_boot.exe` (image base 0x400000). The code does not na
 | What | Address |
 | --- | --- |
 | `Game` command dispatch | 0x4b4250 |
+| Save and load pages, slot clicks | 0x498cf0 to 0x49af80 |
+| Quick save, auto save, auto save point | 0x49cbd0, 0x49cd70, 0x4b51a0 |
+| Backlog: full screen, window view | 0x43e640 to 0x43fef0, 0x441030 to 0x442e20 |
+| Interface sounds (OK, cancel) | 0x4ce7a0, 0x4ce8a0, 0x4ba9f0, 0x4baa20 |
+| Volume attenuation (music, effects, voice) | 0x4baa50, 0x4baaf0, 0x4bac30 |
+| Looping sounds | 0x4328f0 |
+| Held keys asked by scripts | 0x4bd7e0 |
+| Title animation (`CTitleAnm`), logo card | 0x4b1a70, 0x4b1c30, 0x4b1de0, 0x45f780, 0x45faf0 |
+| Full-screen narration (`CMesFadeSprite`) | 0x4632f0, 0x463860, 0x4631e0 |
+| Phone on the message window | 0x463f50, 0x4676f0, 0x467850 |
+| Inner-voice window transition | 0x464d60, 0x467d10, 0x468180 |
+| `Game.13.10`, `13.11` moves; character slots | 0x452a10, 0x451a70, 0x451e90 |
+| CG viewer clicks, music room right click | 0x44e750, 0x4699d0 |
 | `Game.13` characters | 0x4b4b70 |
 | `Game.10` window modes | 0x4b4620 |
 | `Game.110` title menu: run, construct, click, draw | 0x4b5300, 0x4b0350, 0x4b0ab0, 0x4b0fd0 |

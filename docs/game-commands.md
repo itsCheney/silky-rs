@@ -368,7 +368,7 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 
 | Call | Returns | Does | Source |
 | --- | --- | --- | --- |
-| `10.4` to `10.10` | | Message window modes; `10.6(x)` and `10.7(x)` pick the sheet (0 `message_p.akb`, 1 `message_sinsou_p.akb` for inner voices), the rest is the window's frame animation and set-up | Read |
+| `10.4` to `10.10` | | Message window modes; `10.6(x)` and `10.7(x)` pick the sheet (0 `message_p.akb`, 1 `message_sinsou_p.akb` for inner voices; `10.7` with the wave transition and its sound), `10.8` and `10.9` show and hide the phone on the window, the rest is set-up | Read |
 | `12.10`, `12.12` | | A whole picture or a layer of it; marks the picture seen | Read |
 | `12.13(n)` | | Marks CG `n` seen (byte 3300 + n / 8, bit n % 8; sets bytes 3001 and 3002) | Read |
 | `13.0(?, size, name, slot)` | | Makes a standing character | Read |
@@ -409,7 +409,8 @@ Pictures (12) and the text calls follow the common set. These are its own (`game
 | `1008(kind, op)` | | Background/screen effect kinds 0 to 7 (op `0` start, `1` stop, `2` clear all); every op is skipped when `/Config/SceneSkip` is 1 | Read |
 | `1009` | 1 or 0 | Asks whether `/Config/SceneSkip` is active | Read |
 | `960` | 0 for subs 1 and 4 | Letters: 0 dims the screen, `1(id, rule, frames, height, width, source y, source x, y, x)` writes a line of the picture on sprite 5 through a rule, 2 fades the letter away, 3 takes the lines away through rule 35, `4(id, ms, voice)` waits (with `voice` 1, until the voice ends too) | Read |
-| `1003`, `1010`, `1011` | | Engine-internal, zero-filled init file, and unused `CFuncSelect` helpers let pass | Read |
+| `1003` | | Full-screen narration line: `3` fades in the line handed to the backlog, `4` fades it out, `0` to `2` take it away | Read |
+| `1010`, `1011` | | Zero-filled init file and unused `CFuncSelect`, let pass | Read |
 
 Engine calls with their own meaning here: `Save.2`, `Save.4`, `Save.5` and `Save.6` keep and give back records of the script's `H` variables. The scripts note each effect that stays up this way, and the library script starts them again after a load. `Voice.6` starts the voice `Voice.5` has loaded; the runtime already plays it at `Voice.5`.
 
