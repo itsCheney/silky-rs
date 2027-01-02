@@ -419,6 +419,15 @@ fn big_column(id: u8, set: i32) -> u32 {
     }
 }
 
+/// The hint bar's texts, `system_<lang>.map`.
+fn hints(assets: &Assets, language: Language) -> Option<Arc<MapFile>> {
+    assets
+        .data(&format!("system_{}.map", language.suffix()))
+        .ok()
+        .and_then(|d| MapFile::parse(&d).ok())
+        .map(Arc::new)
+}
+
 impl Room {
     /// `set` picks `areasel_0N.carea`: 0 for exit, look and sleep.
     /// `area` is the hot spots' file, else the background's.
@@ -450,15 +459,16 @@ impl Room {
             back: map(3)?,
             spots,
             set: set.clamp(0, 3),
-            system: assets
-                .data(&format!("system_{}.map", language.suffix()))
-                .ok()
-                .and_then(|d| MapFile::parse(&d).ok())
-                .map(Arc::new),
+            system: hints(assets, language),
             look: false,
             plain: false,
             line: None,
         })
+    }
+
+    /// Reads the hint bar's texts in `language`.
+    pub fn set_language(&mut self, assets: &Assets, language: Language) {
+        self.system = hints(assets, language);
     }
 
     /// The plain area selection of `Game.17(1)` over the hot spots of

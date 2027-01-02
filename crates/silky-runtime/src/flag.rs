@@ -11,6 +11,8 @@
 //! - 5 `(count, start, file)`: reads raw bytes `start..start + count` from
 //!   it (the extras take the hero's name, raw 18500..18600, from here).
 //! - 6 `(count, start, file)`: the same for bank G.
+//! - 7 `(count, start, file)`: writes bytes `start..start + count` to the
+//!   file.
 //! - 9 `(count, start, file)`: writes raw bytes `start..start + count` to
 //!   the file (the new game keeps the hero's name this way).
 //! - 11 `(file)`: keeps the bytes from 1000 on in the file, each the larger
@@ -75,6 +77,23 @@ fn copy<T: Clone + Default>(to: &mut [T], from: &[T], start: usize, count: usize
     }
 }
 
+/// Merges the byte variables from `from` on into file `id`, each the
+/// larger of the file's and the game's value. True when the file changed.
+pub(crate) fn keep(files: &mut BTreeMap<i32, FlagFile>, vm: &Vm, id: i32, from: usize) -> bool {
+    let old = files.get(&id);
+    let mut file = old.cloned().unwrap_or_default();
+    if file.bytes.len() < vm.bytes.len() {
+        file.bytes.resize(vm.bytes.len(), 0);
+    }
+    for (i, &b) in vm.bytes.iter().enumerate().skip(from) {
+        file.bytes[i] = file.bytes[i].max(b);
+    }
+    let file = file.trimmed();
+    let changed = old != Some(&file);
+    files.insert(id, file);
+    changed
+}
+
 /// Carries out `Flag.sub` with `args` (in script order) on the VM and the
 /// flag files. `None` for a call this does not cover; `Some(true)` when a
 /// file changed.
@@ -109,6 +128,16 @@ pub fn call(
             copy(&mut vm.raw, &file.raw, size(1), size(0));
             false
         }
+        (7, 3) => {
+            let file = files.entry(n(2)).or_default();
+            let end = (size(1) + size(0)).min(vm.bytes.len());
+            if file.bytes.len() < end {
+                file.bytes.resize(end, 0);
+            }
+            copy(&mut file.bytes, &vm.bytes, size(1), size(0));
+            *file = std::mem::take(file).trimmed();
+            true
+        }
         (9, 3) => {
             let file = files.entry(n(2)).or_default();
             let end = (size(1) + size(0)).min(vm.raw.len());
@@ -124,20 +153,7 @@ pub fn call(
             copy(&mut vm.g, &file.g, size(1), size(0));
             false
         }
-        (11, 1) => {
-            let old = files.get(&n(0));
-            let mut file = old.cloned().unwrap_or_default();
-            if file.bytes.len() < vm.bytes.len() {
-                file.bytes.resize(vm.bytes.len(), 0);
-            }
-            for (i, &b) in vm.bytes.iter().enumerate().skip(KEPT_BYTES) {
-                file.bytes[i] = file.bytes[i].max(b);
-            }
-            let file = file.trimmed();
-            let changed = old != Some(&file);
-            files.insert(n(0), file);
-            changed
-        }
+        (11, 1) => keep(files, vm, n(0), KEPT_BYTES),
         (12, 1) => {
             let file = files.get(&n(0)).unwrap_or(&empty);
             let (b, w, r, g) = (vm.bytes.len(), vm.words.len(), vm.raw.len(), vm.g.len());

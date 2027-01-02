@@ -9,7 +9,7 @@ use crate::draw;
 use crate::win::{self, POINT};
 
 static REAL: [AtomicUsize; HOOKS] = [const { AtomicUsize::new(0) }; HOOKS];
-const HOOKS: usize = 14;
+const HOOKS: usize = 15;
 
 const TIME_GET_TIME: usize = 0;
 const GET_TICK_COUNT: usize = 1;
@@ -25,6 +25,7 @@ const CURSOR_POS: usize = 10;
 const SLEEP_EX: usize = 11;
 const CREATE9: usize = 12;
 const CREATE11: usize = 13;
+const SET_CURSOR_POS: usize = 14;
 
 // ---- clock -------------------------------------------------------------------
 
@@ -248,6 +249,19 @@ extern "system" fn get_cursor_pos(p: *mut POINT) -> i32 {
     unsafe { std::mem::transmute::<usize, extern "system" fn(*mut POINT) -> i32>(f)(p) }
 }
 
+/// A program that moves the pointer itself (keyboard focus) moves the
+/// plan's mouse too, or `GetCursorPos` would go on giving the old place.
+extern "system" fn set_cursor_pos(x: i32, y: i32) -> i32 {
+    if let (Some(_), Some(h)) = (mouse(), crate::window()) {
+        let mut pt = POINT { x, y };
+        if unsafe { win::ScreenToClient(h, &mut pt) } != 0 {
+            set_mouse(pt.x, pt.y);
+        }
+    }
+    let f = REAL[SET_CURSOR_POS].load(Ordering::Relaxed);
+    unsafe { std::mem::transmute::<usize, extern "system" fn(i32, i32) -> i32>(f)(x, y) }
+}
+
 // ---- the import table ------------------------------------------------------
 
 fn hook_table(clock: bool, no_draw: bool) -> Vec<(&'static str, usize, usize)> {
@@ -271,6 +285,11 @@ fn hook_table(clock: bool, no_draw: bool) -> Vec<(&'static str, usize, usize)> {
             "GetCursorPos",
             CURSOR_POS,
             get_cursor_pos as *const () as usize,
+        ),
+        (
+            "SetCursorPos",
+            SET_CURSOR_POS,
+            set_cursor_pos as *const () as usize,
         ),
     ];
     if no_draw {

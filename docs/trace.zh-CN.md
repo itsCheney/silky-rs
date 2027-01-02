@@ -73,7 +73,7 @@ divergence 1 at compared call 1 / 1:
 
 - 在 spec 的每个断点处放一个 `int3`，在自己的异常处理函数里读出调用，所以每次停下只花几微秒，而不是一次调试器往返，也不需要 Windows 版 Python；
 - 可以让程序的时钟走得更快（`--speed`）：`timeGetTime`、`GetTickCount`、`QueryPerformanceCounter` 和各种等待（`Sleep`、`MsgWaitForMultipleObjects` 等）都经过它；
-- 按计划按键和点击：`GetAsyncKeyState`、`GetKeyState` 和 `GetCursorPos` 看到的是计划里的按键和鼠标，点击以客户区坐标投递给窗口，因此不需要 `xdotool`，没有屏幕偏移，窗口也不必映射出来；
+- 按计划按键和点击：`GetAsyncKeyState`、`GetKeyState` 和 `GetCursorPos` 看到的是计划里的按键和鼠标（`SetCursorPos` 也会移动计划里的鼠标，所以靠移动指针实现的键盘焦点可以正常工作），点击以客户区坐标投递给窗口，因此不需要 `xdotool`，没有屏幕偏移，窗口也不必映射出来；
 - 在某个调用出现时（`--until`）或达到一定调用数后自己结束运行。
 
 在 Linux 上：
