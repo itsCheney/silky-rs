@@ -2,6 +2,7 @@
 //! engine calls it makes that need nothing here. Each is described in
 //! `docs/game-commands.md`.
 
+use silky_format::game::Kind;
 use silky_vm::{Flow, Vm};
 
 use crate::audio::Bus;
@@ -44,14 +45,18 @@ impl Runtime {
                 // 4 and 5 are the scene skip markers; 6 and 7 pick the
                 // message window sheet (0 `message_p.akb`, 1
                 // `message_sinsou_p.akb` for inner voices; 7 also plays the
-                // frame animation); 8 and 9 put the phone up on the window
+                // transition); 8 and 9 put the phone up on the window
                 // and take it away; 10 is a set-up the runtime draws
                 // itself.
                 if !(4..=10).contains(&c.sub) {
                     return None;
                 }
                 if c.sub == 6 || c.sub == 7 {
+                    let from = self.scene.shinsou_sheet;
                     self.scene.shinsou_sheet = c.int(0).clamp(0, 1);
+                    if c.sub == 7 {
+                        return Some(Ok(self.shinsou_frame_change(from)));
+                    }
                 }
                 if c.sub == 8 || c.sub == 9 {
                     return Some(Ok(self.shinsou_phone(c.sub == 8)));
@@ -429,6 +434,40 @@ impl Runtime {
         flow
     }
 
+    /// `Game.10.7`: the window changes from sheet `from` with a transition
+    /// the script waits for, unless the window is skipping.
+    fn shinsou_frame_change(&mut self, from: i32) -> Flow {
+        use crate::games::shinsounoise::window::{FrameAnim, FRAME_STEPS};
+        self.handled += 1;
+        if self.scene_skip() {
+            return Flow::Continue;
+        }
+        let (flow, ms) = self.shinsou_window_wait(FRAME_STEPS as i32);
+        if ms > 0 {
+            self.scene.shinsou_frame = Some(FrameAnim { from, step: 0 });
+        }
+        flow
+    }
+
+    /// The sound of the window transition at one of its steps.
+    fn shinsou_frame_sound(&mut self, step: u32) {
+        use crate::games::shinsounoise::window::{FRAME_SOUND, FRAME_SOUND_CHANNEL as CHANNEL};
+        match step {
+            1 | 20 | 30 | 36..=66 => {
+                if !self.audio.is_playing(Bus::Effect, CHANNEL) {
+                    // A missing file must not stop the game.
+                    let _ = self.play(Bus::Effect, Kind::Effect, CHANNEL, FRAME_SOUND);
+                }
+            }
+            10 | 25 | 35 => self.audio.stop(Bus::Effect, CHANNEL),
+            // It loops, so it has to be ended.
+            67 => self
+                .audio
+                .fade_out(Bus::Effect, CHANNEL, crate::host::frames_ms(32)),
+            _ => {}
+        }
+    }
+
     /// A wait for the message window to animate over `frames`, which no
     /// skip or click ends, and its length.
     fn shinsou_window_wait(&mut self, frames: i32) -> (Flow, u32) {
@@ -445,6 +484,25 @@ impl Runtime {
     /// Moves the message window's animation on to `elapsed` of `ms` of its
     /// wait. Returns whether one is running.
     pub(crate) fn shinsou_window_progress(&mut self, elapsed: u32, ms: u32) -> bool {
+        use crate::games::shinsounoise::window::FRAME_STEPS;
+        if let Some(mut anim) = self.scene.shinsou_frame {
+            let step =
+                (u64::from(elapsed.min(ms)) * u64::from(FRAME_STEPS) / u64::from(ms.max(1))) as u32;
+            for passed in anim.step + 1..=step {
+                self.shinsou_frame_sound(passed);
+            }
+            anim.step = step;
+            self.scene.shinsou_frame = Some(anim);
+            if elapsed >= ms {
+                // The old words are gone with the transition.
+                self.scene.shinsou_frame = None;
+                self.scene.speaker_name = None;
+                if let Some(text) = &mut self.scene.text {
+                    text.clear();
+                }
+            }
+            return true;
+        }
         let Some(fade) = &mut self.scene.shinsou_phone_fade else {
             return false;
         };
@@ -994,6 +1052,52 @@ mod tests {
         s.rt.set_xml("/Config/SceneSkip", 1);
         assert!(matches!(phone(&mut s, 8), Flow::Continue));
         assert!(s.rt.scene.shinsou_phone && s.rt.scene.shinsou_phone_fade.is_none());
+    }
+
+    /// `Game.10.7` waits through its transition, sounds `ses_005.ogg` on
+    /// effect channel 4 and leaves the new window empty.
+    #[test]
+    fn shinsounoise_inner_voice_window_transition() {
+        let Some(mut s) = session() else {
+            return;
+        };
+        s.rt.audio = crate::audio::Mixer::new(44100);
+        s.rt.scene.cover = None;
+        s.rt.scene.text = Some("words".into());
+        let mut r = crate::render::Renderer::new(None, Language::Japanese);
+        r.set_title(silky_format::game::Title::ShinsouNoise);
+        let before = r.render(&s.rt.scene, &mut s.rt.assets).unwrap();
+        let c = Call {
+            command: 10,
+            sub: 7,
+            args: vec![Value::Int(1)],
+        };
+        let flow = s.rt.shinsounoise_game(&mut s.vm, &c).unwrap().unwrap();
+        assert!(matches!(flow, Flow::Yield) && s.rt.play.k1_hold);
+        let Some(Pause::Transition(t)) = s.rt.play.pause else {
+            panic!("no wait");
+        };
+        let sounds = |s: &Session| s.rt.audio.is_playing(Bus::Effect, 4);
+        let at = |s: &mut Session, step: u32| {
+            let ms = (step * t.ms).div_ceil(100);
+            assert!(s.rt.shinsou_window_progress(ms, t.ms));
+        };
+        assert!(!sounds(&s));
+        for (step, heard) in [(1, true), (10, false), (20, true), (25, false)] {
+            at(&mut s, step);
+            assert_eq!(sounds(&s), heard, "step {step}");
+        }
+        at(&mut s, 50);
+        assert!(sounds(&s));
+        let mid = r.render(&s.rt.scene, &mut s.rt.assets).unwrap();
+        assert!(mid.rgba != before.rgba);
+        at(&mut s, 100);
+        assert!(s.rt.scene.shinsou_frame.is_none());
+        assert_eq!(s.rt.scene.text.as_deref(), Some(""));
+        // The fade out at step 67 ends the sound once it has been mixed.
+        let mut out = vec![0.0; 44100 * 2];
+        s.rt.audio.fill(&mut out, 2);
+        assert!(!sounds(&s));
     }
 
     #[test]

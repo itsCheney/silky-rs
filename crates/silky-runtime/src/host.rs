@@ -603,6 +603,9 @@ impl Runtime {
 
     /// Shows a message and waits for the player (`MesWnd.3`).
     fn show_message(&mut self, vm: &mut Vm, text: String, index: usize) -> Flow {
+        // A message ends what the window was doing.
+        self.scene.shinsou_frame = None;
+        self.scene.shinsou_phone_fade = None;
         self.scene.text = Some(text);
         self.scene.text_cell = self.play.pending_cell.take();
         if self.play.message_script.is_empty() {

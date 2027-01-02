@@ -356,6 +356,21 @@ impl Renderer {
         };
         let alpha = (opacity.clamp(0.0, 1.0) * 255.0) as u8;
         let shift = self.kanoseka_shift;
+        let look = scene
+            .shinsou_frame
+            .map(|f| (f.from, window::frame_look(f.step)));
+        let img = match look {
+            Some((from, look)) => {
+                let old = assets.image(window::sheet_name(from))?;
+                let old = window::panel_image(&old, from != 0, color);
+                let art = window::mixed(&old, &img, look.mix);
+                Arc::new(
+                    look.wave
+                        .map_or_else(|| art.clone(), |w| window::waved(&art, w)),
+                )
+            }
+            None => img,
+        };
         canvas.draw_part(
             &img,
             (0, 0, img.width, img.height),
@@ -378,8 +393,27 @@ impl Renderer {
             canvas.draw_scaled(&img, x as f32, (y + shift) as f32, window::PHONE_SCALE);
         }
         self.draw_characters(canvas, scene, assets, true)?;
+        match look {
+            Some((_, look)) if text && look.words > 0 => {
+                let mut words = self.shinsou_words_layer(scene)?;
+                if let Some(wave) = look.wave {
+                    words = window::waved(&words, wave);
+                }
+                let part = (0, 0, words.width, words.height);
+                let words = Arc::new(words);
+                canvas.draw_part(&words, part, 0, window::TOP + shift, false, look.words);
+            }
+            Some(_) => {}
+            None => self.draw_shinsou_words(canvas, scene, text, shift),
+        }
+        Ok(())
+    }
+
+    /// The speaker's name and, with `text`, the message, `dy` below their
+    /// places.
+    fn draw_shinsou_words(&self, canvas: &mut Canvas, scene: &Scene, text: bool, dy: i32) {
         if text {
-            self.draw_text_at(canvas, scene, None, (0, shift));
+            self.draw_text_at(canvas, scene, None, (0, dy));
         }
         // The speaker's name is a line of its own above the text, on
         // the same cells, 47 pixels above the first line's baseline.
@@ -391,12 +425,36 @@ impl Renderer {
                     canvas,
                     name,
                     l.left,
-                    l.baseline - 47.0 + shift as f32,
+                    l.baseline - 47.0 + dy as f32,
                     l.size,
                 )
             });
         }
-        Ok(())
+    }
+
+    /// The window's words on a clear picture the size of the window.
+    fn shinsou_words_layer(&self, scene: &Scene) -> crate::Result<Image> {
+        use crate::games::shinsounoise::window;
+        let (w, h) = (window::WIDTH, window::HEIGHT);
+        let draw = |c: &mut Canvas| {
+            self.draw_shinsou_words(c, scene, true, -window::TOP);
+            Ok(())
+        };
+        let alpha = Self::own_opacity(w, h, draw)?;
+        let mut over_black = Canvas::new(w, h);
+        self.draw_shinsou_words(&mut over_black, scene, true, -window::TOP);
+        let mut rgba = over_black.rgba;
+        for (px, a) in rgba.chunks_exact_mut(4).zip(alpha) {
+            for c in &mut px[..3] {
+                *c = (u32::from(*c) * 255 / u32::from(a.max(1))).min(255) as u8;
+            }
+            px[3] = a;
+        }
+        Ok(Image {
+            width: w,
+            height: h,
+            rgba,
+        })
     }
 
     /// シンソウノイズ's narration: each line centred on the screen, the

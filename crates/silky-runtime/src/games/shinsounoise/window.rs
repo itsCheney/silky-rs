@@ -72,6 +72,120 @@ pub fn phone_alpha(up: bool, fade: Option<PhoneFade>) -> u8 {
     }
 }
 
+/// The window transition into and out of the inner voice: its length in
+/// steps, and the sound it makes.
+pub const FRAME_STEPS: u32 = 100;
+pub const FRAME_SOUND: &str = "ses_005.ogg";
+pub const FRAME_SOUND_CHANNEL: i32 = 4;
+
+/// A running window transition: the sheet it leaves and its step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameAnim {
+    pub from: i32,
+    pub step: u32,
+}
+
+/// Rows pushed sideways by a sine wave.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wave {
+    /// Furthest push in pixels.
+    pub reach: f64,
+    /// Degrees the wave turns from one row to the next.
+    pub turn: f64,
+    /// Degrees it is turned at the start.
+    pub phase: f64,
+}
+
+impl Wave {
+    /// How far row `y` of the window is pushed.
+    pub fn push(&self, y: u32) -> i32 {
+        let degrees = self.phase + self.turn * f64::from(y + 1);
+        // The program's own value of pi.
+        #[allow(clippy::approx_constant)]
+        let radians = degrees * 3.141592 / 180.0;
+        (radians.sin() * self.reach) as i32
+    }
+}
+
+/// How the window looks at one step of its transition.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FrameLook {
+    pub wave: Option<Wave>,
+    /// How far the art has crossed to the new sheet, 0 to 255.
+    pub mix: u8,
+    /// Opacity of the old words.
+    pub words: u8,
+}
+
+/// Three short bursts of the wave, then the art crosses over while the
+/// wave grows, and the wave dies down as the old words fade.
+pub fn frame_look(step: u32) -> FrameLook {
+    let k = step as i32;
+    let wave = |reach: f64, turn: f64, count: i32| {
+        Some(Wave {
+            reach,
+            turn,
+            phase: f64::from(count),
+        })
+    };
+    let wave = match k {
+        1..=9 => wave(80.0, 20.0, 1),
+        20..=24 => wave(80.0, 20.0, 2),
+        30..=34 => wave(80.0, 20.0, 3),
+        36..=67 => wave(
+            f64::from((k - 35) * 80 / 32),
+            f64::from((k - 35) * 20 / 32),
+            k - 32,
+        ),
+        68.. => wave(
+            80.0 - f64::from(k - 67) * 80.0 / 32.0,
+            20.0 - f64::from(k - 67) * 20.0 / 32.0,
+            k - 32,
+        ),
+        _ => None,
+    };
+    FrameLook {
+        wave,
+        mix: ((k - 35).max(0) * 255 / 32).min(255) as u8,
+        words: (255 - (k - 67).max(0) * 255 / 32).max(0) as u8,
+    }
+}
+
+/// `img` with its rows pushed by `wave`; what is left behind is clear.
+pub fn waved(img: &Image, wave: Wave) -> Image {
+    let w = img.width as usize;
+    let mut rgba = vec![0; img.rgba.len()];
+    for y in 0..img.height {
+        let push = wave.push(y);
+        let (to, from) = (push.max(0) as usize, (-push).max(0) as usize);
+        let n = w.saturating_sub(to.max(from));
+        let row = y as usize * w * 4;
+        rgba[row + to * 4..row + (to + n) * 4]
+            .copy_from_slice(&img.rgba[row + from * 4..row + (from + n) * 4]);
+    }
+    Image {
+        width: img.width,
+        height: img.height,
+        rgba,
+    }
+}
+
+/// `a` crossed over to `b`, 0 to 255 of the way.
+pub fn mixed(a: &Image, b: &Image, mix: u8) -> Image {
+    let t = u32::from(mix);
+    let rgba = a
+        .rgba
+        .iter()
+        .zip(&b.rgba)
+        .map(|(&a, &b)| ((u32::from(a) * (255 - t) + u32::from(b) * t + 127) / 255) as u8)
+        .collect();
+    Image {
+        width: a.width,
+        height: a.height,
+        rgba,
+    }
+}
+
 /// Blue added to the normal window's art: `/Config/MesWnd/Blue` 50 of 100,
 /// scaled to 255 (red and green default to 0).
 pub const TINT_BLUE: u8 = 127;

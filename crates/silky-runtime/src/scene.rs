@@ -216,6 +216,10 @@ pub struct Scene {
     /// The fade it is coming or going with.
     #[serde(skip)]
     pub shinsou_phone_fade: Option<crate::games::shinsounoise::window::PhoneFade>,
+    /// The inner-voice window transition of `Game.10.7`, while the script
+    /// waits for it.
+    #[serde(skip)]
+    pub shinsou_frame: Option<crate::games::shinsounoise::window::FrameAnim>,
     /// Position of the background's top left corner (command 12, sub 4),
     /// for close-ups of event pictures.
     pub background_offset: (i32, i32),
