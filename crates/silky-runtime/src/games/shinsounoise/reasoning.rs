@@ -2141,6 +2141,95 @@ impl ReasoningState {
 
     /// Keyboard arrow-key focus navigation for Chapters 6–7 reasoning boards.
     /// Returns the center `(x, y)` of the newly focused control when active.
+    /// The rows of the question's list, as the arrow tables count them.
+    fn list_len(&self, vm: &Vm) -> usize {
+        let item = vm.var_g(21).int();
+        let len = |opts: Option<&[&str]>| opts.map_or(0, <[_]>::len);
+        match (self.chapter, item) {
+            (0, 0) => CH1_Q1.len(),
+            (0, 2) => CH1_Q3.len(),
+            (0, 3) => 2,
+            (1, _) => len(Self::ch2_single(vm, item).map(|o| o.0)),
+            (2, 5) => CH3_Q5.len(),
+            (2, _) => len(Self::ch3_single(item).map(|o| o.0)),
+            (3, 4) if vm.var_b(72) == 0 => 1,
+            (3, 4) => CH4_Q4_REASONS.len(),
+            (3, _) => len(Self::ch4_single(vm, item).map(|o| o.0)),
+            (4, _) => len(Self::ch5_single(vm, item)
+                .map(|o| o.0)
+                .or_else(|| Self::ch5_multi(vm, item).map(|o| o.0))),
+            (7, _) => len(Self::ch8_single(item).map(|o| o.0)),
+            (8, 0) => CH9_Q0.len(),
+            (8, 2) => CH9_Q2.len(),
+            (9, 3..=5) => Self::ch10_opts(vm, item).0.len(),
+            _ => 0,
+        }
+    }
+
+    /// Where each control of the board is: the middle of the points that
+    /// press it.
+    fn controls(&self, vm: &Vm) -> std::collections::BTreeMap<i32, (i32, i32)> {
+        let mut bounds = std::collections::BTreeMap::new();
+        for y in (0..crate::SCREEN_HEIGHT as i32).step_by(4) {
+            for x in (0..crate::SCREEN_WIDTH as i32).step_by(4) {
+                if let Some(id) = self.hit(vm, x, y) {
+                    let b = bounds.entry(id).or_insert((x, y, x, y));
+                    *b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
+                }
+            }
+        }
+        bounds
+            .into_iter()
+            .map(|(id, (l, t, r, b))| (id, ((l + r) / 2, (t + b) / 2)))
+            .collect()
+    }
+
+    /// An arrow key on the boards of chapters other than 5 and 6.
+    fn table_arrow(
+        &self,
+        vm: &Vm,
+        hover: Option<i32>,
+        key: crate::games::apeiria::keys::Arrow,
+    ) -> Option<(i32, i32)> {
+        use super::arrows_data::{tables, Nav, Var};
+        use crate::games::apeiria::keys::Arrow;
+        let table = tables(self.chapter)?[match key {
+            Arrow::Up => 0,
+            Arrow::Down => 1,
+            Arrow::Left => 2,
+            Arrow::Right => 3,
+        }];
+        let from = hover.unwrap_or(-1);
+        let mut nav = &table.iter().find(|row| row.0 == from)?.1;
+        let controls = self.controls(vm);
+        let (len, vis, _) = self.scroll_info(vm);
+        loop {
+            match nav {
+                Nav::Go(to) => {
+                    return to
+                        .iter()
+                        .rev()
+                        .find_map(|&id| controls.get(&i32::from(id)).copied());
+                }
+                Nav::On(var, cases, other) => {
+                    let value = match *var {
+                        Var::Group => vm.var_g(17).int(),
+                        Var::Item => vm.var_g(21).int(),
+                        Var::Len => self.list_len(vm) as i32,
+                        Var::Scroll => self.scroll as i32,
+                        Var::Visible => vis as i32,
+                        Var::Scrollable => i32::from(len > vis),
+                        Var::Has(id) => i32::from(controls.contains_key(&i32::from(id))),
+                    };
+                    nav = cases
+                        .iter()
+                        .find(|c| i32::from(c.0) == value)
+                        .map_or(*other, |c| &c.1);
+                }
+            }
+        }
+    }
+
     pub fn arrow(
         &self,
         vm: &Vm,
@@ -2149,7 +2238,7 @@ impl ReasoningState {
     ) -> Option<(i32, i32)> {
         use crate::games::apeiria::keys::Arrow;
         if !matches!(self.chapter, 5 | 6) {
-            return None;
+            return self.table_arrow(vm, hover, key);
         }
         let ch6 = self.chapter == 6;
         let mode = vm.var_b(10);
@@ -3899,6 +3988,34 @@ mod tests {
         vm.g.resize(100, silky_vm::Value::Int(0));
         vm.bytes.resize(200, 0);
         vm
+    }
+
+    /// The arrow keys walk the board as the original's handlers do.
+    #[test]
+    fn arrows_walk_the_boards() {
+        use crate::games::apeiria::keys::Arrow;
+        let vm = test_vm();
+        let st = ReasoningState::new(0);
+        let at = st.controls(&vm);
+        let go = |from: Option<i32>, key| st.arrow(&vm, from, key);
+        let to = |id: i32| at.get(&id).copied();
+        assert!(at.contains_key(&0) && at.contains_key(&0x100));
+        // With nothing under the pointer, to the first question.
+        assert_eq!(go(None, Arrow::Down), to(0));
+        assert_eq!(go(Some(0x100), Arrow::Down), to(0x101));
+        assert_eq!(go(Some(0x101), Arrow::Up), to(0x100));
+        // Every key from every control goes to a control, or nowhere.
+        for chapter in [0, 1, 2, 3, 4, 7, 8, 9] {
+            let st = ReasoningState::new(chapter);
+            let at = st.controls(&vm);
+            for &from in at.keys() {
+                for key in [Arrow::Up, Arrow::Down, Arrow::Left, Arrow::Right] {
+                    if let Some(to) = st.arrow(&vm, Some(from), key) {
+                        assert!(at.values().any(|&p| p == to), "{chapter} {from:x}");
+                    }
+                }
+            }
+        }
     }
 
     /// Under the messages the board keeps what it was drawn from.

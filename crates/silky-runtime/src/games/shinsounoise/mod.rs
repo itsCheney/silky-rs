@@ -1,6 +1,8 @@
 //! シンソウノイズ ～受信探偵の事件簿～ (Azurite, 2016).
 
 pub mod ability;
+#[rustfmt::skip]
+pub mod arrows_data;
 pub mod choice;
 pub mod commands;
 pub mod config;
