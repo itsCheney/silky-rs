@@ -69,6 +69,12 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults: window::defaults,
     voice_group: voice_group_of,
     global_bytes: &[3000..3400],
+    saves: crate::games::SaveRules {
+        auto_slots: 20,
+        auto_newest_first: true,
+        quick_stack: true,
+        thumb: saveload::THUMB,
+    },
     save_records: true,
     after_load: |_, _| {},
     layout: load_layout,

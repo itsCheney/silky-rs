@@ -65,6 +65,8 @@ pub(crate) struct Spec {
     /// another in [`SystemData::global_bytes`](crate::system::SystemData).
     /// Changing a range moves the saved bytes: players could lose progress.
     pub global_bytes: &'static [Range<usize>],
+    /// How it keeps its saves.
+    pub saves: SaveRules,
     /// The scripts keep records of their own saves (`SAVE` calls, see
     /// [`crate::store`]).
     pub save_records: bool,
@@ -83,6 +85,32 @@ pub(crate) struct Spec {
     /// Whether the game's program takes a `class.sub` call and has nothing
     /// to show for it here.
     pub nothing_to_do: fn(i32, i32) -> bool,
+}
+
+/// How a game keeps its saves. The screens that list them are the games'
+/// own; these are the rules behind them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SaveRules {
+    /// Auto saves kept.
+    pub auto_slots: u32,
+    /// `auto01` is always the newest and the others move down a place;
+    /// else a new one takes a free slot or the oldest one's.
+    pub auto_newest_first: bool,
+    /// Quick saves stack: the newest is `quick`, up to ten. Else there is
+    /// one, written over.
+    pub quick_stack: bool,
+    /// Size of the picture kept with a save, as the save screen draws it.
+    pub thumb: (u32, u32),
+}
+
+impl SaveRules {
+    /// Ten auto saves, one quick save and the runtime's small picture.
+    pub const PLAIN: Self = Self {
+        auto_slots: crate::save::AUTO_SLOTS,
+        auto_newest_first: false,
+        quick_stack: false,
+        thumb: crate::save::THUMB_SIZE,
+    };
 }
 
 /// The looks [`crate::screens::Screens`] draws of its own.
@@ -131,6 +159,7 @@ const UNKNOWN: Spec = Spec {
     defaults: plain_defaults,
     voice_group: Settings::voice_group_of,
     global_bytes: &[],
+    saves: SaveRules::PLAIN,
     save_records: false,
     after_load: |_, _| {},
     layout: common_layout,

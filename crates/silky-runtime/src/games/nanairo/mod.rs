@@ -43,9 +43,6 @@ pub(crate) fn heffect_gain(v: i32) -> f32 {
     10f32.powf(att as f32 / 2000.0)
 }
 
-/// Auto saves the game keeps: each new one goes to the top of a list of
-/// twenty and the oldest falls off.
-pub const AUTO_SLOTS: u32 = 20;
 /// Sprite of the sheet the calendar and the ending overlay draw from.
 pub const SHEET_STORE: i32 = 3;
 /// Sprite of the backgrounds and pictures, under the standing characters.
@@ -111,6 +108,12 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults,
     voice_group: |file| voice::speaker(file).unwrap_or(crate::system::VOICE_GROUPS - 1),
     global_bytes: &[],
+    saves: crate::games::SaveRules {
+        auto_slots: 20,
+        auto_newest_first: true,
+        quick_stack: true,
+        ..crate::games::SaveRules::PLAIN
+    },
     save_records: false,
     after_load: |_, _| {},
     layout: load_layout,

@@ -96,6 +96,7 @@ The screens look different but do the same jobs. Start from this when porting on
   - 100 manual, 10 quick, 10 auto with quick and auto boxes (`games/apeiria/system/` rules): アペイリア, カサブランカ, 夏の風鈴 (menu column), バタフライシーカー and カオスナイトメア (bottom strip), 缶詰 (bottom bar, own copy of the rules), きまぐれ1. In 缶詰 the boxes load without asking.
   - Numbered pages of 10: 背徳 (10 manual, 2 auto, 1 quick) and 同級生 (14, 2, 1), each written on its own.
 - **Which settings screen:** `menus.rs` (ふゆから, きまぐれ2, リルカ, ドージン); the アペイリア family logic with per-game looks (the seven above); their own (背徳, なないろ, 同級生 with two system pages and a sound page).
+- These rules live in `Spec::saves`. In a program, the quick and auto save writers are loops that move fixed-size slot records up one place: the start and end give the slots and the count (背徳 and 同級生 keep 20 auto and 10 quick).
 - A screen with more slots than the save code fills shows empty pages: check counts on both sides, and that the thumbnail size saved is the one drawn.
 - シンソウノイズ is not a Silky game and its screens differ: do not assume this applies to it.
 

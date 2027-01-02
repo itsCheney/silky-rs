@@ -468,8 +468,16 @@ impl Session {
                 s.turn(1);
                 refresh = true;
             }
-            ids::QUICK if s.deleting => ask = Some(Action::Delete(save::QUICK.to_string())),
-            ids::QUICK if s.load => ask = Some(Action::Load(save::QUICK.to_string())),
+            ids::QUICK if s.deleting => {
+                if let Some(c) = &s.quick {
+                    ask = Some(Action::Delete(c.slot.clone()));
+                }
+            }
+            ids::QUICK if s.load => {
+                if let Some(c) = &s.quick {
+                    ask = Some(Action::Load(c.slot.clone()));
+                }
+            }
             ids::QUICK => {
                 self.save(save::QUICK)?;
                 self.refresh_screen();

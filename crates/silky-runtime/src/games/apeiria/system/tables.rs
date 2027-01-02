@@ -184,17 +184,6 @@ impl Tables {
         self.strip() || self.kimaten()
     }
 
-    /// Size of a save's thumbnail.
-    pub fn thumb(&self) -> (u32, u32) {
-        if self.kimaten() {
-            return crate::games::kimaten1::system::saveload::THUMB;
-        }
-        match self.strip() {
-            true => crate::games::butterflyseeker::system::saveload::THUMB,
-            false => super::saveload::THUMB,
-        }
-    }
-
     /// The longest memo of a save, in bytes of Shift-JIS.
     pub fn memo_bytes(&self) -> usize {
         if self.strip() {

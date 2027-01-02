@@ -197,13 +197,13 @@ impl Card {
 }
 
 /// The save file name of card `i` of `page`: `save001`.. for the manual
-/// pages, `auto01`.. for the auto pages; the quick page holds the one
-/// quick save.
+/// pages, `auto01`.. for the auto pages, `quick`, `quick02`.. for the quick
+/// page.
 pub fn slot_name(page: usize, i: usize) -> Option<String> {
     match page {
         p if p < MANUAL_PAGES => Some(format!("save{:03}", p * CARDS + i + 1)),
         p if p < Q_PAGE => Some(format!("auto{:02}", (p - MANUAL_PAGES) * CARDS + i + 1)),
-        _ if i == 0 => Some(QUICK.to_string()),
+        _ if i < CARDS => Some(Saves::quick_slot(i as u32 + 1)),
         _ => None,
     }
 }
@@ -258,10 +258,12 @@ impl SaveScreen {
                 list.contains(&slot).then(|| Card::read(saves, &slot))?
             })
             .collect();
-        self.quick = list
-            .contains(&QUICK.to_string())
-            .then(|| Card::read(saves, QUICK))
-            .flatten();
+        // The first quick save there is (the newest, unless it was
+        // deleted).
+        self.quick = (1..=CARDS as u32)
+            .map(Saves::quick_slot)
+            .find(|s| list.contains(s))
+            .and_then(|s| Card::read(saves, &s));
         self.auto = list
             .iter()
             .find(|s| s.starts_with("auto"))
@@ -1043,7 +1045,7 @@ mod tests {
         assert_eq!(slot_name(13, 9).as_deref(), Some("save140"));
         assert_eq!(slot_name(15, 0).as_deref(), Some("auto11"));
         assert_eq!(slot_name(Q_PAGE, 0).as_deref(), Some("quick"));
-        assert_eq!(slot_name(Q_PAGE, 1), None);
+        assert_eq!(slot_name(Q_PAGE, 9).as_deref(), Some("quick10"));
         assert_eq!(SaveScreen::page_of(ids::AUTO_PAGE + 1), Some(15));
         assert_eq!(page_id(Q_PAGE), ids::QUICK_PAGE);
         assert_eq!(group(50000), "50,000");

@@ -341,13 +341,10 @@ impl Session {
     /// Where to keep save files and system data (`system.json`: settings
     /// and what was seen). Without one, nothing is kept.
     pub fn set_saves(&mut self, saves: Saves) {
-        // The game's auto save keeps a history of twenty.
-        let saves = if self.rt.assets.game().title == silky_format::game::Title::Nanairo {
-            saves.with_auto_slots(crate::games::nanairo::AUTO_SLOTS)
-        } else {
-            saves
-        };
-        if self.rt.assets.game().title == silky_format::game::Title::ShinsouNoise {
+        let rules = crate::games::spec(self.rt.assets.game().title).saves;
+        let saves = saves.with_auto_slots(rules.auto_slots);
+        // Saves made before the game kept them in this order.
+        if rules.auto_newest_first {
             saves.order_auto();
         }
         (self.ui.has_saves, self.ui.has_quick) = save_flags(&saves);
@@ -494,11 +491,7 @@ impl Session {
             Some(t) => Some(t.clone()),
             None => self.scene_thumb().ok(),
         };
-        let keeps_quick = self.layout.is_kimaten1()
-            || self.is_nanairo()
-            || self.is_shinsou()
-            || self.ap_system.is_some();
-        if slot == save::QUICK && keeps_quick {
+        if slot == save::QUICK && self.save_rules().quick_stack {
             saves.push_quick();
         }
         saves.write_with_comment(slot, state, thumb.as_ref(), comment)?;
@@ -508,6 +501,10 @@ impl Session {
         self.ui.has_quick |= slot == save::QUICK;
         self.shinsou_saved(slot);
         Ok(())
+    }
+
+    fn save_rules(&self) -> crate::games::SaveRules {
+        crate::games::spec(self.rt.assets.game().title).saves
     }
 
     /// The game screen without the interface (but with a selection screen
@@ -531,12 +528,7 @@ impl Session {
         };
         // At output size, where the message's text is.
         let canvas = canvas.rasterize().present();
-        let size = match (&self.douk_system, &self.ap_system) {
-            _ if self.is_shinsou() => crate::games::shinsounoise::system::THUMB,
-            (Some(_), _) => crate::games::doukyuusei::system::THUMB,
-            (_, Some(s)) => s.tables.thumb(),
-            _ => save::THUMB_SIZE,
-        };
+        let size = self.save_rules().thumb;
         let sized = |size| save::thumbnail_sized(&canvas.rgba, canvas.width, canvas.height, size);
         let cover = self.saves.as_ref().and_then(|s| s.cover_size());
         self.play.cover = cover.map(sized);
@@ -561,14 +553,15 @@ impl Session {
         };
         let state = entry.state.clone();
         let thumb = self.scene_thumb().ok();
-        // シンソウノイズ keeps its auto saves newest first.
-        let slot = if self.is_shinsou() {
-            // Loading a save made at a selection passes the same point
-            // again.
-            let same = |a: &SaveState| serde_json::to_value(a).ok();
-            let newest = saves.read("auto01").ok();
-            if newest.is_some_and(|f| same(&f.state) == same(&state)) {
-                return;
+        let slot = if self.save_rules().auto_newest_first {
+            // シンソウノイズ: loading a save made at a selection passes the
+            // same point again.
+            if self.is_shinsou() {
+                let same = |a: &SaveState| serde_json::to_value(a).ok();
+                let newest = saves.read("auto01").ok();
+                if newest.is_some_and(|f| same(&f.state) == same(&state)) {
+                    return;
+                }
             }
             saves.push_auto();
             "auto01".to_string()
@@ -5808,7 +5801,8 @@ impl Session {
 fn save_flags(saves: &Saves) -> (bool, bool) {
     (
         !saves.list().is_empty(),
-        !saves.list_kind(save::Kind::Quick).is_empty(),
+        // Quick load reads `quick` alone.
+        saves.list().iter().any(|s| s == save::QUICK),
     )
 }
 

@@ -24,6 +24,8 @@ const LOAD_PARTS: &str = "Load_p.akb";
 /// Total pages: 10 manual pages (0..10) + 2 auto pages (10..12) + 1 quick page (12).
 pub const PAGES: usize = 13;
 const PER_PAGE: usize = 10;
+/// Size of a thumbnail on a card.
+pub(crate) const THUMB: (u32, u32) = (240, 135);
 
 /// Metadata cached for one visible slot card on the current page.
 pub struct SlotCard {
@@ -356,7 +358,7 @@ impl SaveLoad {
             canvas.draw_part(&sheet, (0, frame_y, 246, 210), dx, dy, false, 255);
             if card.occupied {
                 if let Some(thumb) = &card.thumb {
-                    let scale = 240.0 / thumb.width.max(1) as f32;
+                    let scale = THUMB.0 as f32 / thumb.width.max(1) as f32;
                     canvas.draw_scaled(thumb, (dx + 3) as f32, (dy + 4) as f32, scale);
                 }
                 if let Some(tr) = text {

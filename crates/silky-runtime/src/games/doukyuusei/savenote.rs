@@ -151,7 +151,10 @@ pub fn label(slot: &str) -> Option<String> {
     if let Some(n) = slot.strip_prefix("auto") {
         return Some(format!("AUTO SAVE {:02}", n.parse::<u32>().ok()?));
     }
-    (slot == crate::save::QUICK).then(|| "QUICK SAVE 01".to_string())
+    match crate::save::Kind::of(slot)? {
+        (crate::save::Kind::Quick, n) => Some(format!("QUICK SAVE {n:02}")),
+        _ => None,
+    }
 }
 
 /// The lines drawn in a card's comment area: the label of an auto or quick
@@ -290,6 +293,7 @@ mod tests {
         assert_eq!(label("auto01").as_deref(), Some("AUTO SAVE 01"));
         assert_eq!(label("auto20").as_deref(), Some("AUTO SAVE 20"));
         assert_eq!(label("quick").as_deref(), Some("QUICK SAVE 01"));
+        assert_eq!(label("quick10").as_deref(), Some("QUICK SAVE 10"));
         assert_eq!(label("save001"), None);
         assert_eq!(card_lines("auto07", "x"), vec!["AUTO SAVE 07"]);
         assert_eq!(card_lines("save001", "hi"), vec!["hi"]);

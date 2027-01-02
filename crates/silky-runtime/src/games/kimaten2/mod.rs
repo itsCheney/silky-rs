@@ -252,6 +252,7 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults: crate::games::plain_defaults,
     voice_group: voice_group_of,
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
+    saves: crate::games::SaveRules::PLAIN,
     save_records: false,
     after_load: |rt, _| effects::restore(&mut rt.scene),
     layout: load_layout,

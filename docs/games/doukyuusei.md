@@ -96,6 +96,7 @@ It is an adventure in a town: the hero spends a summer break going from place to
 
 ### Saves and dialogs
 
+- Twenty auto saves (slots 140 to 159) and ten quick saves (slots 160 to 169), both newest first.
 - A save on a walking map stores the interpreter's snapshot plus a log of the map setup (`TownLog`, file names only); loading rebuilds the map, so walker programs, follow state and held keys start fresh. The original replays its own store and jumps back to the message before the walk (112 in `town1.mes`).
 - Comments wrap at 20 columns and keep 41; the card shows two lines. Characters outside ASCII count as two columns here; the original uses an East Asian Width table.
 - Comment typing takes `0-9`, `@`, `A-Z`, `a-z` up to 20 columns; input method text and paste (unfiltered) are cut to 40. The caret is always at the end.
@@ -257,6 +258,7 @@ Addresses in the program as it runs (the Steam wrapper unpacks it at its own ima
 | Name field in the raw area | byte 18500 (0x4844), 100 bytes |
 | Character picker: laid out, a card or button drawn, clicked, side button gray | 0x48c370, 0x48c020, 0x48b980, 0x48c790 |
 | Save screen: set up, a card drawn, the newest quick and auto saves drawn | 0x4c8ea0, 0x4ca7e0, 0x4cb2c0 |
+| Auto save writer, quick save writer | 0x4c45f0, 0x4ceb50 |
 | Save card comment: wrapped (at 20 columns), drawn (size 26 font), part in the card draw | 0x4cb075, 0x4dceb0, 0x4cafbe to 0x4cb18a |
 | Save comment dialog: class vtable, made, on open (loads `SAVENOTE.AREA`), redraw, per frame (caret, composition) | 0x599fb0, 0x4d0060, 0x4d0510, 0x4d1160, 0x4d05c0 |
 | Save comment dialog: Enter, Backspace, arrows (up, down, left, right), typed character, paste | 0x4d0870, 0x4d0a00, 0x4d0ab0, 0x4d0b10, 0x4d0b70, 0x4d0bd0, 0x4d1470, 0x4d1380 |

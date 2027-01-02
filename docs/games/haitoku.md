@@ -21,6 +21,7 @@ What a bullet does not call compared has not been compared with the original.
 
 ## Notes
 
+- Saves: ten quick and twenty auto saves, both newest first; thumbnails are 240 x 135.
 - Screen size is 1280 × 720. Fresh-install defaults: window colour/alpha `86 / 239`, text speed `158 / 226`, auto speed `190 / 226`, music `287 / 435`, effects `395 / 435`, voice `100 %`, movable window.
 - A right click (message or selection) does the chosen one of seven: hide the window, settings, load, record a scene, auto, skip, save. While skipping it only stops the skip; load without a save and save where saving is closed open the settings.
 - The history comes back in the form it was left in, screen or window. A row of the screen plays its voice; the button beside it opens the window at that line.
@@ -52,6 +53,7 @@ Addresses in `haitoku.exe` (image base `0x400000`). The code does not name them.
 | Right click at a message, at a selection, on the title | `0x452650`, `0x4578b0`, `0x46a9a0` |
 | Confirmation box (`CDialog`), its question-to-setting table | `0x447cd0`, `0x503530` |
 | Save box, load box | `0x4625c0`, `0x463a60` |
+| Quick save writer (slots 120 to 129), auto save writer (slots 100 to 119) | `0x460870`, `0x460a20` |
 | History window (`CBacklogWnd`) build, press | `0x439a70`, `0x438770` |
 | CG group table (87 entries) and master CG table (669 entries) | `0x532b50`, `0x5330d0` |
 | Scene unlock flag table (73 entries) and music track list (9 entries) | `0x5556b0`, `0x508924` |

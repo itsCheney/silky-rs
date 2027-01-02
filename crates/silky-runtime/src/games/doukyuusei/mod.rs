@@ -389,6 +389,12 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     // at the end: the saved values lie one range after another. The
     // walking maps keep their own state from 1700 and 7088 on.
     global_bytes: &[1720..1900, 4000..7000, COMMENT_FLAGS],
+    saves: crate::games::SaveRules {
+        auto_slots: 20,
+        auto_newest_first: true,
+        quick_stack: true,
+        thumb: system::THUMB,
+    },
     save_records: false,
     after_load: |_, _| {},
     layout: load_layout,

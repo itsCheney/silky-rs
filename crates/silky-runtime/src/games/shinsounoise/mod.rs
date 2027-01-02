@@ -80,6 +80,12 @@ pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     defaults,
     voice_group: voice_group_of,
     global_bytes: &[crate::system::GLOBAL_BYTES..usize::MAX],
+    saves: crate::games::SaveRules {
+        auto_newest_first: true,
+        quick_stack: true,
+        thumb: system::THUMB,
+        ..crate::games::SaveRules::PLAIN
+    },
     save_records: true,
     after_load,
     layout: load_layout,
