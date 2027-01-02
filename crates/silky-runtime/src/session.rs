@@ -4574,7 +4574,11 @@ impl Session {
                 }
                 bar::QUICK_LOAD => {
                     self.shinsou_bar_sound(bar::QUICK_LOAD);
-                    self.load(save::QUICK)?
+                    // シンソウノイズ asks first, as its load page does.
+                    match self.is_shinsou() {
+                        true => self.ask(Action::Load(save::QUICK.into()))?,
+                        false => self.load(save::QUICK)?,
+                    }
                 }
                 bar::SAVE => self.room_system(room::Sys::Save),
                 bar::LOAD => self.room_system(room::Sys::Load),

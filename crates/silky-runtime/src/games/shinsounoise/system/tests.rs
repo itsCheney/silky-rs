@@ -206,7 +206,16 @@ fn quick_saves_and_deleting() {
     }
     assert!(s.ui.enabled(Button::Bar(bar::QUICK_LOAD)));
     assert_eq!(s.shinsou_filled(), [100, 101]);
+    // The bar's quick load asks first.
     s.press(Button::Bar(bar::QUICK_LOAD)).unwrap();
+    assert!(s
+        .play
+        .dialog
+        .as_ref()
+        .is_some_and(|d| d.action == Action::Load(QUICK.into())));
+    settle(&mut s);
+    click(&mut s, YES.0, YES.1);
+    assert!(s.play.dialog.is_none());
     assert_eq!(s.rt.scene.text.as_deref(), Some("二"));
 
     // The quick box saves and loads without a question.
