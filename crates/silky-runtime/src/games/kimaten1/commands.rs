@@ -74,6 +74,9 @@ impl Runtime {
         match self.kimaten1_game(vm, call.command, call.sub, &call.args) {
             Some(flow) => {
                 flow.map_err(|e| crate::Error::Invalid(e.to_string()))?;
+                // The screen is shown from here, not by the run loop; a
+                // pause left over would be taken for the next yield.
+                self.play.pause = None;
                 Ok(())
             }
             None => Err(crate::Error::Invalid(

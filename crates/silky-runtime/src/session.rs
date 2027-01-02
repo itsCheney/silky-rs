@@ -738,6 +738,13 @@ impl Session {
                         if std::mem::take(&mut self.rt.play.auto_save)
                             && self.rt.system.settings.auto_save_at_choices
                         {
+                            if self.layout.is_kimaten1() {
+                                // Its thumbnail shows all of the screen: draw
+                                // this message's, window and buttons included.
+                                self.base = None;
+                                self.state = State::Text;
+                                self.ui.waiting = true;
+                            }
                             self.auto_save();
                         }
                         self.state = State::Text;
@@ -3345,8 +3352,10 @@ impl Session {
                 || self.is_nanairo()
                 || self.bs_deduction_up()
                 || (self.layout.is_kimaten1()
-                    && !self.log.is_empty()
-                    && (self.k1_selection_up() || !self.ui.choices.is_empty()))
+                    // A selection screen saves itself, with or without a
+                    // message before it.
+                    && (self.k1_selection_up()
+                        || (!self.log.is_empty() && !self.ui.choices.is_empty())))
                 || (self.layout.is_kimaten2()
                     && (!self.ui.actions.is_empty()
                         || self.ui.map.is_some()
