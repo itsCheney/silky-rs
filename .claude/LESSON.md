@@ -54,6 +54,16 @@ Two kinds, and they are left differently.
 - Anything on screen that is not in `Scene` is gone after a load unless it is rebuilt: `load_state` replays the music, and the game's `after_load` (`SPEC`) rebuilds the rest.
 - A loaded message shows whole. Some loads run a fade first (なないろ), and a save on a selection or walking map reopens it.
 
+### Scene replay and leaving it
+- The extras answer a scene number, the script plays it, and H 69 is usually 1 while it plays. Saving and loading are locked or greyed.
+- Right click or Escape asks to return to the scene list. Handled for the アペイリア family (アペイリア, カサブランカ, 夏の風鈴, 缶詰), ドージン and リルカ (`replaying()`), and by their own code for きまぐれテンプテーション, なないろ and シンソウノイズ.
+- No such code was found for ふゆから, きまぐれテンプテーション2, バタフライシーカー, カオスナイトメア, 背徳 or 同級生. Check what each original does.
+
+### Extras, title menu and staff roll
+- **Extras:** CG, scene and music modes (some games add an ending list or saved scenes) behind tabs. A script call that answers -1 to leave or the scene picked. Mostly: CG seen bits from byte 3300, scenes from byte 3101, tracks from byte 3050, all kept across games. Full-screen view steps through seen pictures only. Grid size, tab unlock bytes, "unlock all" and the byte of each entry differ: read them from the program. One module per game, except 夏の風鈴 and 缶詰, which use アペイリア's logic.
+- **Title menu:** main and extras pages, entries greyed until unlocked or until a save exists; right click on the extras page goes back. The call returns 257 and up for the extras modes. Layout and animation differ.
+- **Staff roll:** runs by the clock and answers 0 when it ran out, 1 when cut. The cut rule is shared (`roll_cancel`, allowed by bit 11 of global 55 in games that use it). The timeline is per game.
+
 # Lookup by symptom
 
 ## Controls
