@@ -22,6 +22,15 @@ Shared: `Session::press` (`bar::SKIP`, `SKIP_ALL`, `NEXT_CHOICE`) and `Session::
 
 ## Screens
 
+### Save, load and settings: the logic Silky games share
+The screens look different but do the same jobs. Start from this when porting one, and keep only the differences per game.
+- **Settings:** a system and a sound side (同級生 has two system pages). Values live in one `Settings` (`system.json`) for every game. Per game: which controls exist, layout, slider range and steps, voice rows, what Reset covers. Reset goes back to `Settings::for_title`, never `Settings::default`.
+- **Saves:** manual, quick and auto kinds, slot names `save###`, `quick`, `quickNN`, `autoNN`, one file format of our own. A click saves, overwrites, loads or deletes, mostly through a confirmation.
+- **Per game:** slot counts, whether quick saves stack, auto save order, thumbnail size, memo or comment, which clicks ask first, what cannot be deleted. Read these from the program; do not take another game's.
+- **Screen shapes:** a scrolling list (`screens.rs`), the アペイリア family's list (`games/apeiria/system/`), numbered pages of slots (背徳, 同級生).
+- A screen with more slots than the save code fills shows empty pages: check counts on both sides, and that the thumbnail size saved is the one drawn.
+- シンソウノイズ is not a Silky game and its screens differ: do not assume this applies to it.
+
 ### Black or blank screen after leaving a screen
 - The script is paused for a screen (extras, staff roll) and must be run again on exit: answer the pause, set `State::Busy`, call `run()`. `advance()` only works at a message and does nothing here. Seen in 背徳 (`answer_extras`).
 - A screen drawn without the game behind it: the history screen is an overlay (背徳).
