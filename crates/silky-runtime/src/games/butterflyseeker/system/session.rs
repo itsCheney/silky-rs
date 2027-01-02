@@ -236,6 +236,7 @@ impl Session {
             false => &sys.backlog,
         };
         let draw = backlog::Draw {
+            look: &backlog::LOOK,
             areas,
             ui,
             screen: l,

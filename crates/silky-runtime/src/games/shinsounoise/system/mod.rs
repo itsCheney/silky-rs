@@ -5,6 +5,8 @@
 //! controls do follows the family's rules
 //! ([`crate::games::apeiria::system::saveload`]).
 
+pub mod backlog;
+pub(crate) mod log_session;
 pub(crate) mod session;
 #[cfg(test)]
 mod tests;

@@ -50,6 +50,7 @@ pub enum Screen {
     /// The settings screen (config and sound pages).
     Config(config::Config),
     /// The save and load pages.
+    Backlog(system::backlog::Log),
     SaveLoad(system::SaveLoad),
     /// The extras screens (CG, scenes, music, ending list).
     Omake(omake::Omake),

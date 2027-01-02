@@ -28,27 +28,84 @@ const VOICE: (u32, u32) = (0, 100);
 const TO_WINDOW: (u32, u32) = (200, 76);
 const PLAY: (u32, u32) = (100, 100);
 const PAGE: (u32, u32, u32) = (276, 96, 76);
-const ARROW: (u32, u32) = (500, 32);
-const CHECK: (u32, u32, u32) = (564, 26, 27);
-const THUMB: (u32, u32, u32) = (468, 32, 25);
-/// Lefts and baselines of the first row's name and message.
-const NAME_AT: (f32, f32) = (124.0, 46.0);
-const TEXT_AT: (f32, f32) = (124.0, 88.0);
 
-// Cells of `log_message_p`.
-const W_STATES: u32 = 323;
-const W_VOICE: (u32, u32) = (261, 100);
+/// Size of a button's cell of `log_message_p`.
 const W_ICON: (u32, u32) = (55, 48);
-const W_HIDE: (u32, u32, u32) = (1249, 31, 32);
-const W_ARROW: (u32, u32) = (165, 32);
-const W_THUMB: (u32, u32, u32) = (229, 32, 25);
-const W_TRACK: (u32, u32, u32, u32) = (1280, 0, 28, 562);
+/// The window's track, 28 by 562 on the screen here.
 const W_TRACK_AT: (i32, i32) = (1233, 66);
 /// The band: the row of the sheet its opacity starts at, and its place.
 const BAND_ROW: u32 = 50;
 const BAND: (i32, i32, u32, u32) = (0, 467, 1280, 253);
-const W_NAME_AT: (f32, f32) = (206.0, 518.0);
-const W_TEXT_AT: (f32, f32) = (206.0, 570.0);
+
+/// Where a game of this layout has its cells and texts. Lefts of cells are
+/// columns of the sheet; their rows are the states.
+pub(crate) struct Look {
+    /// Left of the check box, the up arrow (the down arrow is beside it)
+    /// and the thumb in `log_p`.
+    pub check_x: u32,
+    pub arrow_x: u32,
+    pub thumb_x: u32,
+    /// Lefts and baselines of the first row's name and message.
+    pub name_at: (f32, f32),
+    pub text_at: (f32, f32),
+    /// The first row of states of `log_message_p`.
+    pub w_states: u32,
+    pub w_voice_x: u32,
+    /// Where the voice button goes if not at its area.
+    pub w_voice_at: Option<(i32, i32)>,
+    /// The close cross: left and first row of states.
+    pub w_hide: (u32, u32),
+    pub w_arrow_x: u32,
+    pub w_thumb_x: u32,
+    /// Where the track's picture is in the sheet.
+    pub w_track: (u32, u32),
+    pub w_name_at: (f32, f32),
+    pub w_text_at: (f32, f32),
+    /// Draws a message: the speaker at the first pen, the text from the
+    /// second, in the colour.
+    pub message: fn(&mut Canvas, &TextRenderer, &LogEntry, (f32, f32), (f32, f32), [u8; 4]),
+}
+
+pub(crate) const LOOK: Look = Look {
+    check_x: 564,
+    arrow_x: 500,
+    thumb_x: 468,
+    name_at: (124.0, 46.0),
+    text_at: (124.0, 88.0),
+    w_states: 323,
+    w_voice_x: 261,
+    w_voice_at: None,
+    w_hide: (1249, 323),
+    w_arrow_x: 165,
+    w_thumb_x: 229,
+    w_track: (1280, 0),
+    w_name_at: (206.0, 518.0),
+    w_text_at: (206.0, 570.0),
+    message,
+};
+
+fn message(
+    canvas: &mut Canvas,
+    tr: &TextRenderer,
+    e: &LogEntry,
+    name: (f32, f32),
+    at: (f32, f32),
+    colour: [u8; 4],
+) {
+    tr.with_wide_advance(TEXT_CELL / SIZE, |tr| {
+        if let Some(who) = &e.speaker_name {
+            tr.draw_bold_outlined(canvas, who, name.0, name.1, SIZE, colour);
+        }
+        let (text, _) = silky_vm::split_ruby(&e.text);
+        let lines = text
+            .split('\n')
+            .flat_map(|para| wrap(para, TEXT_WIDTH, |c| tr.advance(c, SIZE)));
+        for (k, line) in lines.take(4).enumerate() {
+            let y = at.1 + TEXT_LINE * k as f32;
+            tr.draw_bold_outlined(canvas, &line, at.0, y, SIZE, colour);
+        }
+    });
+}
 
 /// The thumb moves this much per message; its lowest top.
 const STEP: i32 = 8;
@@ -68,6 +125,7 @@ pub fn back_at(y: i32) -> usize {
 
 /// What both screens are drawn from.
 pub(crate) struct Draw<'a> {
+    pub look: &'a Look,
     pub areas: &'a [Area],
     pub ui: &'a Ui,
     pub screen: &'a LogScreen,
@@ -93,21 +151,8 @@ impl Draw<'_> {
         name: (f32, f32),
         at: (f32, f32),
     ) {
-        let e = &self.log[i];
         let colour = if self.speaks(Some(i)) { BLUE } else { WHITE };
-        tr.with_wide_advance(TEXT_CELL / SIZE, |tr| {
-            if let Some(who) = &e.speaker_name {
-                tr.draw_bold_outlined(canvas, who, name.0, name.1, SIZE, colour);
-            }
-            let (text, _) = silky_vm::split_ruby(&e.text);
-            let lines = text
-                .split('\n')
-                .flat_map(|para| wrap(para, TEXT_WIDTH, |c| tr.advance(c, SIZE)));
-            for (k, line) in lines.take(4).enumerate() {
-                let y = at.1 + TEXT_LINE * k as f32;
-                tr.draw_bold_outlined(canvas, &line, at.0, y, SIZE, colour);
-            }
-        });
+        (self.look.message)(canvas, tr, &self.log[i], name, at, colour);
     }
 }
 
@@ -120,14 +165,14 @@ pub(crate) fn draw_full(
     text: Option<&TextRenderer>,
 ) {
     canvas.draw(cover, 0, 0, false);
-    let (s, log) = (d.screen, d.log);
+    let (s, log, look) = (d.screen, d.log, d.look);
     let at = |row: i32| entry(s.rows, s.back, log.len(), row as usize);
     if let Some(tr) = text {
         for row in 0..s.rows as i32 {
             let Some(i) = at(row) else { continue };
             let down = (PITCH * row) as f32;
-            let name = (NAME_AT.0, NAME_AT.1 + down);
-            d.message(canvas, tr, i, name, (TEXT_AT.0, TEXT_AT.1 + down));
+            let (name, at) = (look.name_at, look.text_at);
+            d.message(canvas, tr, i, (name.0, name.1 + down), (at.0, at.1 + down));
         }
     }
     for a in d.areas {
@@ -151,17 +196,15 @@ pub(crate) fn draw_full(
                     continue;
                 }
                 let st = if e.marked { 3 } else { state.min(2) };
-                let (x, w, h) = CHECK;
-                (x, STATES + h * st, w, h)
+                (look.check_x, STATES + 27 * st, 26, 27)
             }
             768..=1023 => {
                 let (x, size) = TO_WINDOW;
                 (x, STATES + size * state.min(2), size, size)
             }
             ids::UP | ids::DOWN => {
-                let (x, size) = ARROW;
-                let x = x + size * (id - ids::UP) as u32;
-                (x, STATES + size * state, size, size)
+                let x = look.arrow_x + 32 * (id - ids::UP) as u32;
+                (x, STATES + 32 * state, 32, 32)
             }
             ids::PAGE_UP | ids::PAGE_DOWN => {
                 let (x, w, h) = PAGE;
@@ -170,9 +213,11 @@ pub(crate) fn draw_full(
             }
             ids::PLAY_MARKED => (PLAY.0, STATES + PLAY.1 * state, PLAY.1, PLAY.1),
             ids::TRACK => {
-                let (x, w, h) = THUMB;
-                let src = (x, STATES + h * state.min(2), w, h);
-                cell(canvas, sheet, src, a.left, thumb_top(s.back));
+                // Nothing to scroll, no thumb.
+                if s.max_back(log.len()) > 0 {
+                    let src = (look.thumb_x, STATES + 25 * state.min(2), 32, 25);
+                    cell(canvas, sheet, src, a.left, thumb_top(s.back));
+                }
                 continue;
             }
             _ => continue,
@@ -211,13 +256,14 @@ pub(crate) fn draw_window(
     (colour, opacity): ([f32; 3], f32),
     text: Option<&TextRenderer>,
 ) {
-    let (s, log) = (d.screen, d.log);
+    let (s, log, look) = (d.screen, d.log, d.look);
     let band = Arc::new(band(sheet, colour, opacity));
     canvas.draw(&band, BAND.0, BAND.1, false);
-    cell(canvas, sheet, W_TRACK, W_TRACK_AT.0, W_TRACK_AT.1);
+    let track = (look.w_track.0, look.w_track.1, 28, 562);
+    cell(canvas, sheet, track, W_TRACK_AT.0, W_TRACK_AT.1);
     let shown = entry(s.rows, s.back, log.len(), 0);
     if let (Some(i), Some(tr)) = (shown, text) {
-        d.message(canvas, tr, i, W_NAME_AT, W_TEXT_AT);
+        d.message(canvas, tr, i, look.w_name_at, look.w_text_at);
     }
     for a in d.areas {
         use window_ids::*;
@@ -230,35 +276,36 @@ pub(crate) fn draw_window(
         let state = button_row(d.ui, id, on, chosen);
         let icon = |k: u32| {
             let (w, h) = W_ICON;
-            (w * k, W_STATES + h * state, w, h)
+            (w * k, look.w_states + h * state, w, h)
         };
+        let mut to = (a.left, a.top);
         let src = match id {
             VOICE if on => {
                 let st = if d.speaks(shown) { 2 } else { state.min(2) };
-                let (x, size) = W_VOICE;
-                (x, W_STATES + size * st, size, size)
+                to = look.w_voice_at.unwrap_or(to);
+                (look.w_voice_x, look.w_states + 100 * st, 100, 100)
             }
             TO_FULL => icon(0),
             LOOP => icon(1),
             AUTO_PLAY => icon(2),
             HIDE => {
-                let (x, w, h) = W_HIDE;
-                (x, W_STATES + h * state, w, h)
+                let (x, y) = look.w_hide;
+                (x, y + 32 * state, 31, 32)
             }
             UP | DOWN => {
-                let (x, size) = W_ARROW;
-                let x = x + size * (id - UP) as u32;
-                (x, W_STATES + size * state, size, size)
+                let x = look.w_arrow_x + 32 * (id - UP) as u32;
+                (x, look.w_states + 32 * state, 32, 32)
             }
             TRACK => {
-                let (x, w, h) = W_THUMB;
-                let src = (x, W_STATES + h * state.min(2), w, h);
-                cell(canvas, sheet, src, a.left, thumb_top(s.back));
+                if s.max_back(log.len()) > 0 {
+                    let src = (look.w_thumb_x, look.w_states + 25 * state.min(2), 32, 25);
+                    cell(canvas, sheet, src, a.left, thumb_top(s.back));
+                }
                 continue;
             }
             _ => continue,
         };
-        cell(canvas, sheet, src, a.left, a.top);
+        cell(canvas, sheet, src, to.0, to.1);
     }
 }
 

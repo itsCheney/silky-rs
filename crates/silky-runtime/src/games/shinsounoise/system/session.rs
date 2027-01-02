@@ -216,7 +216,7 @@ impl Session {
     fn shinsou_control_on(&self, p: &SaveLoad, id: i32) -> bool {
         match id {
             strip::CONFIG_TAB | strip::SOUND_TAB | strip::BACK | strip::QUIT => true,
-            strip::LOG => self.state == State::Text && !self.log.is_empty(),
+            strip::LOG => matches!(self.state, State::Text | State::Choice) && !self.log.is_empty(),
             strip::SAVE => self.can_save_here() && self.saves.is_some(),
             strip::LOAD => self.ui.has_saves,
             strip::HOME => matches!(self.state, State::Text | State::Choice),
@@ -508,7 +508,10 @@ impl Session {
 
     /// Delete and keypad 0 cancel the boxes and the pages.
     pub(crate) fn shinsou_cancel_key_up(&self) -> bool {
-        self.is_shinsou() && (self.play.dialog.is_some() || self.shinsou_save_load_up())
+        self.is_shinsou()
+            && (self.play.dialog.is_some()
+                || self.shinsou_save_load_up()
+                || self.shinsou_backlog_up())
     }
 
     /// Enter on a box or a page presses what the pointer is on.
@@ -518,7 +521,12 @@ impl Session {
         }
         Some(match self.ui.hover {
             Some(Button::Dialog(id)) if self.play.dialog.is_some() => self.press_dialog(id),
-            Some(Button::Screen(id)) if self.play.dialog.is_none() => self.press_shinsou_save(id),
+            Some(Button::Screen(id)) if self.play.dialog.is_none() => {
+                match self.shinsou_backlog_up() {
+                    true => self.press_shinsou_log(id),
+                    false => self.press_shinsou_save(id),
+                }
+            }
             _ => Ok(()),
         })
     }
@@ -528,6 +536,9 @@ impl Session {
     pub(crate) fn shinsou_system_arrow(&mut self, key: Arrow) -> Option<Option<(i32, i32)>> {
         if !self.shinsou_cancel_key_up() {
             return None;
+        }
+        if self.play.dialog.is_none() && self.shinsou_backlog_up() {
+            return Some(self.shinsou_log_arrow(key));
         }
         let (x, y) = self.ui.pointer;
         let (areas, to) = match &self.play.dialog {

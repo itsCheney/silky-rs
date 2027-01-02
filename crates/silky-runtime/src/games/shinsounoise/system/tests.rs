@@ -60,6 +60,34 @@ fn small_game(dir: &Path) {
         .into_iter()
         .chain([(256, 670, 428, 120, 20), (512, 776, 359, 20, 20)])
         .collect();
+    // The full backlog and the window, as the game's files place them.
+    let strip = |k: i32| {
+        (
+            3840 + k,
+            if k < 5 { 50 + 60 * k } else { 635 + 60 * k },
+            669,
+            55,
+            48,
+        )
+    };
+    let mut log: Vec<Rect> = Vec::new();
+    for r in 0..4 {
+        log.extend([
+            (r, 102, 20 + 163 * r, 891, 163),
+            (512 + r, 42, 141 + 163 * r, 26, 27),
+        ]);
+        log.push((768 + r, 1003, 60 + 163 * r, 76, 76));
+    }
+    log.extend([(1024, 1093, 28, 32, 32), (1025, 1093, 633, 32, 32)]);
+    log.extend([(1026, 1095, 66, 28, 562), (1280, 1157, 215, 96, 76)]);
+    log.extend([(1281, 1157, 306, 96, 76), (1536, 1156, 400, 100, 100)]);
+    log.extend([0, 1, 2, 3, 4, 7, 8, 9].map(strip));
+    let mut window: Vec<Rect> = vec![(0, 1117, 506, 31, 32), (256, 1231, 28, 32, 32)];
+    window.extend([(257, 1231, 633, 32, 32), (258, 1233, 66, 28, 562)]);
+    window.extend([(512, 1160, 519, 55, 48), (768, 1160, 567, 55, 48)]);
+    window.extend([(1024, 1160, 615, 55, 48), (1280, 0, 467, 1160, 208)]);
+    window.extend([0, 1, 2, 3, 4, 7, 8, 9].map(strip));
+    let (log, window) = (area_data(&log), area_data(&window));
     let (page, dialog, note) = (area_data(&page), area_data(&dialog), area_data(&note));
     let none: &[u8] = &[0; 4];
     let data = silky_format::arc::build(&[
@@ -69,6 +97,8 @@ fn small_game(dir: &Path) {
         ("saveload.area", &page),
         ("dialog.area", &dialog),
         ("savenote.area", &note),
+        ("backlog00.area", &log),
+        ("backlog01.area", &window),
     ]);
     std::fs::write(dir.join("data.arc"), data).unwrap();
 }
@@ -429,5 +459,109 @@ fn the_strip_leaves_the_page() {
         click(&mut s, x, 690);
         assert!(page(&s).is_some_and(|p| p.saving));
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn backlog(s: &Session) -> Option<&crate::games::shinsounoise::system::backlog::Log> {
+    match &s.play.screen {
+        Some(Screen::Game(crate::games::GameScreen::ShinsouNoise(
+            crate::games::shinsounoise::Screen::Backlog(l),
+        ))) => Some(l),
+        _ => None,
+    }
+}
+
+/// A message with `n` in the log.
+fn logged(s: &mut Session, n: usize) {
+    for i in 0..n {
+        s.log.push(crate::screens::LogEntry {
+            speaker: None,
+            speaker_name: None,
+            speaker_hero: false,
+            text: format!("{i}"),
+            voice: (i % 2 == 0).then(|| "none".to_string()),
+            state: s.rt.save_state(&s.vm),
+            marked: false,
+        });
+    }
+}
+
+const LOG_UP: (i32, i32) = (1109, 44);
+const LOG_PAGE_UP: (i32, i32) = (1200, 250);
+const LOG_ROW3_WINDOW: (i32, i32) = (1040, 587);
+const LOG_ROW0_WINDOW: (i32, i32) = (1040, 97);
+const TO_FULL: (i32, i32) = (1187, 543);
+const LOOP_SWITCH: (i32, i32) = (1187, 591);
+const HIDE: (i32, i32) = (1132, 521);
+const EXIT: (i32, i32) = (1082, 690);
+
+#[test]
+fn the_backlog_opens_scrolls_and_closes() {
+    let (mut s, dir) = in_game("log");
+    // Nothing to show yet.
+    s.open_backlog();
+    assert!(backlog(&s).is_none());
+    logged(&mut s, 10);
+    s.open_backlog();
+    settle(&mut s);
+    let l = backlog(&s).unwrap();
+    assert!(!l.screen.window && l.screen.rows == 4 && l.screen.back == 0);
+    click(&mut s, LOG_UP.0, LOG_UP.1);
+    assert_eq!(backlog(&s).unwrap().screen.back, 1);
+    click(&mut s, LOG_PAGE_UP.0, LOG_PAGE_UP.1);
+    click(&mut s, LOG_PAGE_UP.0, LOG_PAGE_UP.1);
+    // No further than the log goes: ten messages in four rows.
+    assert_eq!(backlog(&s).unwrap().screen.back, 6);
+    s.wheel(false).unwrap();
+    assert_eq!(backlog(&s).unwrap().screen.back, 5);
+    // To the window at the top row's message: the fifth from the oldest.
+    click(&mut s, LOG_ROW0_WINDOW.0, LOG_ROW0_WINDOW.1);
+    let l = backlog(&s).unwrap();
+    assert!(l.screen.window && s.rt.system.settings.window_log);
+    assert_eq!(l.screen.back, 8);
+    click(&mut s, TO_FULL.0, TO_FULL.1);
+    assert!(!backlog(&s).unwrap().screen.window);
+    assert_eq!(backlog(&s).unwrap().screen.back, 6);
+    click(&mut s, LOG_ROW3_WINDOW.0, LOG_ROW3_WINDOW.1);
+    assert_eq!(backlog(&s).unwrap().screen.back, 6);
+    click(&mut s, LOOP_SWITCH.0, LOOP_SWITCH.1);
+    assert!(s.rt.system.settings.log_voice_loop);
+    // The window put away comes back on a click.
+    click(&mut s, HIDE.0, HIDE.1);
+    assert!(backlog(&s).unwrap().screen.hidden);
+    click(&mut s, 600, 300);
+    assert!(!backlog(&s).unwrap().screen.hidden);
+    // Down at the newest closes.
+    for _ in 0..7 {
+        s.wheel(false).unwrap();
+    }
+    settle(&mut s);
+    assert!(backlog(&s).is_none());
+    // It comes back as the window; a secondary click closes it.
+    s.wheel(true).unwrap();
+    settle(&mut s);
+    assert!(backlog(&s).unwrap().screen.window);
+    s.secondary_click().unwrap();
+    settle(&mut s);
+    assert!(backlog(&s).is_none());
+    assert_eq!(s.state, State::Text);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_backlog_reaches_seventy_two_messages_and_opens_at_a_choice() {
+    let (mut s, dir) = in_game("log-reach");
+    logged(&mut s, 100);
+    s.state = State::Choice;
+    s.open_backlog();
+    settle(&mut s);
+    for _ in 0..90 {
+        s.wheel(true).unwrap();
+    }
+    assert_eq!(backlog(&s).unwrap().screen.back, 68);
+    click(&mut s, EXIT.0, EXIT.1);
+    settle(&mut s);
+    assert!(backlog(&s).is_none());
+    assert_eq!(s.state, State::Choice);
     let _ = std::fs::remove_dir_all(&dir);
 }

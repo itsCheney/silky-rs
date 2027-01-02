@@ -3254,6 +3254,10 @@ impl Session {
     }
 
     pub(crate) fn open_backlog(&mut self) {
+        if self.is_shinsou() {
+            self.open_shinsou_backlog();
+            return;
+        }
         if self.rt.assets.game().title == silky_format::game::Title::Haitoku {
             self.open_haitoku_backlog();
             return;
@@ -4685,6 +4689,7 @@ impl Session {
         }
         if self.ui.loop_voice
             && self.state == State::Text
+            && !self.shinsou_backlog_up()
             && !self.ui.skip
             && !self.play.playing_marked
             && !self.rt.voice_playing()

@@ -393,7 +393,7 @@ impl Session {
 
     /// Returns whether a held slider took the move.
     pub(crate) fn shinsou_screen_drag(&mut self, x: i32, y: i32) -> bool {
-        if self.shinsou_save_drag(y) {
+        if self.shinsou_log_drag(y) || self.shinsou_save_drag(y) {
             return true;
         }
         if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))) =
@@ -441,6 +441,7 @@ impl Session {
 
     pub(crate) fn shinsou_screen_press_down(&mut self, x: i32, y: i32) {
         self.shinsou_save_grab(y);
+        self.shinsou_log_grab(y);
         let drag = match (&mut self.play.screen, self.ui.pressed) {
             (
                 Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))),
@@ -458,7 +459,7 @@ impl Session {
 
     /// Returns whether the release ended a drag.
     pub(crate) fn shinsou_screen_release(&mut self) -> bool {
-        if self.shinsou_save_release() {
+        if self.shinsou_save_release() || self.shinsou_log_release() {
             return true;
         }
         let released = match &mut self.play.screen {
@@ -497,6 +498,9 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
                 self.shinsou_save_cancel();
             }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Backlog(_)))) => {
+                self.shinsou_log_cancel();
+            }
             _ => self.close_screen(),
         }
         Ok(())
@@ -513,6 +517,9 @@ impl Session {
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
                 self.wheel_shinsou_save(up)
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Backlog(_)))) => {
+                self.wheel_shinsou_log(up)
             }
             _ => return false,
         }
@@ -547,6 +554,9 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
                 self.press_shinsou_save(id)
             }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Backlog(_)))) => {
+                self.press_shinsou_log(id)
+            }
             _ => Ok(()),
         }
     }
@@ -576,6 +586,9 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
                 self.shinsou_save_hit(x, y)
             }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Backlog(_)))) => {
+                self.shinsou_log_hit(x, y)
+            }
             _ => None,
         }
     }
@@ -591,6 +604,7 @@ impl Session {
             self.frame = None;
         }
         self.tick_shinsou_save()?;
+        self.tick_shinsou_log()?;
         if matches!(
             self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
@@ -648,6 +662,9 @@ impl Session {
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
                 return self.shinsou_save_frame()
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Backlog(_)))) => {
+                return self.shinsou_log_frame()
             }
             _ => {}
         }
