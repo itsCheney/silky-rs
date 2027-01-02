@@ -37,6 +37,7 @@ An ending adds nothing to the title menu.
 | `KN0307` | 烏森さんから離れないと……。 | `kn0401.mes` | |
 | `KN0406` | 更紗を見る。 | `kn0501.mes` | `KN0601` |
 | `KN0406` | 辻花を見る。 | its ending | `KN0406` |
+- While a scene replays, right click or Escape at a message or a selection (`h[69]` = 1), or at a message with `h[55]` = 1, asks whether to return to the scene list. Read from the program.
 
 ## Compared with the original
 

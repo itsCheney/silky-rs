@@ -20,15 +20,7 @@ pub(crate) fn movie_file(game: &silky_format::game::Game, name: &str) -> Option<
 pub(crate) const SPEC: crate::games::Spec = crate::games::Spec {
     playback: crate::games::playback::Playback {
         stops_auto: true,
-        replay: |vm, at| match at {
-            // The doujinshi screen goes back to the title.
-            crate::games::playback::Waiting::Message
-                if crate::games::playback::h(vm, crate::games::apeiria::REPLAY_VAR) == 1 =>
-            {
-                crate::games::playback::Replay::Ask(crate::screens::Action::ComicReturn)
-            }
-            _ => crate::games::playback::Replay::No,
-        },
+        replay: replay_exit,
     },
     screen: (crate::SCREEN_WIDTH, crate::SCREEN_HEIGHT),
     text_layout: window::text_layout,
@@ -64,4 +56,21 @@ fn load_layout(
     layout.sheet_title = Some(crate::ui::SheetTitle::load_doujin(assets)?);
     layout.doujin = Some(window::Bar::load(assets)?);
     Ok(())
+}
+
+/// The doujinshi screen goes back to the title; messages and selections go
+/// to the scene list, as elsewhere.
+fn replay_exit(
+    vm: &silky_vm::Vm,
+    at: crate::games::playback::Waiting,
+) -> crate::games::playback::Replay {
+    use crate::games::playback::{h, scene_list, Replay, Waiting};
+    if at != Waiting::Comic {
+        return scene_list(vm, at);
+    }
+    match h(vm, crate::games::apeiria::REPLAY_VAR) {
+        0 => Replay::No,
+        1 => Replay::Ask(crate::screens::Action::ComicReturn),
+        _ => Replay::Ignore,
+    }
 }

@@ -62,12 +62,27 @@ fn a_replayed_scene_asks_to_leave() {
         "chaosnightmare.exe",
         "doukyuusei.exe",
         "haitoku.exe",
+        "doujin.exe",
     ] {
         assert_eq!(message(exe, &scene), Some("scene list"), "{exe}");
         assert_eq!(message(exe, &[]), None, "{exe}");
     }
-    assert_eq!(message("doujin.exe", &scene), Some("title"));
+    // The doujinshi screen goes back to the title instead.
+    let (mut s, dir) = synthetic("doujin.exe", "replay-comic");
+    s.state = State::Text;
+    s.ui.title = None;
+    s.rt.scene.comic = Some(Default::default());
+    s.vm.set_h(REPLAY_VAR, 1);
+    s.secondary_click().unwrap();
+    let action = s.play.dialog.as_ref().map(|d| &d.action);
+    assert!(matches!(action, Some(Action::ComicReturn)));
+    std::fs::remove_dir_all(dir).unwrap();
     for exe in [
+        "apeiria.exe",
+        "casablanca.exe",
+        "kotonatsu.exe",
+        "kanoseka.exe",
+        "doujin.exe",
         "fuyukuru.exe",
         "kimaten2.exe",
         "butterflyseeker.exe",

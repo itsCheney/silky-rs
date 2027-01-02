@@ -25,6 +25,8 @@ pub(crate) struct Playback {
 pub(crate) enum Waiting {
     Message,
     Selection,
+    /// The doujinshi screen of 先輩が私の妄想にドージンする.
+    Comic,
 }
 
 /// What the replay rule makes of a right click.
@@ -46,28 +48,21 @@ impl Playback {
         replay: |_, _| Replay::No,
     };
 
-    /// A message of a scene from the scene list (H 69 is 1) asks.
+    /// The scene list's exit, as most programs have it: a message or a
+    /// selection asks with H 69 of 1, and with H 69 of 0 a message asks
+    /// with H 55 of 1.
     pub const SCENE_LIST: Self = Self {
         stops_auto: true,
-        replay: |vm, at| {
-            if at == Waiting::Message && h(vm, REPLAY_VAR) == 1 {
-                Replay::Ask(Action::ReplayReturn)
-            } else {
-                Replay::No
-            }
-        },
+        replay: scene_list,
     };
+}
 
-    /// きまぐれテンプテーション2, ふゆから、くるる。 and the two バタフライシーカー
-    /// games: H 69, or with that 0, H 55 of 1 at a message.
-    pub const SCENE_LIST_OR_H55: Self = Self {
-        stops_auto: true,
-        replay: |vm, at| match (h(vm, REPLAY_VAR), h(vm, 55), at) {
-            (1, _, _) | (0, 1, Waiting::Message) => Replay::Ask(Action::ReplayReturn),
-            (0, 0, _) | (0, _, Waiting::Selection) => Replay::No,
-            _ => Replay::Ignore,
-        },
-    };
+pub(crate) fn scene_list(vm: &Vm, at: Waiting) -> Replay {
+    match (h(vm, REPLAY_VAR), h(vm, 55), at) {
+        (1, _, _) | (0, 1, Waiting::Message) => Replay::Ask(Action::ReplayReturn),
+        (0, 0, _) | (0, _, Waiting::Selection | Waiting::Comic) => Replay::No,
+        _ => Replay::Ignore,
+    }
 }
 
 /// Variable H `i` as a number.

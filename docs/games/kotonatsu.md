@@ -39,6 +39,7 @@ The only choice is in `K0202`:
 | 夢への一歩 | `k0501.mes` | `K0529` | byte 3012 |
 
 With all three set (kept across saves), the title menu adds 夏の卒業式 (`k0601.mes`).
+- While a scene replays, right click or Escape at a message or a selection (`h[69]` = 1), or at a message with `h[55]` = 1, asks whether to return to the scene list. Read from the program.
 
 ## Compared with the original
 

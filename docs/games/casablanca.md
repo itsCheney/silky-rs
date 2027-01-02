@@ -56,6 +56,7 @@ It runs on the Apeiria module: 4049 of its 4643 functions match `apeiria.exe`, 3
 
 - Order: `ending.akb`, pages `staff00` and `staff05`, the `staff.akb` strip rising, `staff03`, `bcg99`. Timed in milliseconds; the runtime rounds each time to 16 ms frames.
 - Escape, Delete, keypad 0 or secondary click cut it only while global 55 bit 11 is set; primary click, Enter, Space and skip do nothing. It answers 0 when it ran out, 1 when cut; on 1 the script draws the last screen itself (compared).
+- While a scene replays, right click or Escape at a message or a selection (`h[69]` = 1), or at a message with `h[55]` = 1, asks whether to return to the scene list. Read from the program.
 
 ## Not done yet
 

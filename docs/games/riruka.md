@@ -26,6 +26,7 @@ What a bullet does not call compared has not been compared with the original.
 - "Unlock all" unlocks every CG, but only the current page of scenes (and returns to page 0), as the program does.
 - `Game.10.18` in `start.mes` has nothing behind it in the program.
 - The jump button is greyed on an unread line, during a skip or jump and in a scene replay.
+- While a scene replays, right click or Escape at a message or a selection (`h[69]` = 1), or at a message with `h[55]` = 1, asks whether to return to the scene list. Read from the program.
 
 ## Not done yet
 

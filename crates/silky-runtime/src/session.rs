@@ -2680,6 +2680,7 @@ impl Session {
             };
         }
         let at = match self.state {
+            State::Text if self.rt.scene.comic.is_some() => Waiting::Comic,
             State::Text => Waiting::Message,
             State::Choice => Waiting::Selection,
             _ => return Ok(false),
@@ -2719,16 +2720,18 @@ impl Session {
         if self.shinsou_leave_replay()? {
             return Ok(());
         }
+        if matches!(self.state, State::Text | State::Choice)
+            && self.rt.assets.game().title == silky_format::game::Title::Riruka
+        {
+            let page = self.rt.scene.riruka.sc_page;
+            self.restart_extras()?;
+            self.rt.scene.riruka.sc_page = page;
+            self.vm.set_g(19, 1);
+            self.vm.set_h(REPLAY_VAR, 1);
+            return Ok(());
+        }
         match self.state {
             State::Text => {
-                if self.rt.assets.game().title == silky_format::game::Title::Riruka {
-                    let page = self.rt.scene.riruka.sc_page;
-                    self.restart_extras()?;
-                    self.rt.scene.riruka.sc_page = page;
-                    self.vm.set_g(19, 1);
-                    self.vm.set_h(REPLAY_VAR, 1);
-                    return Ok(());
-                }
                 if self.vm.pop().is_ok() {
                     self.vm.push(1);
                 }

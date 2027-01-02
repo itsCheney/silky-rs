@@ -96,7 +96,7 @@ Drawn from the game's own layout (`games/apeiria/system/`, shared with [言の�
 ### Extras (`Game.30` to `Game.32`)
 
 - Kept across games in byte variables from 3000: CG bits from byte 3300 (set by `Game.12` when a picture matching the executable's table is shown, or sub 13), music from 3050, scenes from 3101; bytes 3002 to 3004 open the modes.
-- While a scene replays (variable H 69 is 1), right click, Escape or Delete asks whether to return to the scene list.
+- While a scene replays, right click, Escape or Delete at a message or a selection (variable H 69 is 1), or at a message with H 55 at 1, asks whether to return to the scene list.
 
 ## Not done yet
 

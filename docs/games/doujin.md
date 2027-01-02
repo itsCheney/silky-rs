@@ -29,6 +29,7 @@ All scripts decode. Headless, `silky-run snap --path 0` plays from the start to 
 - Extras: seen pictures are bits from byte 3300 (set when the screen matches an entry of the game's picture table), seen scenes bytes 3101 to 3119, heard tracks 3051 to 3063; bytes 0xbba to 0xbbc open the tabs. The original shows no help lines there (the `*.HLG` files are not read).
 - Movies (`do-jin*.dat`, beside the program) are ASF (VC-1, WMA Pro, 1280 x 720, 60 fps): see [running.md](../running.md#movies-in-asf-files-optional). Without the feature, or with `/Config/Movie/Play` 0, they are skipped. `Movie.0(0, file)` sets one up, `Movie.2` plays it (1 if skipped, else 0), `Movie.1` closes it; scenes use `do-jin2` to `do-jin7`, the ending `do-jin10`.
 - The original ends a movie on the confirm and cancel inputs only while a window flag is set (what sets it was not traced); the runtime ends it on any click or Escape.
+- While a scene replays, right click or Escape at a message or a selection (`h[69]` = 1), or at a message with `h[55]` = 1, asks whether to return to the scene list. On the doujinshi screen the question is the one of the return to the title. Read from the program.
 
 ## Not done yet
 
