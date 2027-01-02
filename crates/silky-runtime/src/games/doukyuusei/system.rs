@@ -30,7 +30,7 @@ use silky_vm::Snapshot;
 
 use crate::assets::{Assets, Language};
 use crate::render::Canvas;
-use crate::save::{SaveFile, Saves, QUICK};
+use crate::save::Saves;
 use crate::Result;
 
 use super::gdi;
@@ -185,10 +185,10 @@ pub struct Card {
 
 impl Card {
     fn read(saves: &Saves, slot: &str) -> Option<Self> {
-        let file: SaveFile = saves.read(slot).ok()?;
+        let (file, thumb) = saves.entry(slot)?;
         Some(Self {
             slot: slot.to_string(),
-            thumb: saves.thumb(slot).map(Arc::new),
+            thumb,
             saved_at: file.saved_at,
             info: Info::of(&file.state.vm),
             comment: file.comment,

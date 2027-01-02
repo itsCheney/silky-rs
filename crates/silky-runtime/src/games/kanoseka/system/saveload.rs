@@ -5,20 +5,28 @@
 
 use std::sync::Arc;
 
-use chrono::{Local, TimeZone};
 use silky_format::akb::Image;
 use silky_format::area::Area;
 
 use crate::canvas::Canvas;
-use crate::games::apeiria::system::saveload::{slot_name, Records, AUTO, MANUAL, QUICK, THUMB};
+use crate::games::apeiria::system::saveload::{
+    self as family, jump_top, max_top, memo_text, slot_name, stamp, Grid, Records, MANUAL, QUICK,
+    THUMB,
+};
 use crate::games::apeiria::system::{button_row, cell, letters};
+use crate::save::draw_thumb;
 use crate::screens::Action;
 use crate::text::TextRenderer;
 use crate::ui::{Button, State, Ui};
 
-pub const COLUMNS: usize = 2;
+const GRID: Grid = Grid {
+    rows: 4,
+    columns: 2,
+};
 /// Cells on screen.
 pub const CELLS: usize = 8;
+
+pub use family::{entry, View};
 
 pub mod ids {
     pub const QUICK_BOX: i32 = 256;
@@ -34,51 +42,19 @@ pub mod ids {
 }
 
 /// What the page is showing: `top` counts rows of two.
-#[derive(Debug, Clone, Copy)]
-pub struct View {
-    pub saving: bool,
-    pub delete_mode: bool,
-    pub top: usize,
-}
-
-/// The last first-row of a list.
-pub fn max_top(saving: bool) -> usize {
-    match saving {
-        true => 46,
-        false => 56,
+pub(crate) fn view_of(saving: bool, delete_mode: bool, top: usize) -> View {
+    View {
+        grid: GRID,
+        saving,
+        delete_mode,
+        no_delete: false,
+        top,
     }
 }
 
 /// Where the list opens: two rows above the newest manual save's.
 pub fn first_top(newest: Option<usize>, saving: bool) -> usize {
-    newest.map_or(0, |i| (i / COLUMNS).saturating_sub(2).min(max_top(saving)))
-}
-
-/// The entry under a row's cell or a box.
-pub fn entry(v: View, id: i32) -> Option<usize> {
-    match id {
-        ids::QUICK_BOX => Some(MANUAL),
-        ids::AUTO_BOX => Some(MANUAL + QUICK),
-        _ => {
-            let k = usize::try_from(id).ok().filter(|&k| k < CELLS)?;
-            let i = v.top * COLUMNS + k;
-            let len = match v.saving {
-                true => MANUAL,
-                false => MANUAL + QUICK + AUTO,
-            };
-            (i < len).then_some(i)
-        }
-    }
-}
-
-/// The first row a jump goes to; the quick and auto jumps are off while
-/// saving.
-pub fn jump_top(k: usize, saving: bool) -> Option<usize> {
-    match k {
-        0..=9 => Some((5 * k).min(max_top(saving))),
-        10 | 11 if !saving => Some(50 + 5 * (k - 10)),
-        _ => None,
-    }
+    family::open_top(GRID, saving, newest)
 }
 
 /// Whether a control does anything.
@@ -91,9 +67,9 @@ pub fn enabled(v: View, records: &Records, id: i32) -> bool {
     };
     match id {
         0..=7 | ids::QUICK_BOX | ids::AUTO_BOX => entry(v, id).is_some_and(takes),
-        512..=523 => jump_top((id - ids::JUMP) as usize, v.saving).is_some(),
+        512..=523 => jump_top(GRID, (id - ids::JUMP) as usize, v.saving).is_some(),
         ids::UP => v.top > 0,
-        ids::DOWN => v.top < max_top(v.saving),
+        ids::DOWN => v.top < max_top(GRID, v.saving),
         ids::TRACK => true,
         ids::DELETE_MODE | ids::DELETE_ALL => !v.saving && records.any(),
         _ => false,
@@ -121,7 +97,7 @@ pub fn click(v: &mut View, records: &Records, id: i32) -> Click {
         ids::UP => v.top -= 1,
         ids::DOWN => v.top += 1,
         512..=523 => {
-            if let Some(t) = jump_top((id - ids::JUMP) as usize, v.saving) {
+            if let Some(t) = jump_top(GRID, (id - ids::JUMP) as usize, v.saving) {
                 v.top = t;
             }
         }
@@ -173,10 +149,15 @@ pub fn grab(y: i32, v: View) -> i32 {
     }
 }
 
+/// The last first-row of this page's list.
+pub fn last_top(saving: bool) -> usize {
+    max_top(GRID, saving)
+}
+
 /// The first row for a dragged pointer at `y`.
 pub fn top_at(y: i32, anchor: i32, saving: bool) -> usize {
     let (_, _, step) = thumb(saving);
-    let run = max_top(saving) as i32 * step;
+    let run = last_top(saving) as i32 * step;
     ((y - anchor).clamp(0, run) / step) as usize
 }
 
@@ -240,26 +221,6 @@ fn stamp_text(canvas: &mut Canvas, sheet: &Arc<Image>, text: &str, (mut x, y): (
     }
 }
 
-/// `yy/mm/dd` and `hh:mm:ss` of a time, local.
-fn stamp(secs: u64) -> (String, String) {
-    match Local.timestamp_opt(secs as i64, 0).single() {
-        Some(t) => (
-            t.format("%y/%m/%d").to_string(),
-            t.format("%H:%M:%S").to_string(),
-        ),
-        None => Default::default(),
-    }
-}
-
-fn draw_thumb(canvas: &mut Canvas, thumb: &Arc<Image>, x: i32, y: i32) {
-    if thumb.width == THUMB.0 {
-        canvas.draw(thumb, x, y, false);
-    } else {
-        let k = THUMB.0 as f32 / thumb.width.max(1) as f32;
-        canvas.draw_scaled(thumb, x as f32, y as f32, k);
-    }
-}
-
 /// The figures of a row's number: the glyphs' lefts on the sheet.
 fn number(i: usize) -> [u32; 3] {
     let digit = |d: usize| NUMBER.0 + NUMBER.2 * (d % 10) as u32;
@@ -269,16 +230,6 @@ fn number(i: usize) -> [u32; 3] {
         _ => (LETTER_X[1], i + 1 - MANUAL - QUICK),
     };
     [first, digit(n / 10), digit(n)]
-}
-
-/// The text of a row's memo field: what was typed, or the number of a quick
-/// or auto save.
-fn memo_text(i: usize, memo: &str) -> String {
-    match i {
-        _ if i < MANUAL => memo.to_string(),
-        _ if i < MANUAL + QUICK => format!("クイックセーブ{:02}番", i + 1 - MANUAL),
-        _ => format!("オートセーブ{:02}番", i + 1 - MANUAL - QUICK),
-    }
 }
 
 pub(crate) struct Draw<'a> {
@@ -341,7 +292,7 @@ pub(crate) fn draw(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>, text: Opti
                         }
                     }
                     if let Some(t) = &r.thumb {
-                        draw_thumb(canvas, t, x + THUMB_AT.0, y + THUMB_AT.1);
+                        draw_thumb(canvas, t, x + THUMB_AT.0, y + THUMB_AT.1, THUMB.0);
                     }
                 }
                 if v.delete_mode && i >= MANUAL + QUICK {
@@ -359,7 +310,7 @@ pub(crate) fn draw(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>, text: Opti
                     stamp_text(canvas, sheet, &date, (x + BOX_DATE_X, y + BOX_STAMP_Y));
                     stamp_text(canvas, sheet, &time, (x + BOX_TIME_X, y + BOX_STAMP_Y));
                     if let Some(t) = &r.thumb {
-                        draw_thumb(canvas, t, x + BOX_THUMB_AT.0, y + BOX_THUMB_AT.1);
+                        draw_thumb(canvas, t, x + BOX_THUMB_AT.0, y + BOX_THUMB_AT.1, THUMB.0);
                     }
                 }
                 if dim {
@@ -455,11 +406,7 @@ mod tests {
     use super::*;
 
     fn view(saving: bool, top: usize) -> View {
-        View {
-            saving,
-            delete_mode: false,
-            top,
-        }
+        view_of(saving, false, top)
     }
 
     #[test]
@@ -470,10 +417,10 @@ mod tests {
         assert_eq!(first_top(Some(11), true), 3);
         assert_eq!(first_top(Some(99), true), 46);
         assert_eq!(first_top(None, false), 0);
-        assert_eq!(jump_top(9, true), Some(45));
-        assert_eq!(jump_top(10, false), Some(50));
-        assert_eq!(jump_top(11, false), Some(55));
-        assert_eq!(jump_top(11, true), None);
+        assert_eq!(jump_top(GRID, 9, true), Some(45));
+        assert_eq!(jump_top(GRID, 10, false), Some(50));
+        assert_eq!(jump_top(GRID, 11, false), Some(55));
+        assert_eq!(jump_top(GRID, 11, true), None);
     }
 
     #[test]

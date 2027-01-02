@@ -290,7 +290,7 @@ fn entry(
     let (mx, my, mw, mh) = MEMO;
     canvas.fill(x + mx, y + my, mw, mh, BLACK);
     if let Some(tr) = text {
-        let lines = family::memo_lines(&family::memo_text(i, record));
+        let lines = family::memo_lines(&family::memo_text(i, &record.memo));
         let colour = if latest { ORANGE } else { [255; 4] };
         let top = y + my + mh as i32 - MEMO_SIZE as i32 * lines.len() as i32;
         for (k, line) in lines.iter().enumerate() {

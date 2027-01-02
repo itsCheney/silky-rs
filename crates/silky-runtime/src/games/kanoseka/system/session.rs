@@ -45,11 +45,7 @@ fn cover_name(p: Page) -> &'static str {
 }
 
 fn view(m: &MenuScreen) -> saveload::View {
-    saveload::View {
-        saving: m.page == Page::Save,
-        delete_mode: m.delete_mode,
-        top: m.top,
-    }
+    saveload::view_of(m.page == Page::Save, m.delete_mode, m.top)
 }
 
 /// How far in the parts of the screen are, each 0 to 1.
@@ -596,7 +592,7 @@ impl Session {
         }
         match m.page {
             Page::Save | Page::Load => {
-                let max = saveload::max_top(m.page == Page::Save) as i32;
+                let max = saveload::last_top(m.page == Page::Save) as i32;
                 let d = if up { -1 } else { 1 };
                 m.top = (m.top as i32 + d).clamp(0, max) as usize;
             }

@@ -11,7 +11,7 @@ use silky_format::area::Area;
 use super::tables::{Figures, SaveGeometry};
 use super::{button_row, cell, letters};
 use crate::canvas::Canvas;
-use crate::save::Saves;
+use crate::save::{draw_thumb, Saves};
 use crate::screens::Action;
 use crate::text::TextRenderer;
 use crate::ui::{Button, State, Ui};
@@ -99,7 +99,7 @@ impl Records {
             let Some(i) = (0..TOTAL).find(|&i| slot_name(i) == slot) else {
                 continue;
             };
-            let Ok(file) = saves.read(&slot) else {
+            let Some((file, thumb)) = saves.entry(&slot) else {
                 continue;
             };
             if r.newest_manual.is_none() && i < MANUAL {
@@ -108,7 +108,7 @@ impl Records {
             r.list[i] = Some(Record {
                 saved_at: file.saved_at,
                 memo: file.comment,
-                thumb: saves.thumb(&slot).map(Arc::new),
+                thumb,
             });
         }
         r
@@ -344,24 +344,11 @@ pub(crate) fn stamp(secs: u64) -> (String, String) {
     }
 }
 
-fn draw_thumb(canvas: &mut Canvas, thumb: &Arc<Image>, x: i32, y: i32) {
-    if thumb.width == THUMB.0 {
-        canvas.draw(thumb, x, y, false);
-    } else {
-        canvas.draw_scaled(
-            thumb,
-            x as f32,
-            y as f32,
-            THUMB.0 as f32 / thumb.width.max(1) as f32,
-        );
-    }
-}
-
 /// The text of a row's memo field: what was typed, or the number of a
 /// quick or auto save.
-pub fn memo_text(i: usize, record: &Record) -> String {
+pub fn memo_text(i: usize, memo: &str) -> String {
     match i {
-        _ if i < MANUAL => record.memo.clone(),
+        _ if i < MANUAL => memo.to_string(),
         _ if i < MANUAL + QUICK => format!("クイックセーブ{:02}番", number(i)),
         _ => format!("オートセーブ{:02}番", number(i)),
     }
@@ -438,7 +425,13 @@ pub(crate) fn draw(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>, text: Opti
                 }
                 let Some(record) = record else { continue };
                 if let Some(t) = &record.thumb {
-                    draw_thumb(canvas, t, a.left + ROW_THUMB.0, a.top + ROW_THUMB.1);
+                    draw_thumb(
+                        canvas,
+                        t,
+                        a.left + ROW_THUMB.0,
+                        a.top + ROW_THUMB.1,
+                        THUMB.0,
+                    );
                 }
                 let (date, time) = stamp(record.saved_at);
                 let at = (a.left + DATE_AT.0, a.top + DATE_AT.1);
@@ -453,7 +446,7 @@ pub(crate) fn draw(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>, text: Opti
                     true => ORANGE,
                     false => WHITE,
                 };
-                let lines = memo_lines(&memo_text(i, record));
+                let lines = memo_lines(&memo_text(i, &record.memo));
                 let top = a.top + my + mh as i32 - MEMO_SIZE as i32 * lines.len() as i32;
                 for (k, line) in lines.iter().enumerate() {
                     let y = top + MEMO_SIZE as i32 * k as i32 + MEMO_BASELINE;
@@ -474,7 +467,7 @@ pub(crate) fn draw(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>, text: Opti
                 cell(canvas, sheet, (x, art * h + filled, w, h), a.left, a.top);
                 if let Some(record) = record {
                     if let Some(t) = &record.thumb {
-                        draw_thumb(canvas, t, BOX_THUMB[k].0, BOX_THUMB[k].1);
+                        draw_thumb(canvas, t, BOX_THUMB[k].0, BOX_THUMB[k].1, THUMB.0);
                     }
                     let (date, time) = stamp(record.saved_at);
                     let at = (g.box_date_x[k], BOX_DATE_Y);

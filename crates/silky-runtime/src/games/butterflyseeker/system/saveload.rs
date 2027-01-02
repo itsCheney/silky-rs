@@ -12,6 +12,7 @@ use crate::games::apeiria::system::saveload::{
     self as family, entry, ids, max_top, number, stamp, Record, Records, View, MANUAL, QUICK,
 };
 use crate::games::apeiria::system::{button_row, cell, letters, menu_ids};
+use crate::save::draw_thumb;
 use crate::text::TextRenderer;
 use crate::ui::{Button, State, Ui};
 
@@ -111,6 +112,12 @@ pub fn top_at(v: View, y: i32) -> usize {
     ((y - THUMB_TOP - h / 2).max(0) / STEP).min(max_top(v.grid, v.saving) as i32) as usize
 }
 
+fn draw_record(canvas: &mut Canvas, record: &Record, x: i32, y: i32) {
+    if let Some(t) = &record.thumb {
+        draw_thumb(canvas, t, x, y, THUMB.0);
+    }
+}
+
 fn figures(canvas: &mut Canvas, sheet: &Arc<Image>, text: &str, (x, y): (i32, i32)) {
     let (w, h) = SMALL;
     for (k, c) in text.chars().enumerate() {
@@ -121,16 +128,6 @@ fn figures(canvas: &mut Canvas, sheet: &Arc<Image>, text: &str, (x, y): (i32, i3
         };
         let x = x + w as i32 * k as i32;
         cell(canvas, sheet, (src, SMALL_ZERO.1, w, h), x, y);
-    }
-}
-
-fn draw_thumb(canvas: &mut Canvas, record: &Record, x: i32, y: i32) {
-    let Some(t) = &record.thumb else { return };
-    if t.width == THUMB.0 {
-        canvas.draw(t, x, y, false);
-    } else {
-        let scale = THUMB.0 as f32 / t.width.max(1) as f32;
-        canvas.draw_scaled(t, x as f32, y as f32, scale);
     }
 }
 
@@ -196,7 +193,7 @@ pub(crate) fn draw(
                     let at = |(dx, dy): (i32, i32)| (x + dx, y + dy);
                     figures(canvas, sheet, &date, at(BOX_DATE));
                     figures(canvas, sheet, &time, at(BOX_TIME));
-                    draw_thumb(canvas, record, x + BOX_THUMB.0, y + BOX_THUMB.1);
+                    draw_record(canvas, record, x + BOX_THUMB.0, y + BOX_THUMB.1);
                 }
                 if k == 1 && (v.saving || v.delete_mode) {
                     canvas.fill(x, y, w, h, SHADE);
@@ -267,13 +264,13 @@ fn row(
     let (mx, my, mw, mh) = MEMO;
     canvas.fill(x + mx, y + my, mw, mh, BLACK);
     if let Some(tr) = text {
-        let line = family::memo_text(i, record);
+        let line = family::memo_text(i, &record.memo);
         let at = (x + mx + d.look.memo_at.0, y + my + d.look.memo_at.1);
         let colour = if newest { ORANGE } else { WHITE };
         let at = (at.0 as f32, at.1 as f32);
         letters(tr, canvas, &line, at, MEMO_SIZE, colour);
     }
-    draw_thumb(canvas, record, x + ROW_THUMB.0, y + ROW_THUMB.1);
+    draw_record(canvas, record, x + ROW_THUMB.0, y + ROW_THUMB.1);
     if d.view.delete_mode && i >= MANUAL + QUICK {
         canvas.fill(x, y, w, h, SHADE);
     }

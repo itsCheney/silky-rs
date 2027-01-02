@@ -5,10 +5,12 @@
 //! 128 x 72).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use silky_format::akb::Image;
 
+use crate::canvas::Canvas;
 use crate::{Error, Result, SaveState};
 
 /// Bumped when the layout changes in a way older files cannot be read.
@@ -211,6 +213,13 @@ impl Saves {
         Ok(file)
     }
 
+    /// A save with its picture, as the save screens list it; `None` for an
+    /// empty slot or a file that does not read.
+    pub fn entry(&self, slot: &str) -> Option<(SaveFile, Option<Arc<Image>>)> {
+        let file = self.read(slot).ok()?;
+        Some((file, self.thumb(slot).map(Arc::new)))
+    }
+
     /// Slots with a save, newest first.
     pub fn list(&self) -> Vec<String> {
         let Ok(entries) = std::fs::read_dir(&self.dir) else {
@@ -321,6 +330,17 @@ impl Saves {
             .find(|s| !used.contains(s))
             .or_else(|| used.last().cloned())
             .unwrap_or_else(|| "auto01".into())
+    }
+}
+
+/// Draws a save's picture `width` wide, scaled if it was saved in another
+/// size.
+pub(crate) fn draw_thumb(canvas: &mut Canvas, thumb: &Arc<Image>, x: i32, y: i32, width: u32) {
+    if thumb.width == width {
+        canvas.draw(thumb, x, y, false);
+    } else {
+        let scale = width as f32 / thumb.width.max(1) as f32;
+        canvas.draw_scaled(thumb, x as f32, y as f32, scale);
     }
 }
 

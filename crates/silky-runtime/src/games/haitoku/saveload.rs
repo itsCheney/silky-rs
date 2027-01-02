@@ -108,7 +108,7 @@ impl SaveLoad {
             let mut comment = String::new();
             let mut thumb = None;
             if let Some(store) = saves {
-                if let Ok(file) = store.read(&slot) {
+                if let Some((file, picture)) = store.entry(&slot) {
                     occupied = true;
                     label = crate::screens::format_time(file.saved_at);
                     if !file.comment.is_empty() {
@@ -116,7 +116,7 @@ impl SaveLoad {
                     } else if let Some(t) = &file.text {
                         comment = t.clone();
                     }
-                    thumb = store.thumb(&slot).map(Arc::new);
+                    thumb = picture;
                 }
             }
             self.cards.push(SlotCard {

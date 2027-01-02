@@ -477,10 +477,10 @@ impl SaveLoad {
             .into_iter()
             .filter_map(|slot| {
                 let (kind, number) = Kind::of(&slot)?;
-                let file = saves.read(&slot).ok()?;
+                let (file, thumb) = saves.entry(&slot)?;
                 Some(SlotRow {
                     newest: newest.as_deref() == Some(slot.as_str()),
-                    thumb: saves.thumb(&slot).map(Arc::new),
+                    thumb,
                     kind,
                     number,
                     saved_at: file.saved_at,
