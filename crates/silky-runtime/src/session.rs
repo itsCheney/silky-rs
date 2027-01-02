@@ -490,7 +490,7 @@ impl Session {
         // with the bar and the window as they show.
         // The family's saves made from the game show all of the screen; those
         // made after another page only the picture.
-        let family = self.ap_system.is_some() && !self.layout.is_kimaten1();
+        let family = self.ap_system.is_some();
         let canvas = if self.k1_selection_up() || (family && self.play.screen.is_none()) {
             // Without the pointer's button, so no tooltip is in the picture.
             let hover = self.ui.hover.take();
@@ -502,7 +502,8 @@ impl Session {
             self.renderer
                 .render_scene(&self.rt.scene, &mut self.rt.assets, window)?
         };
-        let canvas = canvas.rasterize();
+        // At output size, where the message's text is.
+        let canvas = canvas.rasterize().present();
         let size = match (&self.douk_system, &self.ap_system) {
             (Some(_), _) => crate::games::doukyuusei::system::THUMB,
             (_, Some(s)) => s.tables.thumb(),

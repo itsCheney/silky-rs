@@ -185,7 +185,7 @@ pub(crate) fn draw(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>, text: Opti
                     small(canvas, sheet, &time, BOX_TIME_X[k], BOX_STAMP_Y);
                     thumb(canvas, record, BOX_THUMB[k]);
                 }
-                if k == 1 && (v.saving || v.delete_mode) {
+                if k == 1 && v.delete_mode {
                     canvas.fill(x, y, w, h, SHADE);
                 }
             }

@@ -32,8 +32,10 @@ const THUMB_X: i32 = 1082;
 const THUMB_LOW: i32 = 565;
 const THUMB_ROOM: i32 = 497;
 /// The messages: left, the first row's first baseline, line pitch and size.
-const TEXT: (i32, i32) = (136, 70);
-const LINE: i32 = 36;
+/// A speaker's name sits a little higher than a line of the message would.
+const TEXT: (i32, i32) = (136, 63);
+const LINE: i32 = 37;
+const NAME_RAISE: i32 = 8;
 /// The message window's letters: their size and the cell of a full-width
 /// one.
 const TEXT_SIZE: f32 = 24.0;
@@ -160,7 +162,12 @@ pub(crate) fn draw(canvas: &mut Canvas, d: &Draw, sheet: &Arc<Image>, text: Opti
             let name = e.speaker_name.iter().cloned();
             let lines = name.chain(tr.wrap(&e.text, TEXT_SIZE, TEXT_WIDTH));
             for (n, line) in lines.take(4).enumerate() {
-                let (x, y) = (TEXT.0 as f32, (TEXT.1 + PITCH * k + LINE * n as i32) as f32);
+                let raise = match n == 0 && e.speaker_name.is_some() {
+                    true => NAME_RAISE,
+                    false => 0,
+                };
+                let y = TEXT.1 + PITCH * k + LINE * n as i32 - raise;
+                let (x, y) = (TEXT.0 as f32, y as f32);
                 tr.draw_outlined(canvas, &line, x, y, TEXT_SIZE, colour, [0, 0, 0, 255]);
             }
         });

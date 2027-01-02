@@ -618,8 +618,9 @@ pub struct Dialog {
     pub fresh: bool,
     /// "Do not ask again" ticked.
     pub dont_ask: bool,
-    /// 同級生 Remake: the element that was clicked to open the dialog; it
-    /// stays drawn pressed, with its hint, under the dialog.
+    /// 同級生 Remake and きまぐれテンプテーション: the element that was
+    /// clicked to open the dialog; it stays drawn pressed, with its hint,
+    /// under the dialog.
     pub opener: Option<Button>,
     /// 同級生 Remake: the save dialog takes a comment.
     pub commenting: bool,
