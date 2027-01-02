@@ -53,7 +53,35 @@ const EMOTE_CG: i32 = 48;
 /// The staff roll.
 const STAFF: i32 = 990;
 
+/// The call that put a selection screen up. A save made on the screen keeps
+/// it, and loading makes the call again.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Selection {
+    command: i32,
+    sub: i32,
+    args: Vec<Value>,
+    /// The options of the script's list, which the call uses up.
+    labels: Vec<String>,
+    numbers: Vec<i32>,
+}
+
 impl Runtime {
+    /// Makes the call of a saved selection screen again.
+    pub(crate) fn k1_reopen(&mut self, vm: &mut Vm, call: &Selection) -> crate::Result<()> {
+        vm.option_labels = call.labels.clone();
+        self.play.option_numbers = call.numbers.clone();
+        self.play.option_count = call.numbers.len();
+        match self.kimaten1_game(vm, call.command, call.sub, &call.args) {
+            Some(flow) => {
+                flow.map_err(|e| crate::Error::Invalid(e.to_string()))?;
+                Ok(())
+            }
+            None => Err(crate::Error::Invalid(
+                "a save holds an unknown selection screen".into(),
+            )),
+        }
+    }
+
     /// The screen of the extras mode `mode`, from the bytes of the script.
     fn k1_omake(&mut self, mode: usize, vm: &Vm) -> Option<Screen> {
         let names = Omake::area_files();
@@ -122,6 +150,20 @@ impl Runtime {
             if skipped {
                 return self.k1_done();
             }
+        }
+        if matches!(command, AREA | ACTION | OPTIONS | ITEM | MAP) {
+            let list = command == OPTIONS;
+            self.play.k1_selection = Some(Selection {
+                command,
+                sub,
+                args: args.to_vec(),
+                labels: if list { vm.option_labels.clone() } else { Vec::new() },
+                numbers: if list {
+                    self.play.option_numbers.clone()
+                } else {
+                    Vec::new()
+                },
+            });
         }
         match command {
             // The title menu; its argument 1 opens the extras page (back

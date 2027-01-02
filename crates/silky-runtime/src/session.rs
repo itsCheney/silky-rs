@@ -439,6 +439,7 @@ impl Session {
         };
         // At a selection or an action menu, the save holds the message
         // before it (loading it shows that message, then the menu again).
+        // A selection screen of きまぐれテンプテーション is saved as it waits.
         let mut state = match self.state {
             State::Text => self.rt.save_state(&self.vm),
             // The walking map: the VM waits in the panel call, which is
@@ -452,6 +453,11 @@ impl Session {
             {
                 self.rt.save_state(&self.vm)
             }
+            State::Choice if self.k1_selection_up() => {
+                let mut state = self.rt.save_state(&self.vm);
+                state.k1_selection = self.rt.play.k1_selection.clone();
+                state
+            }
             State::Choice => match self.log.last() {
                 Some(e) => e.state.clone(),
                 None => return Ok(()),
@@ -460,7 +466,7 @@ impl Session {
         };
         // What the screens of きまぐれテンプテーション have noted since that
         // message (what was looked at) goes with the save.
-        if self.state == State::Choice {
+        if self.state == State::Choice && state.k1_selection.is_none() {
             for &(i, v) in &self.play.k1_screen_bytes {
                 state.vm.set_var_b(i, v);
             }
@@ -560,6 +566,7 @@ impl Session {
     pub(crate) fn restore(&mut self, state: SaveState) -> Result<()> {
         let kept = state.clone();
         let kept_at_panel = state.at_panel;
+        let selection = state.k1_selection.clone();
         // The screen as it was drawn, for a load's fade to start from.
         let before = self.base.take();
         self.rt.load_state(&mut self.vm, state)?;
@@ -593,6 +600,10 @@ impl Session {
             self.ui.waiting = false;
             self.state = State::Choice;
             self.town_pointer_down = false;
+        }
+        if let Some(call) = selection {
+            self.rt.k1_reopen(&mut self.vm, &call)?;
+            self.show_k1();
         }
         // A load that fades its scene back in (なないろリンカネーション) runs
         // those fades first; the message shows when they are done.

@@ -116,6 +116,10 @@ pub struct SaveState {
     /// put together. Older saves lack it.
     #[serde(default)]
     pub cg: Option<crate::games::apeiria::omake::CgPicture>,
+    /// きまぐれテンプテーション: saved on a selection screen, which `vm` waits
+    /// in.
+    #[serde(default)]
+    pub k1_selection: Option<crate::games::kimaten1::commands::Selection>,
 }
 
 #[derive(Debug, Clone)]
@@ -284,6 +288,8 @@ pub struct Runtime {
 #[derive(Default)]
 pub struct Play {
     pub(crate) text_table: Option<(String, MapFile)>,
+    /// きまぐれテンプテーション: the call of the selection screen opened last.
+    pub(crate) k1_selection: Option<crate::games::kimaten1::commands::Selection>,
     /// 同級生 Remake: the name a script gave its text table (`Game.24`, sub
     /// 2), without language and extension; kept until the next one.
     pub(crate) table_stem: Option<String>,
@@ -806,6 +812,7 @@ impl Runtime {
             at_panel: matches!(self.play.panel, Some(crate::games::doukyuusei::Panel::Town)),
             reasoning: self.play.shinsou_reasoning.clone(),
             cg: Some(self.play.cg_track.picture().clone()),
+            k1_selection: None,
         }
     }
 
