@@ -5326,8 +5326,13 @@ impl Session {
             self.frame = None;
             return Ok(true);
         }
+        // The sparkles never stop.
+        if self.ui.title.is_some() && self.layout.is_kimaten2() {
+            self.frame = None;
+            return Ok(true);
+        }
         if self.ui.title.is_some()
-            && (self.layout.is_kimaten2() || self.layout.is_fuyukuru())
+            && self.layout.is_fuyukuru()
             && before < self.ui.title_shown + crate::ui::TITLE_JUMP_MS
         {
             self.frame = None;
@@ -5516,6 +5521,15 @@ impl Session {
                 )?;
             }
             self.nanairo_draw_panel(&mut frame);
+            if self.ui.title.is_some() && self.layout.is_kimaten2() {
+                let opened = self.ui.clock.saturating_sub(self.ui.title_opened);
+                crate::games::kimaten1::title::draw_prism(
+                    &mut frame,
+                    &mut self.rt.assets,
+                    self.ui.title_opened,
+                    opened,
+                )?;
+            }
             // The game's own pointer is above everything.
             self.sync_cursor();
             if self.rt.play.cursor.shown() {

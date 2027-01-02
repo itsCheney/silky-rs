@@ -305,7 +305,14 @@ mod prism {
 /// opened again or the clock goes back.
 static PRISM: Mutex<Option<(u64, prism::Prism)>> = Mutex::new(None);
 
-fn draw_prism(canvas: &mut Canvas, assets: &mut Assets, opened_at: u64, opened: u64) -> Result<()> {
+/// きまぐれテンプテーション2 has the same sparkles on its title
+/// (`prism.akb`), above the screens opened from it.
+pub(crate) fn draw_prism(
+    canvas: &mut Canvas,
+    assets: &mut Assets,
+    opened_at: u64,
+    opened: u64,
+) -> Result<()> {
     let sheet = assets.image("Prism.akb")?;
     let want = opened * 60 / 1000 + 1;
     let mut guard = PRISM.lock().unwrap();
@@ -325,7 +332,8 @@ fn draw_prism(canvas: &mut Canvas, assets: &mut Assets, opened_at: u64, opened: 
             (0, 0, 64, 64),
             [[x, y], [x + size, y], [x, y + size]],
             [255, 255, 255, s.alpha()],
-            false,
+            // Added to what is under it.
+            true,
         );
     }
     Ok(())
