@@ -79,6 +79,7 @@ impl Session {
         if let Some(k) = &mut self.ui.shinsou {
             k.clicked = Some(entry);
         }
+        self.shinsou_ok();
         if entry != EXTRAS && entry != BACK {
             return false;
         }
@@ -92,6 +93,7 @@ impl Session {
         if !self.shinsou_title_up() || !self.ui.shinsou.as_ref().is_some_and(Title::extras) {
             return false;
         }
+        self.shinsou_cancel_sound();
         self.shinsou_toggle(false);
         true
     }
@@ -219,6 +221,19 @@ impl Session {
         let flags = self.shinsou_flags();
         let defaults = Settings::for_title(self.rt.assets.game().title);
         let old = self.rt.system.settings.clone();
+        // Only the buttons of the strip sound, not the tab of the page
+        // that is up.
+        let sound_page = matches!(
+            &self.play.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s))))
+                if s.page == crate::games::shinsounoise::config::Page::Sound
+        );
+        {
+            use crate::games::shinsounoise::config::ids;
+            if id >= ids::SYSTEM && !(sound_page && id == ids::SOUND_TAB) {
+                self.shinsou_ok();
+            }
+        }
         let action = {
             let Self {
                 play: InPlay { screen, .. },
@@ -334,8 +349,7 @@ impl Session {
 impl Session {
     /// An option was picked.
     pub(crate) fn shinsou_choice_sound(&mut self) {
-        // A game folder without its sounds stays silent.
-        let _ = self.rt.play_sound("ses_001.ogg");
+        self.shinsou_ok();
     }
 
     /// A page bar of the selection.
@@ -533,6 +547,10 @@ impl Session {
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Backlog(_)))) => {
                 self.shinsou_log_cancel();
+            }
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(_)))) => {
+                self.shinsou_cancel_sound();
+                self.close_screen();
             }
             _ => self.close_screen(),
         }

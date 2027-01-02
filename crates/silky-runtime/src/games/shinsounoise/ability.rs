@@ -181,10 +181,18 @@ impl Session {
     }
 
     pub(crate) fn press_shinsou_ability(&mut self, id: i32) -> crate::Result<()> {
-        let close = match &mut self.play.screen {
-            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(a)))) => a.press(id),
+        let (close, turned) = match &mut self.play.screen {
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Ability(a)))) => {
+                let before = (a.tab, a.subpage);
+                let close = a.press(id);
+                (close, before != (a.tab, a.subpage))
+            }
             _ => return Ok(()),
         };
+        // Closing is silent.
+        if turned {
+            self.shinsou_ok();
+        }
         if close {
             return self.close_shinsou_ability();
         }

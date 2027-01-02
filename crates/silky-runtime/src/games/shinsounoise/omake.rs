@@ -257,6 +257,9 @@ struct CgView {
     group: usize,
     page: usize,
     single: Option<usize>,
+    /// The picture the one shown fades in over (group, entry) and since
+    /// when.
+    fade: Option<(usize, usize, u64)>,
 }
 
 #[derive(Default)]
@@ -427,26 +430,129 @@ impl Omake {
         self.mu.cursor = (self.mu.cursor as i32 + delta).rem_euclid(n) as usize;
     }
 
-    /// Moves to the next or previous seen variation of the group in the
-    /// full-size viewer (stays on the current one when none else is seen).
-    fn step_single(vm: &Vm, view: &mut CgView, forward: bool) {
-        let g = &CG_GROUPS[view.group];
-        let len = g.entries.len();
-        if len <= 1 {
-            return;
-        }
-        let mut k = view.single.unwrap_or(0);
-        for _ in 0..len {
-            k = if forward {
-                (k + 1) % len
-            } else {
-                (k + len - 1) % len
+    /// The sound a press on `id` makes: `Some(true)` the cancel sound,
+    /// `Some(false)` the other, `None` for a silent press.
+    fn press_sound(&self, vm: &Vm, id: i32) -> Option<bool> {
+        let ok = |sounds: bool| sounds.then_some(false);
+        if let Some(cc) = &self.cc {
+            return match id {
+                0..=6 => ok(true),
+                256 => ok(cc.playing.is_some()),
+                512 | 768 => Some(true),
+                _ => None,
             };
-            if cg_seen(vm, g.entries[k].index) {
-                view.single = Some(k);
-                return;
+        }
+        if (3840..=3843).contains(&id) {
+            return ok(tab_switchable(vm, self.mode, (id - 3840) as usize));
+        }
+        let page = usize::try_from(id - 512).ok();
+        match self.mode {
+            0 => match &self.cg.view {
+                Some(view) if view.single.is_some() => None,
+                Some(view) => {
+                    let g = &CG_GROUPS[view.group];
+                    let pages = view_pages(g);
+                    match id {
+                        BACK_ID => ok(true),
+                        0..=14 => ok(g
+                            .entries
+                            .get(view.page * 15 + id as usize)
+                            .is_some_and(|e| cg_seen(vm, e.index))),
+                        256 => ok(view.page > 0),
+                        257 => ok(view.page + 1 < pages),
+                        _ => ok(page.is_some_and(|p| p < pages && p != view.page)),
+                    }
+                }
+                None => match id {
+                    0..=11 => ok(CG_GROUPS
+                        .get(self.cg.page * 12 + id as usize)
+                        .is_some_and(|g| group_stats(vm, g).2.is_some())),
+                    256 => ok(self.cg.page > 0),
+                    257 => ok(self.cg.page < Omake::cg_max_page()),
+                    // The grid's back button is silent.
+                    BACK_ID => None,
+                    _ => ok(page.is_some_and(|p| p <= Omake::cg_max_page() && p != self.cg.page)),
+                },
+            },
+            1 => match id {
+                BACK_ID => ok(true),
+                0..=3 => ok(self.scene_cell_unlocked(vm, id as usize)),
+                256 => ok(self.sc.page > 0),
+                257 => ok(self.sc.page < 2),
+                _ => ok(page.is_some_and(|p| p < 3 && p != self.sc.page)),
+            },
+            2 => {
+                match id {
+                    0..=3 | MUSIC_BACK_ID => ok(true),
+                    256 => ok(self.mu.playing == Some(self.mu.cursor)
+                        || track_unlocked(vm, self.mu.cursor)),
+                    _ => None,
+                }
+            }
+            _ => match id {
+                0..=7 => ok(ending_unlocked(vm, id as usize)),
+                256 => ok((0..8).all(|e| ending_unlocked(vm, e))),
+                _ => None,
+            },
+        }
+    }
+
+    /// The full-size viewer goes on to the next (or previous) seen picture,
+    /// through the groups; past the last one it closes, leaving the grid of
+    /// the picture that was up.
+    fn step_single(&mut self, vm: &Vm, forward: bool, clock: u64) {
+        let Some(view) = &mut self.cg.view else {
+            return;
+        };
+        let Some(k) = view.single else {
+            return;
+        };
+        match next_seen(vm, view.group, k, forward) {
+            Some((group, entry)) => {
+                view.fade = Some((view.group, k, clock));
+                view.group = group;
+                view.single = Some(entry);
+            }
+            None => self.close_viewer_or_grid(),
+        }
+    }
+
+    /// Leaves the full-size viewer for the grid of the picture shown, or
+    /// that grid for the page of groups it is on.
+    fn close_viewer_or_grid(&mut self) {
+        let Some(view) = &mut self.cg.view else {
+            return;
+        };
+        view.fade = None;
+        match view.single.take() {
+            Some(k) => view.page = k / 15,
+            None => {
+                self.cg.page = view.group / 12;
+                self.cg.view = None;
             }
         }
+    }
+}
+
+/// How long a picture of the viewer takes to fade in over the one before.
+const CG_FADE_MS: u64 = 200;
+
+/// The seen picture after (or before) entry `k` of `group`, going on into
+/// the following (or earlier) groups.
+fn next_seen(vm: &Vm, group: usize, k: usize, forward: bool) -> Option<(usize, usize)> {
+    let seen = |(g, k): &(usize, usize)| cg_seen(vm, CG_GROUPS[*g].entries[*k].index);
+    let entries = |g: usize| (0..CG_GROUPS[g].entries.len()).map(move |k| (g, k));
+    if forward {
+        (group..CG_GROUPS.len())
+            .flat_map(entries)
+            .filter(|&at| at > (group, k))
+            .find(seen)
+    } else {
+        (0..=group)
+            .rev()
+            .flat_map(|g| entries(g).rev())
+            .filter(|&at| at < (group, k))
+            .find(seen)
     }
 }
 
@@ -530,6 +636,15 @@ impl Session {
     /// A click on the extras screens. `id` is an area id from the mode's
     /// `.AREA` file, a CCGView cell/page id, or `SINGLE_ID`.
     pub(crate) fn press_shinsou_omake(&mut self, id: i32, x: i32, _y: i32) -> Result<()> {
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
+            &self.play.screen
+        {
+            match s.press_sound(&self.vm, id) {
+                Some(true) => self.shinsou_cancel_sound(),
+                Some(false) => self.shinsou_ok(),
+                None => {}
+            }
+        }
         let cc_open = matches!(&self.play.screen, Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) if s.cc.is_some());
         if cc_open {
             return self.press_shinsou_cc(id, x);
@@ -547,18 +662,26 @@ impl Session {
             return self.switch_shinsou_tab(tab);
         }
         let back_id = if s.mode == 2 { MUSIC_BACK_ID } else { BACK_ID };
-        if id == back_id {
+        // The back button of the grid of variations returns to the groups.
+        if id == back_id && !(s.mode == 0 && s.cg.view.is_some()) {
             return self.finish_shinsou_omake(-1);
         }
         match s.mode {
             0 => {
+                if s.cg.view.as_ref().is_some_and(|v| v.single.is_some()) {
+                    // A click goes on to the next seen picture.
+                    s.step_single(vm, true, self.ui.clock);
+                    self.ui.hover = None;
+                    self.frame = None;
+                    return Ok(());
+                }
+                if id == BACK_ID && s.cg.view.is_some() {
+                    s.close_viewer_or_grid();
+                    self.ui.hover = None;
+                    self.frame = None;
+                    return Ok(());
+                }
                 if let Some(view) = &mut s.cg.view {
-                    if view.single.is_some() {
-                        // Left click shows the next seen variation.
-                        Omake::step_single(vm, view, true);
-                        self.frame = None;
-                        return Ok(());
-                    }
                     let group = view.group;
                     let pages = view_pages(&CG_GROUPS[group]);
                     match id {
@@ -595,6 +718,7 @@ impl Session {
                                     group: gi,
                                     page: 0,
                                     single: None,
+                                    fade: None,
                                 });
                             }
                         }
@@ -772,60 +896,37 @@ impl Session {
     }
 
     /// Right click or Escape: in Cast Comment stops a playing voice, then
-    /// closes Cast Comment; in CG mode leaves the full-size viewer, then
-    /// CCGView, then the extras menu (which answers -1 back to the title).
+    /// closes Cast Comment; in the music room stops a playing track first;
+    /// in CG mode leaves the full-size viewer, then CCGView; then the extras
+    /// menu (which answers -1 back to the title).
     pub(crate) fn cancel_shinsou_omake(&mut self) -> Result<bool> {
-        let mut back_to_title = true;
-        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
+        let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
             &mut self.play.screen
-        {
-            if let Some(cc) = &s.cc {
-                back_to_title = false;
-                let playing = cc.playing.is_some();
-                if !playing {
-                    let mut close = false;
-                    if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                        &mut self.play.screen
-                    {
-                        close = s.cc.take().is_some();
-                    }
-                    if close {
-                        self.ui.hover = None;
-                    }
-                } else {
-                    self.rt.stop_sound_voice();
-                    if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-                        &mut self.play.screen
-                    {
-                        if let Some(cc) = &mut s.cc {
-                            cc.playing = None;
-                        }
-                    }
-                }
-                self.frame = None;
-                return Ok(true);
+        else {
+            return Ok(true);
+        };
+        if let Some(cc) = &mut s.cc {
+            // Stopping the voice is silent, closing is not.
+            if cc.playing.take().is_some() {
+                self.rt.stop_sound_voice();
+            } else {
+                s.cc = None;
+                self.ui.hover = None;
+                self.shinsou_cancel_sound();
             }
-        }
-        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
-            &mut self.play.screen
-        {
-            if s.mode == 0 {
-                if let Some(view) = &mut s.cg.view {
-                    if view.single.take().is_some() {
-                        back_to_title = false;
-                    } else {
-                        s.cg.view = None;
-                        back_to_title = false;
-                    }
-                }
-            }
-        }
-        if back_to_title {
-            self.finish_shinsou_omake(-1)?;
-        } else {
+        } else if s.mode == 2 && s.mu.playing.take().is_some() {
+            self.rt.stop_music();
+            resume_omake_bgm(self);
+        } else if s.mode == 0 && s.cg.view.is_some() {
+            // The viewer and the grid of variations close without a sound.
+            s.close_viewer_or_grid();
             self.ui.hover = None;
-            self.frame = None;
+        } else {
+            self.shinsou_cancel_sound();
+            self.finish_shinsou_omake(-1)?;
+            return Ok(true);
         }
+        self.frame = None;
         Ok(true)
     }
 
@@ -841,10 +942,10 @@ impl Session {
         {
             match s.mode {
                 0 => {
-                    if let Some(view) = &mut s.cg.view {
-                        if view.single.is_some() {
-                            Omake::step_single(vm, view, !up);
-                        } else {
+                    if s.cg.view.as_ref().is_some_and(|v| v.single.is_some()) {
+                        s.step_single(vm, !up, self.ui.clock);
+                    } else if let Some(view) = &mut s.cg.view {
+                        {
                             let pages = view_pages(&CG_GROUPS[view.group]);
                             if up {
                                 view.page = view.page.saturating_sub(1);
@@ -936,6 +1037,20 @@ impl Session {
                 self.frame = None;
             }
             return;
+        }
+        // A picture of the viewer still fading in.
+        let clock = self.ui.clock;
+        if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(s)))) =
+            &mut self.play.screen
+        {
+            if let Some(view) = &mut s.cg.view {
+                if let Some((.., since)) = view.fade {
+                    redraw = true;
+                    if clock.saturating_sub(since) >= CG_FADE_MS {
+                        view.fade = None;
+                    }
+                }
+            }
         }
         if mode == 2 {
             let track_ended = self.rt.audio.enabled()
@@ -1247,6 +1362,30 @@ fn draw_cc(
     Ok(())
 }
 
+/// Entry `k` of a CG group at full size.
+fn draw_picture(
+    canvas: &mut Canvas,
+    assets: &mut Assets,
+    group: usize,
+    k: usize,
+) -> crate::Result<()> {
+    canvas.fill(0, 0, 1280, 720, [0, 0, 0, 255]);
+    let Some(e) = CG_GROUPS[group].entries.get(k) else {
+        return Ok(());
+    };
+    if let Some((first, rest)) = e.layers.split_first() {
+        let base = assets.image(first)?;
+        canvas.draw(&base, 0, 0, false);
+        for l in rest {
+            if let Ok(img) = assets.image(l) {
+                // Event difference layers sit on pure green.
+                canvas.draw(&img, 0, 0, true);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn draw_cg(
     canvas: &mut Canvas,
     assets: &mut Assets,
@@ -1255,20 +1394,14 @@ fn draw_cg(
     ui: &Ui,
 ) -> crate::Result<()> {
     if let Some(view) = &s.cg.view {
-        if view.single.is_some() {
-            canvas.fill(0, 0, 1280, 720, [0, 0, 0, 255]);
-            let g = &CG_GROUPS[view.group];
-            if let Some(k) = view.single.filter(|&k| k < g.entries.len()) {
-                let e = &g.entries[k];
-                if let Some((first, rest)) = e.layers.split_first() {
-                    let base = assets.image(first)?;
-                    canvas.draw(&base, 0, 0, false);
-                    for l in rest {
-                        if let Ok(img) = assets.image(l) {
-                            // Event difference layers sit on pure green.
-                            canvas.draw(&img, 0, 0, true);
-                        }
-                    }
+        if let Some(k) = view.single {
+            draw_picture(canvas, assets, view.group, k)?;
+            if let Some((group, from, since)) = view.fade {
+                let t = ui.clock.saturating_sub(since) as f32 / CG_FADE_MS as f32;
+                if t < 1.0 {
+                    let mut old = canvas.clone();
+                    draw_picture(&mut old, assets, group, from)?;
+                    *canvas = Canvas::blend(&old, canvas, t, None);
                 }
             }
             return Ok(());
@@ -1730,6 +1863,102 @@ mod tests {
         let (prev_x, first_x) = view_page_bar_x(3);
         assert_eq!(prev_x, (1076 - 174) / 2);
         assert_eq!(first_x, prev_x + 108);
+    }
+
+    fn see(vm: &mut Vm, group: usize, k: usize) {
+        let index = CG_GROUPS[group].entries[k].index;
+        let at = CG_SEEN_BYTE as usize + index as usize / 8;
+        vm.set_var_b(at, vm.var_b(at) | 1 << (index % 8));
+    }
+
+    fn viewer(group: usize, k: usize) -> Omake {
+        let mut o = Omake::new(0, 0);
+        o.cg.view = Some(CgView {
+            group,
+            page: 0,
+            single: Some(k),
+            fade: None,
+        });
+        o
+    }
+
+    fn shown(o: &Omake) -> Option<(usize, Option<usize>)> {
+        o.cg.view.as_ref().map(|v| (v.group, v.single))
+    }
+
+    #[test]
+    fn viewer_goes_on_through_the_groups_and_back_to_the_grid() {
+        let mut vm = Vm::new(silky_format::mes::Profile::default());
+        see(&mut vm, 0, 0);
+        see(&mut vm, 0, 16);
+        see(&mut vm, 13, 0);
+        let mut o = viewer(0, 0);
+        o.step_single(&vm, true, 5);
+        assert_eq!(shown(&o), Some((0, Some(16))));
+        assert_eq!(o.cg.view.as_ref().unwrap().fade, Some((0, 0, 5)));
+        o.step_single(&vm, true, 6);
+        assert_eq!(shown(&o), Some((13, Some(0))));
+        o.step_single(&vm, false, 7);
+        assert_eq!(shown(&o), Some((0, Some(16))));
+        // Past the last: the grid of the picture shown, on its page.
+        let mut o = viewer(13, 0);
+        o.step_single(&vm, true, 8);
+        assert_eq!(shown(&o), Some((13, None)));
+        o.close_viewer_or_grid();
+        assert!(o.cg.view.is_none());
+        assert_eq!(o.cg.page, 1);
+        // Before the first, the same.
+        let mut o = viewer(0, 0);
+        o.step_single(&vm, false, 9);
+        assert_eq!(shown(&o), Some((0, None)));
+        let mut o = viewer(0, 16);
+        o.close_viewer_or_grid();
+        assert_eq!(o.cg.view.as_ref().unwrap().page, 1);
+    }
+
+    #[test]
+    fn silent_and_sounding_presses_of_the_extras() {
+        let mut vm = Vm::new(silky_format::mes::Profile::default());
+        see(&mut vm, 0, 0);
+        let mut o = Omake::new(0, 0);
+        assert_eq!(o.press_sound(&vm, 0), Some(false));
+        assert_eq!(o.press_sound(&vm, 1), None);
+        assert_eq!(o.press_sound(&vm, 256), None);
+        assert_eq!(o.press_sound(&vm, 257), Some(false));
+        assert_eq!(o.press_sound(&vm, 512), None);
+        assert_eq!(o.press_sound(&vm, BACK_ID), None);
+        o.mode = 1;
+        assert_eq!(o.press_sound(&vm, BACK_ID), Some(false));
+        o.mode = 2;
+        assert_eq!(o.press_sound(&vm, 0), Some(false));
+        assert_eq!(o.press_sound(&vm, 256), None);
+        o.cc = Some(CcState::default());
+        assert_eq!(o.press_sound(&vm, 256), None);
+        assert_eq!(o.press_sound(&vm, 768), Some(true));
+    }
+
+    /// The music room's right click stops the track before it leaves.
+    /// Needs `SILKY_SHINSOU`.
+    #[test]
+    fn right_click_stops_a_track_first() {
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = silky_format::game::Game::open(&folder).unwrap();
+        let mut s = Session::new(game, crate::Config::default(), None, "start.mes").unwrap();
+        s.open_shinsou_omake(2);
+        let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(o)))) =
+            &mut s.play.screen
+        else {
+            panic!("no extras");
+        };
+        o.mu.playing = Some(0);
+        s.cancel_shinsou_omake().unwrap();
+        assert!(matches!(
+            &s.play.screen,
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Omake(o))))
+                if o.mu.playing.is_none()
+        ));
     }
 
     fn save_shot(dir: &std::path::Path, name: &str, c: &Canvas) {

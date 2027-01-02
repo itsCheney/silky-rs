@@ -282,6 +282,9 @@ pub struct Runtime {
     /// Values the scripts wrote to the original's XML configuration
     /// (`Xml.1`); the rest read as the configuration the games ship.
     pub(crate) xml: HashMap<String, i32>,
+    /// シンソウノイズ: the text values the scripts wrote there, such as
+    /// other interface sounds.
+    pub(crate) xml_text: HashMap<String, String>,
     /// What belongs to the game in play (see [`Play`]).
     pub play: Play,
 }
@@ -523,6 +526,7 @@ impl Runtime {
             system_changed: false,
             sprites: Default::default(),
             xml: HashMap::new(),
+            xml_text: HashMap::new(),
             play: Play::new(title),
         }
     }
@@ -1140,6 +1144,11 @@ impl Runtime {
     /// Plays a sound effect.
     pub fn play_sound(&mut self, file: &str) -> crate::Result<()> {
         self.play(Bus::Effect, Kind::Effect, 0, file)
+    }
+
+    /// Plays a sound effect on a channel of its own.
+    pub(crate) fn play_effect(&mut self, ch: i32, file: &str) -> crate::Result<()> {
+        self.play(Bus::Effect, Kind::Effect, ch, file)
     }
 
     /// Stops the voice.
@@ -2027,10 +2036,17 @@ impl Host for Runtime {
                                     };
                                 vm.push(value);
                             }
-                            1 => {
-                                let value = args.first().map(Value::int).unwrap_or(0);
-                                self.xml.insert(path.clone(), value);
-                            }
+                            1 => match args.first() {
+                                Some(Value::Str(text))
+                                    if args.len() > 1 && title == Title::ShinsouNoise =>
+                                {
+                                    self.xml_text.insert(path.clone(), text.clone());
+                                }
+                                v => {
+                                    let value = v.map(Value::int).unwrap_or(0);
+                                    self.xml.insert(path.clone(), value);
+                                }
+                            },
                             _ => {}
                         }
                         if matches!(sub, 0 | 1) {

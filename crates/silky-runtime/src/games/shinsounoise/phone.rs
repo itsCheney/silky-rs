@@ -166,6 +166,9 @@ impl Session {
         };
         match id {
             0 | 1 => {
+                if id as usize != page {
+                    self.shinsou_ok();
+                }
                 if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) =
                     &mut self.play.screen
                 {
@@ -176,6 +179,7 @@ impl Session {
             }
             256..=265 if row_enabled(page, (id - 256) as usize) => {
                 let row = (id - 256) as usize;
+                self.shinsou_ok();
                 self.finish_shinsou_phone((page * 256 + 1 + row) as i32)
             }
             _ => Ok(()),

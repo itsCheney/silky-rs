@@ -3801,10 +3801,15 @@ impl Session {
     }
 
     pub(crate) fn press_shinsou_reasoning(&mut self, id: i32) -> crate::Result<()> {
+        let before = self.shinsou_board_marks();
         let exit = match &mut self.rt.play.shinsou_reasoning {
             Some(st) => st.press_input(&mut self.vm, id),
             None => true,
         };
+        // A press that does nothing is silent.
+        if exit || before != self.shinsou_board_marks() {
+            self.shinsou_ok();
+        }
         self.frame = None;
         if exit {
             self.play.screen = None;
@@ -3816,6 +3821,16 @@ impl Session {
             self.run()?;
         }
         Ok(())
+    }
+
+    /// What a press on a board can change.
+    fn shinsou_board_marks(&self) -> (String, [i32; 4], Vec<u8>) {
+        let vm = &self.vm;
+        (
+            format!("{:?}", self.rt.play.shinsou_reasoning),
+            [13, 16, 17, 21].map(|i| vm.var_g(i).int()),
+            (0..=255).map(|i| vm.var_b(i)).collect(),
+        )
     }
 
     pub(crate) fn shinsou_reasoning_arrow(

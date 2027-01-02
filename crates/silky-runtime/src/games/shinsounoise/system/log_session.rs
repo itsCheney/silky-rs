@@ -17,9 +17,6 @@ use crate::session::{Session, State};
 use crate::ui::Button;
 use crate::Result;
 
-const OK: &str = "ses_001.ogg";
-const CANCEL: &str = "ses_002.ogg";
-
 impl Session {
     fn shinsou_log(&self) -> Option<&Log> {
         match &self.play.screen {
@@ -134,7 +131,7 @@ impl Session {
             return;
         }
         if !self.stop_marked() {
-            let _ = self.rt.play_sound(CANCEL);
+            self.shinsou_cancel_sound();
             self.close_shinsou_log(None);
         }
     }
@@ -221,11 +218,10 @@ impl Session {
         let len = self.shinsou_log_len();
         let at = |row: i32| family::entry(rows, back, len, row as usize);
         let base = self.shinsou_log_base();
-        let _ = self.rt.play_sound(if window && id == window_ids::HIDE {
-            CANCEL
-        } else {
-            OK
-        });
+        match window && id == window_ids::HIDE {
+            true => self.shinsou_cancel_sound(),
+            false => self.shinsou_ok(),
+        }
         if window {
             use window_ids::*;
             match id {
@@ -294,18 +290,12 @@ impl Session {
 
     fn press_shinsou_log_strip(&mut self, id: i32) -> Result<()> {
         match id {
-            strip::BACK => {
-                let _ = self.rt.play_sound(CANCEL);
-                self.close_shinsou_log(None);
-                return Ok(());
-            }
             // The page that is up.
             strip::LOG => return Ok(()),
-            _ => {
-                let _ = self.rt.play_sound(OK);
-            }
+            _ => self.shinsou_ok(),
         }
         match id {
+            strip::BACK => self.close_shinsou_log(None),
             strip::CONFIG_TAB | strip::SOUND_TAB => {
                 self.finish_close();
                 self.open_shinsou_config();

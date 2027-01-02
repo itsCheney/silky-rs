@@ -20,8 +20,11 @@ use crate::session::{Session, State};
 use crate::ui::{bar, Button};
 use crate::Result;
 
-const OK: &str = "ses_001.ogg";
-const CANCEL: &str = "ses_002.ogg";
+/// The interface sounds, with the configuration values that replace them.
+const OK: (&str, &str) = ("/Config/Sound/OK", "ses_001.ogg");
+const CANCEL: (&str, &str) = ("/Config/Sound/Cancel", "ses_002.ogg");
+/// The effect channel the interface sounds play on.
+const UI_CHANNEL: i32 = 4;
 const QUICK_SAVE: &str = "ses_003.ogg";
 const QUICK_LOAD: &str = "ses_004.ogg";
 
@@ -32,19 +35,50 @@ impl Session {
 
     fn shinsou_sound(&mut self, file: &str) {
         // A game folder without its sounds stays silent.
-        let _ = self.rt.play_sound(file);
+        let _ = self.rt.play_effect(UI_CHANNEL, file);
+    }
+
+    fn shinsou_replaceable(&mut self, (path, file): (&str, &str)) {
+        if !self.is_shinsou() {
+            return;
+        }
+        let file = match self.rt.xml_text.get(path) {
+            Some(f) => f.clone(),
+            None => file.to_string(),
+        };
+        self.shinsou_sound(&file);
+    }
+
+    /// A button was pressed.
+    pub(crate) fn shinsou_ok(&mut self) {
+        self.shinsou_replaceable(OK);
+    }
+
+    /// Something was cancelled or closed.
+    pub(crate) fn shinsou_cancel_sound(&mut self) {
+        self.shinsou_replaceable(CANCEL);
+    }
+
+    /// A press on the message window's bar. The close cross cancels; quick
+    /// save and quick load sound where they are carried out.
+    pub(crate) fn shinsou_press_sound(&mut self, b: Button) {
+        match b {
+            Button::Bar(bar::QUICK_SAVE | bar::QUICK_LOAD) => {}
+            Button::Bar(bar::HIDE) => self.shinsou_cancel_sound(),
+            Button::Bar(_) => self.shinsou_ok(),
+            _ => {}
+        }
     }
 
     pub(crate) fn shinsou_bar_sound(&mut self, button: i32) {
         if !self.is_shinsou() {
             return;
         }
-        let file = match button {
-            bar::QUICK_SAVE => QUICK_SAVE,
-            _ if self.ui.has_quick => QUICK_LOAD,
-            _ => CANCEL,
-        };
-        self.shinsou_sound(file);
+        match button {
+            bar::QUICK_SAVE => self.shinsou_sound(QUICK_SAVE),
+            _ if self.ui.has_quick => self.shinsou_sound(QUICK_LOAD),
+            _ => self.shinsou_cancel_sound(),
+        }
     }
 
     /// The slot the title's quick load takes: the last one the player saved
@@ -194,7 +228,7 @@ impl Session {
             return;
         }
         let deleting = std::mem::take(&mut p.delete_mode);
-        self.shinsou_sound(CANCEL);
+        self.shinsou_cancel_sound();
         if !deleting {
             self.close_shinsou_save_load(None);
         }
@@ -244,11 +278,14 @@ impl Session {
         let saving = p.saving;
         match id {
             strip::BACK => {
-                self.shinsou_sound(CANCEL);
+                self.shinsou_cancel_sound();
                 self.close_shinsou_save_load(None);
                 return Ok(());
             }
-            strip::CONFIG_TAB..=strip::QUIT => self.shinsou_sound(OK),
+            // The page that is up.
+            strip::SAVE if saving => {}
+            strip::LOAD if !saving => {}
+            strip::CONFIG_TAB..=strip::QUIT => self.shinsou_ok(),
             _ => {}
         }
         match id {
@@ -300,18 +337,18 @@ impl Session {
         match click {
             family::Click::Show => {
                 if id == ids::DELETE_MODE || (ids::JUMP..ids::UP).contains(&id) {
-                    self.shinsou_sound(OK);
+                    self.shinsou_ok();
                 }
             }
             family::Click::QuickSave => {
-                self.shinsou_sound(OK);
+                self.shinsou_ok();
                 self.save(save::QUICK)?;
                 self.shinsou_screen_refresh();
             }
             // The quick and auto boxes load at once, without a sound.
             family::Click::Ask(action @ Action::Load(_)) if boxed => self.carry_out(action)?,
             family::Click::Ask(action) => {
-                self.shinsou_sound(OK);
+                self.shinsou_ok();
                 self.ask(action)?;
             }
         }
@@ -491,8 +528,8 @@ impl Session {
             return false;
         }
         match id {
-            dialog_ids::NO => self.shinsou_sound(CANCEL),
-            _ => self.shinsou_sound(OK),
+            dialog_ids::NO => self.shinsou_cancel_sound(),
+            _ => self.shinsou_ok(),
         }
         true
     }
@@ -502,7 +539,7 @@ impl Session {
         if self.shinsou_dialog_fading() {
             return false;
         }
-        self.shinsou_sound(CANCEL);
+        self.shinsou_cancel_sound();
         true
     }
 

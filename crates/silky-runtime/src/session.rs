@@ -2084,6 +2084,7 @@ impl Session {
             Some(b) => {
                 self.k1_press_sound(b);
                 self.kanoseka_press_sound(b);
+                self.shinsou_press_sound(b);
                 self.douk_unlight(b);
                 self.press(b)
             }

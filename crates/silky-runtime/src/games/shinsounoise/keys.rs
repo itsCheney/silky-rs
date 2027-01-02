@@ -57,6 +57,12 @@ impl Session {
         if self.shinsou_replay() {
             return self.ask(crate::screens::Action::ReplayReturn);
         }
+        // A selection hides with a sound, a message without one.
+        if self.state == State::Choice
+            && self.rt.system.settings.right_click == RightClick::HideWindow
+        {
+            self.shinsou_cancel_sound();
+        }
         self.shinsou_right_action()
     }
 
@@ -90,6 +96,9 @@ impl Session {
         }
         if self.shinsou_replay() {
             return self.ask(crate::screens::Action::ReplayReturn);
+        }
+        if self.rt.system.settings.right_click == RightClick::HideWindow {
+            self.shinsou_cancel_sound();
         }
         self.shinsou_over_screen()
     }
@@ -177,7 +186,10 @@ impl Session {
             return Ok(());
         }
         match self.ui.hover {
-            Some(b) if self.ui.enabled(b) => self.press(b),
+            Some(b) if self.ui.enabled(b) => {
+                self.shinsou_press_sound(b);
+                self.press(b)
+            }
             Some(_) => Ok(()),
             None if self.state == State::Text => self.proceed(),
             None => Ok(()),
