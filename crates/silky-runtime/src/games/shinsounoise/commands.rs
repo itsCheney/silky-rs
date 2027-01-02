@@ -44,13 +44,17 @@ impl Runtime {
                 // 4 and 5 are the scene skip markers; 6 and 7 pick the
                 // message window sheet (0 `message_p.akb`, 1
                 // `message_sinsou_p.akb` for inner voices; 7 also plays the
-                // frame animation); 8 to 10 are other window set-ups the
-                // runtime draws itself.
+                // frame animation); 8 and 9 put the phone up on the window
+                // and take it away; 10 is a set-up the runtime draws
+                // itself.
                 if !(4..=10).contains(&c.sub) {
                     return None;
                 }
                 if c.sub == 6 || c.sub == 7 {
                     self.scene.shinsou_sheet = c.int(0).clamp(0, 1);
+                }
+                if c.sub == 8 || c.sub == 9 {
+                    return Some(Ok(self.shinsou_phone(c.sub == 8)));
                 }
             }
             cmd::CHARACTER => return self.shinsounoise_character(c),
@@ -398,6 +402,57 @@ impl Runtime {
             _ => return None,
         }
         self.done()
+    }
+
+    /// `Game.10.8` and `10.9`: the phone comes or goes with a short fade
+    /// the script waits for. There is no fade while the window is skipping
+    /// or not up.
+    fn shinsou_phone(&mut self, up: bool) -> Flow {
+        use crate::games::shinsounoise::window::{PhoneFade, PHONE_FADE_FRAMES};
+        self.handled += 1;
+        if self.scene.shinsou_phone == up {
+            return Flow::Continue;
+        }
+        self.scene.shinsou_phone = up;
+        self.scene.shinsou_phone_fade = None;
+        if self.scene_skip() || self.scene.text.is_none() {
+            return Flow::Continue;
+        }
+        let (flow, ms) = self.shinsou_window_wait(PHONE_FADE_FRAMES);
+        if ms > 0 {
+            self.scene.shinsou_phone_fade = Some(PhoneFade {
+                out: !up,
+                elapsed: 0,
+                ms,
+            });
+        }
+        flow
+    }
+
+    /// A wait for the message window to animate over `frames`, which no
+    /// skip or click ends, and its length.
+    fn shinsou_window_wait(&mut self, frames: i32) -> (Flow, u32) {
+        let scale = self.system.settings.effect_scale();
+        let ms = (crate::host::frames_ms(frames) as f32 * scale) as u32;
+        let flow = self.pause_for(ms, None);
+        if let Some(Pause::Transition(t)) = &mut self.play.pause {
+            t.live = true;
+            self.play.k1_hold = true;
+        }
+        (flow, ms)
+    }
+
+    /// Moves the message window's animation on to `elapsed` of `ms` of its
+    /// wait. Returns whether one is running.
+    pub(crate) fn shinsou_window_progress(&mut self, elapsed: u32, ms: u32) -> bool {
+        let Some(fade) = &mut self.scene.shinsou_phone_fade else {
+            return false;
+        };
+        fade.elapsed = elapsed;
+        if elapsed >= ms {
+            self.scene.shinsou_phone_fade = None;
+        }
+        true
     }
 
     /// Runs the character in `slot` along `path`, offsets from where it
@@ -867,6 +922,78 @@ mod tests {
         }
         assert_eq!(frames(call(&mut s, 4, &[128])), 2133);
         assert!(s.rt.scene.shinsou_narration.is_none());
+    }
+
+    fn session() -> Option<Session> {
+        let folder = std::env::var("SILKY_SHINSOU").ok()?;
+        let game = Game::open(&folder).unwrap();
+        let config = Config {
+            language: Language::Japanese,
+            ..Default::default()
+        };
+        Some(Session::new(game, config, None, "start.mes").unwrap())
+    }
+
+    /// `Game.10.8` and `10.9` fade the phone on the window in and out, and
+    /// a save keeps whether it is up.
+    #[test]
+    fn shinsounoise_phone_on_the_window() {
+        let Some(mut s) = session() else {
+            return;
+        };
+        let phone = |s: &mut Session, sub| {
+            s.rt.play.pause = None;
+            let c = Call {
+                command: 10,
+                sub,
+                args: vec![],
+            };
+            s.rt.shinsounoise_game(&mut s.vm, &c).unwrap().unwrap()
+        };
+        s.rt.scene.text = Some(String::new());
+        assert!(matches!(phone(&mut s, 8), Flow::Yield));
+        assert!(s.rt.play.k1_hold && s.rt.scene.shinsou_phone);
+        assert!(matches!(
+            s.rt.play.pause,
+            Some(Pause::Transition(t)) if t.live && t.ms == 200
+        ));
+        assert!(s.rt.shinsou_window_progress(100, 200));
+        assert!(s.rt.shinsou_window_progress(200, 200));
+        assert!(s.rt.scene.shinsou_phone_fade.is_none());
+
+        let mut r = crate::render::Renderer::new(None, Language::Japanese);
+        r.set_title(silky_format::game::Title::ShinsouNoise);
+        s.rt.scene.cover = None;
+        let shown = r.render(&s.rt.scene, &mut s.rt.assets).unwrap();
+        let mut bare = s.rt.scene.clone();
+        bare.shinsou_phone = false;
+        let bare = r.render(&bare, &mut s.rt.assets).unwrap();
+        let changed: Vec<usize> = (0..1280 * 720)
+            .filter(|i| shown.rgba[i * 4..i * 4 + 4] != bare.rgba[i * 4..i * 4 + 4])
+            .collect();
+        assert!(!changed.is_empty());
+        assert!(changed.iter().all(|i| i / 1280 >= 468));
+
+        // With the bool, and with only the scripts' note.
+        let state = s.rt.save_state(&s.vm);
+        s.rt.scene.shinsou_phone = false;
+        s.rt.load_state(&mut s.vm, state).unwrap();
+        assert!(s.rt.scene.shinsou_phone);
+        s.rt.scene.shinsou_phone = false;
+        s.vm.set_h(0, Value::Int(1));
+        let args = [0, 17, 1, 0].map(Value::Int);
+        s.rt.scene.store.records_call(&mut s.vm, 4, &args);
+        let state = s.rt.save_state(&s.vm);
+        s.rt.load_state(&mut s.vm, state).unwrap();
+        assert!(s.rt.scene.shinsou_phone);
+
+        s.rt.scene.text = Some(String::new());
+        assert!(matches!(phone(&mut s, 9), Flow::Yield));
+        assert!(s.rt.scene.shinsou_phone_fade.is_some_and(|f| f.out));
+        // Skipped over, it just goes up.
+        s.rt.set_xml("/Config/SceneSkip", 1);
+        assert!(matches!(phone(&mut s, 8), Flow::Continue));
+        assert!(s.rt.scene.shinsou_phone && s.rt.scene.shinsou_phone_fade.is_none());
     }
 
     #[test]

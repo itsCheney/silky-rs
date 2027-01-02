@@ -209,6 +209,13 @@ pub struct Scene {
     /// of its text (command 1003).
     #[serde(skip)]
     pub shinsou_narration: Option<(String, i32)>,
+    /// シンソウノイズ: the phone is up on the message window (`Game.10`
+    /// subs 8 and 9).
+    #[serde(default)]
+    pub shinsou_phone: bool,
+    /// The fade it is coming or going with.
+    #[serde(skip)]
+    pub shinsou_phone_fade: Option<crate::games::shinsounoise::window::PhoneFade>,
     /// Position of the background's top left corner (command 12, sub 4),
     /// for close-ups of event pictures.
     pub background_offset: (i32, i32),

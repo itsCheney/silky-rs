@@ -5197,6 +5197,9 @@ impl Session {
                     slide.progress(b.elapsed, b.ms);
                     self.base = None;
                 }
+                if self.rt.shinsou_window_progress(b.elapsed, b.ms) {
+                    self.base = None;
+                }
                 if b.elapsed < b.ms {
                     break;
                 }

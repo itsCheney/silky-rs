@@ -638,6 +638,11 @@ impl Runtime {
                 let _ = self.play(Bus::Effect, Kind::Effect, int(&v, 1), &file);
             }
         }
+        // The phone on the message window; saves from before it was kept
+        // in the scene have only this note.
+        if note(self, 0, 17).is_some() {
+            self.scene.shinsou_phone = true;
+        }
         if let Some(v) = note(self, 0, 100) {
             let kind = int(&v, 0);
             self.screen_effect(kind);

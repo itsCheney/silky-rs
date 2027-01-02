@@ -364,6 +364,19 @@ impl Renderer {
             false,
             alpha,
         );
+        let phone = window::phone_alpha(scene.shinsou_phone, scene.shinsou_phone_fade);
+        if phone > 0 {
+            let mut img = assets.image(window::PHONE_SHEET)?;
+            if phone < 255 {
+                let mut faded = (*img).clone();
+                for px in faded.rgba.chunks_exact_mut(4) {
+                    px[3] = (px[3] as u32 * phone as u32 / 255) as u8;
+                }
+                img = Arc::new(faded);
+            }
+            let (x, y) = window::PHONE_AT;
+            canvas.draw_scaled(&img, x as f32, (y + shift) as f32, window::PHONE_SCALE);
+        }
         self.draw_characters(canvas, scene, assets, true)?;
         if text {
             self.draw_text_at(canvas, scene, None, (0, shift));

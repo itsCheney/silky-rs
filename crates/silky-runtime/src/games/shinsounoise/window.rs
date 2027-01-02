@@ -40,6 +40,38 @@ pub const HEIGHT: u32 = 253;
 pub const SHEET_NORMAL: &str = "message_p.akb";
 pub const SHEET_SINSOU: &str = "message_sinsou_p.akb";
 
+/// The phone that can stand on the window, its place on screen with the
+/// window at rest and its size.
+pub const PHONE_SHEET: &str = "phone.akb";
+pub const PHONE_AT: (i32, i32) = (0, 468);
+pub const PHONE_SCALE: f32 = 0.9;
+/// Length of its fade in and out, in frames.
+pub const PHONE_FADE_FRAMES: i32 = 12;
+
+/// The phone coming or going: how far the fade is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhoneFade {
+    pub out: bool,
+    pub elapsed: u32,
+    pub ms: u32,
+}
+
+/// The phone's opacity, whether it is up or in a fade.
+pub fn phone_alpha(up: bool, fade: Option<PhoneFade>) -> u8 {
+    match fade {
+        Some(f) => {
+            let t = (f.elapsed.min(f.ms) * 255 / f.ms.max(1)) as u8;
+            if f.out {
+                255 - t
+            } else {
+                t
+            }
+        }
+        None if up => 255,
+        None => 0,
+    }
+}
+
 /// Blue added to the normal window's art: `/Config/MesWnd/Blue` 50 of 100,
 /// scaled to 255 (red and green default to 0).
 pub const TINT_BLUE: u8 = 127;
