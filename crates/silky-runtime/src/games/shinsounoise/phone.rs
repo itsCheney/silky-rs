@@ -197,7 +197,9 @@ impl Session {
         let want = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) => {
                 let (px, py) = self.ui.pointer;
-                s.hit(px, py).map(Button::Screen)
+                s.hit(px, py)
+                    .filter(|_| !self.ui.window_hidden)
+                    .map(Button::Screen)
             }
             _ => None,
         };
@@ -355,7 +357,8 @@ mod tests {
         click(&mut s, 550, 160);
         assert_eq!(s.vm.var_g(18).int(), 257, "page 1 row 0 should store 257");
 
-        // Cancel via right-click / Escape -> 0.
+        // The secondary click hides the list, which takes no click then;
+        // that click brings it back.
         s.vm.restart_at("PHONE_TEST.MES", phone_test_script());
         s.state = crate::State::Busy;
         s.run().unwrap();
@@ -365,8 +368,27 @@ mod tests {
                 ShinsouScreen::Phone(_)
             )))
         ));
-        s.back().unwrap();
-        assert_eq!(s.vm.var_g(18).int(), 0, "cancel should store 0");
+        s.secondary_click().unwrap();
+        assert!(s.ui.window_hidden);
+        click(&mut s, 550, 160);
+        assert!(!s.ui.window_hidden);
+        assert_eq!(s.vm.var_g(18).int(), 257, "a hidden list takes no answer");
+
+        // A screen opened over the list gives way to it again.
+        s.vm.restart_at("PHONE_TEST.MES", phone_test_script());
+        s.state = crate::State::Busy;
+        s.run().unwrap();
+        s.rt.system.settings.right_click = crate::system::RightClick::Settings;
+        s.secondary_click().unwrap();
+        assert!(!s.shinsou_phone_up() && s.play.screen.is_some());
+        for _ in 0..40 {
+            s.tick(50).unwrap();
+        }
+        s.secondary_click().unwrap();
+        for _ in 0..40 {
+            s.tick(50).unwrap();
+        }
+        assert!(s.shinsou_phone_up());
 
         // `Game.114` pushes no result: script resumes after the card and
         // writes g[18] = 99 cleanly.

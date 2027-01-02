@@ -175,11 +175,19 @@ impl Session {
 }
 
 impl Session {
+    /// Writes the auto save an auto save point asked for, before a
+    /// selection, the phone or a board waits.
+    pub(crate) fn shinsou_due_auto_save(&mut self) {
+        if self.is_shinsou() && std::mem::take(&mut self.rt.play.auto_save) {
+            self.auto_save();
+        }
+    }
+
     /// シンソウノイズ: whether the game can be saved now, and whether the
     /// backlog has entries.
     pub(crate) fn shinsou_can(&self) -> (bool, bool) {
         let in_game = matches!(self.state, State::Text | State::Choice);
-        let can_save = in_game && self.saves.is_some();
+        let can_save = in_game && self.saves.is_some() && !self.shinsou_replay();
         (can_save, !self.log.is_empty())
     }
 
@@ -189,7 +197,8 @@ impl Session {
     pub(crate) fn shinsou_flags(&self) -> (bool, bool, bool, bool) {
         let (can_save, has_log) = self.shinsou_can();
         let in_game = matches!(self.state, State::Text | State::Choice);
-        (can_save, has_log, self.ui.has_saves, in_game)
+        let has_saves = self.ui.has_saves && !self.shinsou_replay();
+        (can_save, has_log, has_saves, in_game)
     }
 
     /// Opens シンソウノイズ's own settings screen.
@@ -595,7 +604,10 @@ impl Session {
                 s.hit(&self.vm, x, y).map(Button::Screen)
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) => {
-                s.hit(x, y).map(Button::Screen)
+                // A hidden list takes no click.
+                s.hit(x, y)
+                    .filter(|_| !self.ui.window_hidden)
+                    .map(Button::Screen)
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => self
                 .rt

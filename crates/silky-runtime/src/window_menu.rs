@@ -274,7 +274,9 @@ impl Session {
             SKIP => {
                 // The skip of read text, as the window button.
                 self.ui.skip = !self.read_skip_on();
-                self.ui.skip_all = false;
+                if self.is_shinsou() {
+                    self.ui.skip_all = false;
+                }
                 self.ui.nanairo.right_skip = false;
             }
             AUTO if self.layout.is_kimaten1() => {

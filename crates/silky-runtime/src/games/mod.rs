@@ -383,7 +383,10 @@ impl Session {
             Some(ScreenOf::ShinsouNoise) => self.shinsou_screen_tick()?,
             Some(ScreenOf::Haitoku) => self.haitoku_screen_tick()?,
             Some(ScreenOf::Nanairo) => self.nanairo_screen_tick(before)?,
-            Some(ScreenOf::Kimaten2 | ScreenOf::Family) | None => {}
+            Some(ScreenOf::Kimaten2 | ScreenOf::Family) => {}
+            // A screen opened over シンソウノイズ's phone or a board
+            // has closed.
+            None => self.shinsou_uncover(),
         }
         Ok(())
     }

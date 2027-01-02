@@ -271,6 +271,30 @@ impl Saves {
         }
     }
 
+    /// Renames the auto saves so that `auto01` is the newest, as
+    /// [`Saves::push_auto`] expects; saves from before it are in any order.
+    pub(crate) fn order_auto(&self) {
+        let name = |n| format!("auto{n:02}");
+        let mut found: Vec<(u64, u32)> = (1..=self.auto_slots)
+            .filter_map(|n| Some((self.read(&name(n)).ok()?.saved_at, n)))
+            .collect();
+        found.sort_by_key(|&(at, n)| (std::cmp::Reverse(at), n));
+        if found.iter().zip(1..).all(|(&(_, n), to)| n == to) {
+            return;
+        }
+        let held = |n| format!("held{n:02}");
+        let rename = |from: &str, to: &str| {
+            let _ = std::fs::rename(self.path(from), self.path(to));
+            let _ = std::fs::rename(self.thumb_path(from), self.thumb_path(to));
+        };
+        for &(_, n) in &found {
+            rename(&name(n), &held(n));
+        }
+        for (&(_, n), to) in found.iter().zip(1..) {
+            rename(&held(n), &name(to));
+        }
+    }
+
     /// The next free numbered slot (`save001`, `save002`, ...).
     pub fn next_slot(&self) -> String {
         let used = self.list();

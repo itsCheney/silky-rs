@@ -218,7 +218,7 @@ impl Session {
             strip::CONFIG_TAB | strip::SOUND_TAB | strip::BACK | strip::QUIT => true,
             strip::LOG => matches!(self.state, State::Text | State::Choice) && !self.log.is_empty(),
             strip::SAVE => self.can_save_here() && self.saves.is_some(),
-            strip::LOAD => self.ui.has_saves,
+            strip::LOAD => self.ui.has_saves && !self.shinsou_replay(),
             strip::HOME => matches!(self.state, State::Text | State::Choice),
             _ => super::enabled(p.view(), &p.records, id),
         }

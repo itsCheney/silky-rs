@@ -82,7 +82,7 @@ impl Session {
         match id {
             strip::CONFIG_TAB | strip::SOUND_TAB | strip::LOG | strip::BACK | strip::QUIT => true,
             strip::SAVE => self.can_save_here() && self.saves.is_some(),
-            strip::LOAD => self.ui.has_saves,
+            strip::LOAD => self.ui.has_saves && !self.shinsou_replay(),
             strip::HOME => matches!(self.state, State::Text | State::Choice),
             _ if backlog::in_strip(id) => false,
             _ => family::enabled(l, &self.log[self.shinsou_log_base()..], id),

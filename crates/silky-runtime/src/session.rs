@@ -342,6 +342,9 @@ impl Session {
         } else {
             saves
         };
+        if self.rt.assets.game().title == silky_format::game::Title::ShinsouNoise {
+            saves.order_auto();
+        }
         (self.ui.has_saves, self.ui.has_quick) = save_flags(&saves);
         let mut data = SystemData::load(saves.dir(), self.rt.assets.game().title);
         let seen = std::mem::take(&mut self.rt.system);
@@ -545,6 +548,13 @@ impl Session {
         let thumb = self.scene_thumb().ok();
         // シンソウノイズ keeps its auto saves newest first.
         let slot = if self.is_shinsou() {
+            // Loading a save made at a selection passes the same point
+            // again.
+            let same = |a: &SaveState| serde_json::to_value(a).ok();
+            let newest = saves.read("auto01").ok();
+            if newest.is_some_and(|f| same(&f.state) == same(&state)) {
+                return;
+            }
             saves.push_auto();
             "auto01".to_string()
         } else {
@@ -845,6 +855,7 @@ impl Session {
                         break;
                     }
                     Some(Pause::Choice) => {
+                        self.shinsou_due_auto_save();
                         if self.rt.system.settings.auto_save_at_choices
                             && !self.nanairo_no_auto_save_at_choice()
                             && !self.is_shinsou()
@@ -891,6 +902,15 @@ impl Session {
                         break;
                     }
                     Some(Pause::Game(p)) => {
+                        use crate::games::shinsounoise::Pause as Shinsou;
+                        if matches!(
+                            p,
+                            crate::games::GamePause::ShinsouNoise(
+                                Shinsou::Phone | Shinsou::Reasoning
+                            )
+                        ) {
+                            self.shinsou_due_auto_save();
+                        }
                         self.open_game_pause(p);
                         break;
                     }
@@ -1824,7 +1844,9 @@ impl Session {
     pub fn pointer_up(&mut self, x: i32, y: i32) -> Result<()> {
         // シンソウノイズ: a click brings the hidden window back over a
         // selection too.
-        if self.shinsou_choosing() && self.play.screen.is_none() && self.ui.window_hidden {
+        if (self.shinsou_choosing() && self.play.screen.is_none() || self.shinsou_phone_up())
+            && self.ui.window_hidden
+        {
             self.ui.window_hidden = false;
             self.press_done = false;
             self.ui.pressed = None;
@@ -3421,7 +3443,8 @@ impl Session {
                     && (!self.ui.actions.is_empty()
                         || self.ui.map.is_some()
                         || !self.ui.choices.is_empty())));
-        self.state == State::Text || at_menu
+        // A replay from シンソウノイズ's extras is not saved.
+        (self.state == State::Text || at_menu) && !self.shinsou_replay()
     }
 
     /// Whether `open_system` would open its screen now.

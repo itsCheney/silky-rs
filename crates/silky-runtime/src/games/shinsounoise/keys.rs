@@ -26,7 +26,7 @@ impl Session {
         self.is_shinsou() && self.state == State::Choice && !self.ui.choices.is_empty()
     }
 
-    fn shinsou_phone_up(&self) -> bool {
+    pub(crate) fn shinsou_phone_up(&self) -> bool {
         matches!(
             self.play.screen,
             Some(Screen::Game(GameScreen::ShinsouNoise(
@@ -71,8 +71,10 @@ impl Session {
             RightClick::Auto => self.press(Button::Bar(bar::AUTO))?,
             RightClick::Skip => self.press(Button::Bar(bar::SKIP))?,
             // A screen that cannot come up gives way to the settings.
-            RightClick::Load if self.ui.has_saves => self.open_save_load(Mode::Load),
-            RightClick::Save if self.shinsou_can().0 => self.open_save_load(Mode::Save),
+            RightClick::Load if self.ui.has_saves && !self.shinsou_replay() => {
+                self.open_save_load(Mode::Load)
+            }
+            RightClick::Save if self.can_save_here() => self.open_save_load(Mode::Save),
             RightClick::Settings | RightClick::Load | RightClick::Save => self.open_settings(),
         }
         Ok(())

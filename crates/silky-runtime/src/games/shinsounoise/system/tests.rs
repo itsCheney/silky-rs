@@ -283,6 +283,10 @@ fn auto_saves_form_a_ring_newest_first() {
         s.auto_save();
     }
     assert_eq!(s.shinsou_filled(), (110..120).collect::<Vec<_>>());
+    // The same point passed again takes no second place.
+    s.auto_save();
+    let second = s.saves.as_ref().unwrap().read("auto02").unwrap();
+    assert_eq!(second.text.as_deref(), Some("10"));
     // Auto saves are no last save, and cannot be deleted one by one.
     assert!(!s.ui.shinsou_last);
     open_page(&mut s, crate::screens::Mode::Load);
@@ -402,6 +406,8 @@ fn shinsounoise_save_and_load() {
         .list()
         .contains(&QUICK.to_string()));
     click(&mut s, 490, 690);
+    settle(&mut s);
+    click(&mut s, YES.0, YES.1);
     assert_eq!(s.state, State::Text);
     assert_eq!(s.rt.scene.text, text);
 
@@ -683,5 +689,23 @@ fn the_folded_bar_and_the_voice_loop_are_kept() {
     s.ui.loop_voice = false;
     s.shinsou_ui_sync();
     assert!(s.ui.shinsou_bar_closed && s.ui.loop_voice);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn auto_saves_from_before_are_put_newest_first() {
+    let (mut s, dir) = in_game("auto-order");
+    let saves = s.saves.clone().unwrap();
+    for (slot, at) in [("auto01", 10), ("auto02", 30), ("auto03", 20)] {
+        let state = s.rt.save_state(&s.vm);
+        saves.write(slot, state, None).unwrap();
+        let path = saves.dir().join(format!("{slot}.json"));
+        let mut file = saves.read(slot).unwrap();
+        file.saved_at = at;
+        std::fs::write(path, serde_json::to_vec(&file).unwrap()).unwrap();
+    }
+    s.set_saves(saves.clone());
+    let at = |n: &str| saves.read(n).unwrap().saved_at;
+    assert_eq!([at("auto01"), at("auto02"), at("auto03")], [30, 20, 10]);
     let _ = std::fs::remove_dir_all(&dir);
 }
