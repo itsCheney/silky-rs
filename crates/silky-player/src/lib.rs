@@ -553,6 +553,8 @@ impl App {
                 Request::WindowSize(width, height) => {
                     let _ = w.request_inner_size(PhysicalSize::new(width, height));
                 }
+                Request::Message { title, text } => menu::message(w, &title, &text),
+                Request::Open(path) => menu::open(&path),
             }
         }
         if let Some(m) = &self.menu {

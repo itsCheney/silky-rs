@@ -14,8 +14,10 @@
 //! The window's close button and the quit key ask the same quit question
 //! as the quit command. While a box is up they do nothing.
 //!
-//! The window settings of きまぐれテンプテーション and the help entries are
-//! not carried out, so they are greyed.
+//! The window settings of きまぐれテンプテーション are not carried out, so
+//! they are greyed. Its two help entries show the version window (the text
+//! of the program's dialog 120) and open the manual in the game folder;
+//! the other games grey them.
 //!
 //! The platform part (the native menu, the window's display mode and size)
 //! is the player's: it asks [`Session::window_menu_item`] for each
@@ -49,6 +51,8 @@ pub mod command {
     /// to full screen and back.
     pub const SWITCH: u16 = 40011;
     pub const FIXED_WINDOW: u16 = 40026;
+    pub const VERSION: u16 = 40029;
+    pub const MANUAL: u16 = 40035;
 }
 
 /// Variable G 55: bit 4 enables the title command, bit 8 the settings.
@@ -173,6 +177,42 @@ impl Session {
             })
     }
 
+    /// The version window's caption and lines: きまぐれテンプテーション's
+    /// dialog 120 without its button.
+    fn version_text(&self) -> Option<(String, String)> {
+        const DIALOG: u16 = 120;
+        const OK: u16 = 1;
+        if !self.is_kimaten() {
+            return None;
+        }
+        let p = self.window_program()?;
+        let lines: Vec<&str> = p
+            .dialog_texts_of(DIALOG)
+            .filter(|&(id, t)| id != OK && !t.is_empty())
+            .map(|(_, t)| t)
+            .collect();
+        if lines.is_empty() {
+            return None;
+        }
+        let title = p.dialog_caption(DIALOG).unwrap_or_default();
+        Some((title.to_string(), lines.join("\n")))
+    }
+
+    /// The manual きまぐれテンプテーション opens, where the folder has it.
+    fn manual(&self) -> Option<std::path::PathBuf> {
+        if !self.is_kimaten() {
+            return None;
+        }
+        let path = self
+            .rt
+            .assets
+            .game()
+            .root
+            .join("manual")
+            .join("man_01.html");
+        path.is_file().then_some(path)
+    }
+
     /// The window menu: the program's, else the same commands without
     /// labels. `None` for games without a menu.
     pub fn window_menu(&self) -> Option<Vec<MenuEntry>> {
@@ -225,6 +265,8 @@ impl Session {
             SKIP => (true, self.read_skip_on()),
             AUTO => (true, self.ui.auto),
             FIXED_WINDOW => (nanairo, self.rt.system.settings.fixed_window),
+            VERSION => (self.version_text().is_some(), false),
+            MANUAL => (self.manual().is_some(), false),
             SETTINGS if shinsou => (
                 running && !self.window_box_up() && self.play.screen.is_none(),
                 false,
@@ -293,6 +335,17 @@ impl Session {
                 let st = &mut self.rt.system.settings;
                 st.fixed_window = !st.fixed_window;
                 self.flush_system();
+            }
+            VERSION => {
+                if let Some((title, text)) = self.version_text() {
+                    let r = Request::Message { title, text };
+                    self.window_menu_state.requests.push(r);
+                }
+            }
+            MANUAL => {
+                if let Some(path) = self.manual() {
+                    self.window_menu_state.requests.push(Request::Open(path));
+                }
             }
             _ => {}
         }
@@ -392,6 +445,7 @@ impl Session {
 mod tests {
     use super::*;
     use crate::ui::Button;
+    use std::path::Path;
 
     /// A session at the first message, or `None` without the game folder.
     fn session() -> Option<Session> {
@@ -426,6 +480,29 @@ mod tests {
         s.pointer_move(at.0, at.1);
         s.pointer_down(at.0, at.1).unwrap();
         s.pointer_up(at.0, at.1).unwrap();
+    }
+
+    /// The help entries of きまぐれテンプテーション. Needs the game folder in
+    /// `SILKY_KIMATEN1`.
+    #[test]
+    fn kimaten_version_window() {
+        let Ok(folder) = std::env::var("SILKY_KIMATEN1") else {
+            return;
+        };
+        let game = silky_format::game::Game::open(&folder).unwrap();
+        let mut s = Session::new(game, Default::default(), None, "start.mes").unwrap();
+        s.window_menu_command(command::VERSION).unwrap();
+        let shown = s.take_window_requests();
+        let Some(Request::Message { title, text }) = shown.last() else {
+            panic!("no version window: {shown:?}");
+        };
+        assert!(!title.is_empty() && text.contains("Ver 1.04"), "{text}");
+        // The folder of the test has no manual.
+        let manual = Path::new(&folder).join("manual/man_01.html");
+        assert_eq!(
+            s.window_menu_item(command::MANUAL).enabled,
+            manual.is_file()
+        );
     }
 
     #[test]

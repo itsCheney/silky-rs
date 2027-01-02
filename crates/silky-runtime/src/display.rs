@@ -23,11 +23,18 @@ pub enum Display {
 }
 
 /// What the player is to do with its window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     Display(Display),
     /// The window's inner size in the windowed mode.
     WindowSize(u32, u32),
+    /// Show a box with an OK button (the version window).
+    Message {
+        title: String,
+        text: String,
+    },
+    /// Open a file with the system's program for it (the manual).
+    Open(std::path::PathBuf),
 }
 
 impl Session {
