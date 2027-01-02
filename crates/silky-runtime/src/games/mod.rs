@@ -512,6 +512,7 @@ impl Runtime {
             _ => -1,
         };
         let title = self.assets.game().title;
+        self.scene_marker(title, command, sub);
         if title == Title::Kimaten2 {
             if let Some(flow) = self.kimaten2_game(vm, command, sub, &args) {
                 return flow;
@@ -613,6 +614,29 @@ impl Runtime {
         }
         self.skip(format!("Game.{command}.{sub}"), vm, GAME, command);
         Ok(Flow::Continue)
+    }
+
+    /// The scripts' scene markers, which every game with a jump button has:
+    /// a scene start ends a running jump, a scene end stops the jump and
+    /// skip all. The calls are still handled by the game's own commands.
+    pub(crate) fn scene_marker(&mut self, title: Title, command: i32, sub: i32) {
+        let (start, end) = match title {
+            Title::Haitoku => (command == 26, command == 27),
+            // なないろリンカネーション keeps its own scene skip.
+            Title::Nanairo | Title::Doukyuusei => return,
+            _ => {
+                let marker = command == cmd::PORTRAIT;
+                (marker && sub == 4, marker && sub == 5)
+            }
+        };
+        if start && self.play.jump_scene_skip {
+            self.play.jump_scene_skip = false;
+            self.play.jump_stopped = true;
+        }
+        if end {
+            self.play.jump_scene_skip = false;
+            self.play.skip_ended = true;
+        }
     }
 
     /// Shows line `index` of the loaded text table and waits for the

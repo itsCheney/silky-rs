@@ -409,9 +409,10 @@ pub struct Play {
     /// きまぐれテンプテーション: a line that starts with Ctrl held or skip
     /// on plays no voice (the file is still set).
     pub k1_no_voice: bool,
-    /// きまぐれテンプテーション2: a scene start marker (`Game.10` sub 4)
-    /// ended the jump; the session stops skipping.
+    /// A scene start ended the jump; the session stops skipping.
     pub jump_stopped: bool,
+    /// A scene end stops the jump and skip all; the session stops them.
+    pub skip_ended: bool,
     /// The colour covering the screen when 同級生 Remake's name entry
     /// opened: the page shows the background, and the cover comes back
     /// when it is done.

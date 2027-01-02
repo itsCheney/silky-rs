@@ -49,7 +49,7 @@ Cells of `message_p.akb`: x = 682 + 44 × id, y = 440 + 36 × row (row 0 normal,
 | 12 | Fold | skipping, read skip | folds or unfolds the bar | OK |
 | 13 | Cross | never | hides the window | cancel |
 
-`/Config/OneMes` is the read skip (既読スキップ), not a one-message mode. It stops at unread text but stays on and goes on at the next read line; turning it on unfolds the bar; a right click at a message, or a selection (unless skipping is kept after choices), turns it off. The jump shows `skip.akb`, passes read lines at once and ends at unread text or a selection.
+`/Config/OneMes` is the read skip (既読スキップ), not a one-message mode. It stops at unread text but stays on and goes on at the next read line; turning it on unfolds the bar; a right click at a message, or a selection (unless skipping is kept after choices), turns it off. The jump shows `skip.akb`, passes read lines at once and ends at unread text, a selection or a scene start.
 
 ### Selection screens
 

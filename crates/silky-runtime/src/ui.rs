@@ -2315,9 +2315,11 @@ impl Layout {
     }
 
     /// Whether the window has the button that jumps to the next unread text,
-    /// selection or scene.
+    /// selection or scene, handled by the session. なないろリンカネーション
+    /// has its own scene skip, 同級生 Remake no such button, and
+    /// シンソウノイズ is asked for separately.
     pub fn jumps(&self) -> bool {
-        self.kimaten2.is_some() || self.k1.is_some() || self.ring.is_some() || self.is_fuyukuru()
+        self.nanairo.is_none() && self.douk.is_none() && !self.shinsou
     }
 
     /// 缶詰少女ノ終末世界's row of window buttons.
@@ -2331,8 +2333,9 @@ impl Layout {
     }
 
     /// Whether the jump button is grey where it would not jump.
+    /// きまぐれテンプテーション greys its whole bar itself.
     pub fn greys_jump(&self) -> bool {
-        self.kimaten2.is_some() || self.ring.is_some() || self.is_fuyukuru() || self.is_riruka()
+        self.jumps() && self.k1.is_none()
     }
 
     pub fn is_riruka(&self) -> bool {
@@ -2627,13 +2630,10 @@ impl Layout {
         text_shown: bool,
         text: Option<&TextRenderer>,
     ) -> Result<()> {
-        // 先輩が私の妄想にドージンする and both きまぐれテンプテーション: the
-        // jump to the next unread text or selection covers the whole
-        // screen with one picture (`skip.akb`); plain skipping does not.
-        // The latter two and ふゆから、くるる。 keep it up between messages too, for the whole
-        // jump.
-        let jump_picture =
-            (self.doujin.is_some() && text_shown) || self.jumps() || ui.shinsou_window;
+        // The jump to the next unread text or selection covers the whole
+        // screen with one picture (`skip.akb`) for as long as it runs,
+        // between messages too; plain skipping does not.
+        let jump_picture = self.jumps() || ui.shinsou_window;
         if let (Some(n), true, None) = (&self.nanairo, ui.nanairo.scene_skip, ui.title) {
             return n.draw_skip(canvas, assets);
         }

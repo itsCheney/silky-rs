@@ -28,6 +28,8 @@ mod host;
 #[cfg(test)]
 mod leftover_tests;
 #[cfg(test)]
+mod skip_tests;
+#[cfg(test)]
 mod wheel_tests;
 pub mod menus;
 pub mod movie;

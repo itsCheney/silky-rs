@@ -144,16 +144,11 @@ impl Runtime {
             }
             // The program has no code for 13.18 (called before characters
             // change) or 10.18 (the portrait handler covers 4..=14;
-            // `start.mes` calls 10.18 once). 10.4 and 10.5 mark where a skip
-            // to the next scene may stop and set it off.
+            // `start.mes` calls 10.18 once). 10.4 and 10.5 are the scene
+            // markers (see `scene_marker`).
             (crate::games::cmd::CHARACTER, 18, _) => {}
             (crate::games::cmd::PORTRAIT, 18, _) => {}
-            (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {
-                if self.play.jump_scene_skip {
-                    self.play.jump_scene_skip = false;
-                    self.play.jump_stopped = true;
-                }
-            }
+            (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {}
             // A debugging command of the start up script writes a file.
             (-1, _, _) => {}
             _ => return None,

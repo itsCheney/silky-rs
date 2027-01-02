@@ -25,10 +25,10 @@ Paths are under `crates/silky-runtime/src/`. This describes this runtime; where 
 - Differs: きまぐれテンプテーション's scripts also read a notch counter.
 
 ### Right click and Escape
-- Order in `secondary_click`: what has no way out (deduction screens), game panels, the staff roll and movies, `back()` (box, title sub menu, game screen, panel, side menu, screen), the replay question, the game's own handler, a hidden window, then the setting `right_click`.
+- Order in `secondary_click`: what has no way out (deduction screens), game panels, the staff roll and movies, `back()` (box, title sub menu, game screen, panel, side menu, screen), stopping skip, the replay question, the game's own handler, a hidden window, then the setting `right_click`.
 - The setting: hide the window (default), settings, skip, auto, load, save. It applies to a message; a selection needs the game's own handler (背徳, シンソウノイズ, the アペイリア family's mail screen).
 - `escape()` is the shorter chain: it cancels and asks, but never runs the setting.
-- Differs: extra choices (背徳 scene recording), what stops skip first, and how a replay is detected and left (H 69 in the アペイリア family, ドージン and リルカ).
+- Differs: extra choices (背徳 scene recording), whether auto is stopped first, and how a replay is detected and left (H 69 in the アペイリア family, ドージン and リルカ).
 
 ### Backlog
 - The session keeps up to 300 entries, each with the speaker, text, voice and a whole save state. Saves do not hold the log.
@@ -76,9 +76,15 @@ Expected: wheel up opens the backlog; wheel down goes on with the story, and a t
 - `f32::signum(0.0)` is 1: a sideways tilt must be dropped before taking the sign (`silky-player`).
 
 ### Skip, skip all and jump buttons
-Shared: `Session::press` (`bar::SKIP`, `SKIP_ALL`, `NEXT_CHOICE`) and `Session::tick`. Per game: `games/*/window.rs` for greying and lit looks.
-- **Where the jump stops** is decided by two separate title lists in `ui.rs`: `Layout::jumps()` (stops at unread text, passes read lines at once, sets the scene skip) and `Layout::greys_jump()` (greys the button). A game with a jump button must be considered for both. リルカ is only in the second, and ドージン in neither, so their jump does not stop at unread text. Not checked against either original.
-- **Right click or Escape while skipping:** 背徳, シンソウノイズ, なないろ and きまぐれテンプテーション stop the skip first. The other games go straight to the right-click setting (hide window by default) and leave skip on. Check the original before assuming either.
+Shared: `Session::press` (`bar::SKIP`, `SKIP_ALL`, `NEXT_CHOICE`), `Session::tick`, `Session::modes_off`, `Runtime::scene_marker`. Per game: `games/*/window.rs` for the looks.
+
+The programs share one scheme (read from each, 2027-01; 同級生 has no such button, なないろ has its own):
+- **Two kinds of skip.** Read skip is a saved setting that passes read lines. Skip all and the jump to the next scene share one flag that passes lines without the setting; the jump also turns the script's scene skip on and covers the screen with `skip.akb`.
+- **The jump** passes read lines at once and ends at an unread line, a selection, a load or a scene start (`Game.10` sub 4; 背徳 `Game.26`). A scene end (`Game.10` sub 5; 背徳 `Game.27`) stops it and skip all. A new game with this button needs nothing unless its scripts number the markers differently.
+- **The button is grey** on an unread line, during skip or the jump, over a read line in read skip, in a replay (H 69) and while H 68 is set. 背徳 also reads H 72 and leaves it on during skip all. きまぐれテンプテーション and シンソウノイズ grey their bars themselves.
+- **Right click or Escape at a message** while skipping or jumping only stops that, before a hidden window, the replay question and the setting. Auto mode is stopped the same way, except in アペイリア, カサブランカ, 言の葉 and 背徳.
+- `Layout::jumps()` covers every game but なないろ, 同級生 and シンソウノイズ (asked for by `is_shinsou`). Do not go back to lists of the games that have it: four games were missing and their jump ran through unread text.
+- Test: `skip_tests.rs` runs the jump and right click for every program without game files.
 - **Left click** stops skip and auto. In シンソウノイズ it also goes on a line during skip all.
 - **At a selection** skip turns off and comes back only with "keep skip after choices". In シンソウノイズ a mode switched on at the selection stays.
 - **Skip also drives** effects, waits and voices: some waits end on skip, some only on a click or Ctrl, animation waits on neither. A voice may stay silent for a line reached while skipping, then needs replaying where the skip stops (きまぐれテンプテーション).

@@ -118,14 +118,8 @@ impl Runtime {
                 self.play.then = Some(FollowUp::EndFlash { frames: 6, rule: 0 });
                 return Some(Ok(self.transition(4, Some(0))));
             }
-            // Scene start marker and scene end: they end a running jump of
-            // the bar's jump button.
-            (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {
-                if self.play.jump_scene_skip {
-                    self.play.jump_scene_skip = false;
-                    self.play.jump_stopped = true;
-                }
-            }
+            // Scene start marker and scene end (see `scene_marker`).
+            (crate::games::cmd::PORTRAIT, 4 | 5, 0) => {}
             // "char_swing" (time, pixels, across, slot): the character
             // swings out by the pixels (sideways if `across` is 1, else up
             // and down) over the time in frames, to the other side over

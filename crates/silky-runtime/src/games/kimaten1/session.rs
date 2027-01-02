@@ -67,7 +67,7 @@ impl Session {
         }
         // Read skip, auto read or skipping goes off first, or a hidden
         // window comes back, and nothing is asked then.
-        if self.k1_modes_off() {
+        if self.layout.is_kimaten1() && self.modes_off() {
             self.frame = None;
             return Ok(true);
         }
@@ -506,20 +506,6 @@ impl Session {
             self.ui.k1_read_wait = false;
             self.ui.skip = true;
         }
-    }
-
-    /// A right click at a message first turns off read skip, auto read or
-    /// skipping, if one is on, and does nothing else.
-    pub(crate) fn k1_modes_off(&mut self) -> bool {
-        if !self.layout.is_kimaten1() || !(self.ui.skip || self.ui.auto || self.ui.k1_read_wait) {
-            return false;
-        }
-        self.ui.k1_read_wait = false;
-        self.ui.skip = false;
-        self.ui.skip_all = false;
-        self.play.skip_to_choice = false;
-        self.ui.auto = false;
-        true
     }
 
     /// F1 (a key of the game's menu bar) turns auto read on or off, with

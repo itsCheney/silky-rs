@@ -762,9 +762,13 @@ impl Session {
             // 背徳と欲望の間で: a recording that has just ended is written
             // before anything can drop it.
             self.sync_haitoku_rec();
-            // きまぐれテンプテーション2: a scene start ended the jump.
-            if std::mem::take(&mut self.rt.play.jump_stopped) {
+            // A scene start ended the jump, or a scene end stopped it and
+            // skip all.
+            let ended = std::mem::take(&mut self.rt.play.skip_ended)
+                && (self.ui.skip_all || self.play.skip_to_choice);
+            if std::mem::take(&mut self.rt.play.jump_stopped) || ended {
                 self.ui.skip = false;
+                self.ui.skip_all = false;
                 self.play.skip_to_choice = false;
                 self.frame = None;
             }
@@ -1164,13 +1168,19 @@ impl Session {
         }
     }
 
-    /// The jump button of きまぐれテンプテーション2 and
-    /// ふゆから、くるる。 is grey while the message
-    /// is unread, while a skip or jump runs, and in a scene replay
-    /// (variable H 69). So is the one of 景の海のアペイリア.
+    /// The jump button is grey while the message is unread, while a skip or
+    /// jump runs, in a scene replay (variable H 69) and while variable H 68
+    /// forbids it.
+    /// きまぐれテンプテーション and シンソウノイズ grey it with the rest of
+    /// their bars.
     fn refresh_jump_button(&mut self) {
-        let off = self.layout.greys_jump()
-            && (!self.rt.play.read_before || self.ui.skip || self.vm.var_h(69).int() != 0);
+        // 背徳と欲望の間で leaves it on over a read line during skip all,
+        // and has a variable of its own (H 72).
+        let haitoku = self.rt.assets.game().title == silky_format::game::Title::Haitoku;
+        let skipping = self.ui.skip && !(haitoku && self.ui.skip_all);
+        let barred = [68, 69].iter().any(|&h| self.vm.var_h(h).int() != 0)
+            || haitoku && self.vm.var_h(72).int() != 0;
+        let off = self.layout.greys_jump() && (!self.rt.play.read_before || skipping || barred);
         if off != self.ui.jump_off {
             self.ui.jump_off = off;
             self.frame = None;
@@ -2237,6 +2247,10 @@ impl Session {
         if self.back()? {
             return Ok(());
         }
+        // Before the replay's question: the programs test the replay after.
+        if self.modes_off() {
+            return Ok(());
+        }
         if self.replaying() {
             return self.ask(self.replay_action());
         }
@@ -2264,9 +2278,6 @@ impl Session {
             return Ok(());
         }
         self.frame = None;
-        if self.k1_modes_off() {
-            return Ok(());
-        }
         if self.ui.window_hidden {
             self.ui.window_hidden = false;
             self.base = None;
@@ -2311,6 +2322,9 @@ impl Session {
         if self.cancel_walk() || self.back()? {
             return Ok(());
         }
+        if self.modes_off() {
+            return Ok(());
+        }
         if self.replaying() {
             return self.ask(self.replay_action());
         }
@@ -2324,6 +2338,40 @@ impl Session {
             return Ok(());
         }
         self.nanairo_cancel().map(|_| ())
+    }
+
+    /// A right click or Escape at a message while skipping or jumping stops
+    /// that and does nothing else, and in most games auto mode too. Returns
+    /// whether it did. なないろリンカネーション and シンソウノイズ have their
+    /// own handling; 同級生 Remake is not checked and keeps the right-click
+    /// setting.
+    pub(crate) fn modes_off(&mut self) -> bool {
+        use silky_format::game::Title;
+        if self.state != State::Text
+            || self.is_nanairo()
+            || self.is_shinsou()
+            || self.layout.douk.is_some()
+        {
+            return false;
+        }
+        // These leave auto mode on.
+        let keeps_auto = matches!(
+            self.rt.assets.game().title,
+            Title::Apeiria | Title::Casablanca | Title::Kotonatsu | Title::Haitoku
+        );
+        let auto = self.ui.auto && !keeps_auto;
+        if !(self.ui.skip || auto || self.ui.k1_read_wait) {
+            return false;
+        }
+        self.ui.k1_read_wait = false;
+        self.ui.skip = false;
+        self.ui.skip_all = false;
+        self.play.skip_to_choice = false;
+        if auto {
+            self.ui.auto = false;
+        }
+        self.frame = None;
+        true
     }
 
     /// なないろリンカネーション: a secondary click or Escape while the
@@ -4698,6 +4746,7 @@ impl Session {
                 }
                 bar::NEXT_CHOICE => {
                     self.ui.skip = true;
+                    self.ui.skip_all = false;
                     self.play.skip_to_choice = true;
                     self.ui.auto = false;
                     self.rt.play.jump_scene_skip = self.jump_running();
@@ -6040,7 +6089,8 @@ mod k1_wait_tests {
         assert_eq!(px(&f, 640, 360), want);
         s.tick(1).unwrap();
         assert!(s.rt.scene_skip());
-        assert!(s.rt.kimaten2_emote(&[silky_vm::Value::Int(0)], 4));
+        let title = s.rt.assets.game().title;
+        s.rt.scene_marker(title, crate::games::cmd::PORTRAIT, 4);
         assert!(s.rt.play.jump_stopped && !s.rt.scene_skip());
     }
 
