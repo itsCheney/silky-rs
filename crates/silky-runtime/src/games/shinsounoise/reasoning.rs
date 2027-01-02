@@ -2139,8 +2139,6 @@ impl ReasoningState {
         None
     }
 
-    /// Keyboard arrow-key focus navigation for Chapters 6–7 reasoning boards.
-    /// Returns the center `(x, y)` of the newly focused control when active.
     /// The rows of the question's list, as the arrow tables count them.
     fn list_len(&self, vm: &Vm) -> usize {
         let item = vm.var_g(21).int();
@@ -2211,6 +2209,8 @@ impl ReasoningState {
         .to
     }
 
+    /// Keyboard arrow-key focus navigation for Chapters 6–7 reasoning boards.
+    /// Returns the center `(x, y)` of the newly focused control when active.
     pub fn arrow(
         &self,
         vm: &Vm,

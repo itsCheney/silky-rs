@@ -980,6 +980,62 @@ mod tests {
         assert!(s.rt.scene.shinsou_narration.is_none());
     }
 
+    /// A script with a narration line shows it and logs it once, also after
+    /// a jump back to it.
+    #[test]
+    fn shinsounoise_narration_lines_show_in_a_scene() {
+        let Ok(folder) = std::env::var("SILKY_SHINSOU") else {
+            return;
+        };
+        let game = Game::open(&folder).unwrap();
+        let mut s = Session::new(
+            game,
+            Config {
+                language: Language::Japanese,
+                ..Default::default()
+            },
+            None,
+            "start.mes",
+        )
+        .unwrap();
+        // The scene's script, with the library the start loads.
+        for _ in 0..4000 {
+            if s.state == crate::State::Title {
+                break;
+            }
+            s.tick(100).unwrap();
+        }
+        let script = s.rt.assets.script("S_SCENE_E05.MES").unwrap();
+        s.vm.restart_at("S_SCENE_E05.MES", script);
+        s.ui.title = None;
+        s.play.screen = None;
+        s.state = crate::State::Busy;
+        s.run().unwrap();
+        let play = |s: &mut Session| {
+            for _ in 0..4000 {
+                if let Some((text, _)) = &s.rt.scene.shinsou_narration {
+                    return text.clone();
+                }
+                s.proceed().unwrap();
+                s.tick(1000).unwrap();
+            }
+            panic!("no narration line");
+        };
+        let line = play(&mut s);
+        for _ in 0..20 {
+            s.tick(1000).unwrap();
+        }
+        let logged = |s: &Session| s.log.iter().filter(|e| e.text == line).count();
+        assert_eq!(logged(&s), 1);
+        let at = s.log.iter().position(|e| e.text == line).unwrap();
+        s.carry_out(crate::screens::Action::Jump(at)).unwrap();
+        play(&mut s);
+        for _ in 0..20 {
+            s.tick(1000).unwrap();
+        }
+        assert_eq!(logged(&s), 1);
+    }
+
     fn session() -> Option<Session> {
         let folder = std::env::var("SILKY_SHINSOU").ok()?;
         let game = Game::open(&folder).unwrap();

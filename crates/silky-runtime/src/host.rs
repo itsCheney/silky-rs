@@ -1856,6 +1856,20 @@ impl Host for Runtime {
                     let cell = (vm.var_g(30).int(), vm.var_g(31).int());
                     self.play.pending_cell = (cell.0 > 0 && cell.1 > 0).then_some(cell);
                 }
+                // シンソウノイズ's library asks for a setting between
+                // pushing a full-screen narration line and handing it to the
+                // backlog, so the setting's call finds the line under its
+                // own arguments. Global 50 is set while such a line is up.
+                if title == Title::ShinsouNoise
+                    && class == XML
+                    && sub == 0
+                    && args.len() == 3
+                    && vm.var_h(50).int() == 1
+                {
+                    if let Some(text) = args[0].as_str() {
+                        self.play.pending_text = Some(text.to_string());
+                    }
+                }
                 if class == BACKLOG && sub == 2 {
                     if let Some(text) = args.iter().filter_map(Value::as_str).next_back() {
                         self.play.pending_text = Some(text.to_string());

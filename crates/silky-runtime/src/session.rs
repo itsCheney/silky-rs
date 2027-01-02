@@ -3908,7 +3908,19 @@ impl Session {
                 self.shinsou_save_deleted(None);
                 self.refresh_screen();
             }
-            Action::Jump(i) => {
+            Action::Jump(mut i) => {
+                // A narration line of シンソウノイズ holds the state of the
+                // message before it, which is played again from there.
+                if self.is_shinsou() {
+                    let of = |i: usize| {
+                        let e = self.log.get(i)?;
+                        serde_json::to_value(&e.state).ok()
+                    };
+                    let at = of(i);
+                    while at.is_some() && i > 0 && of(i - 1) == at {
+                        i -= 1;
+                    }
+                }
                 if let Some(e) = self.log.get(i) {
                     let state = e.state.clone();
                     self.truncate_log(i + 1);

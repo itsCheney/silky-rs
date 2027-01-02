@@ -98,7 +98,7 @@ fn loop_points(comments: &[(String, String)], len: usize) -> Option<(usize, usiz
             .and_then(|(_, v)| v.trim().parse::<usize>().ok())
     };
     let end = value("SampleEnd")?.min(len);
-    let start = value("SampleStart").unwrap_or(0);
+    let start = value("SampleStart")?;
     (start < end).then_some((start, end))
 }
 
