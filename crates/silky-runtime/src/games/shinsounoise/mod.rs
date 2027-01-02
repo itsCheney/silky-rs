@@ -129,6 +129,7 @@ pub(crate) fn voice_group_of(file: &str) -> usize {
 fn after_load(rt: &mut crate::host::Runtime, vm: &mut silky_vm::Vm) {
     // A state kept in memory (a jump back) still has its sprites.
     rt.scene.effects = Default::default();
+    rt.scene.effects.speed = rt.system.settings.effect_speed;
     rt.shinsou_load(vm);
 }
 

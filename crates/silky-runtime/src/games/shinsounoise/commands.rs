@@ -40,6 +40,9 @@ impl Runtime {
         vm: &mut Vm,
         c: &Call,
     ) -> Option<silky_vm::Result<Flow>> {
+        // The effect speed setting shortens the animations the script
+        // waits for.
+        self.scene.effects.speed = self.system.settings.effect_speed;
         match c.command {
             cmd::WINDOW => {
                 // 4 and 5 are the scene skip markers; 6 and 7 pick the

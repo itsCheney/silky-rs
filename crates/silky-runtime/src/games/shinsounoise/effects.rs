@@ -797,4 +797,37 @@ mod tests {
         assert_eq!(vm.var_b(2001), 0);
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// "Screen effect speed": fast halves the frames of an animation the
+    /// script waits for, off leaves one.
+    #[test]
+    fn the_effect_speed_shortens_the_waited_effects() {
+        let dir = std::env::temp_dir().join(format!("silky-fx-speed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("script.arc"),
+            silky_format::arc::build(&[("A.MES", b"")]),
+        )
+        .unwrap();
+        let game = silky_format::game::Game::open(&dir).unwrap();
+        let mut rt = Runtime::new(crate::Assets::new(game), crate::Config::default());
+        let mut vm = Vm::new(silky_format::mes::Profile::default());
+        let dim = Call {
+            command: 989,
+            sub: 2,
+            args: vec![Value::Int(128), Value::Int(0)],
+        };
+        let mut frames = Vec::new();
+        for speed in 0..=2 {
+            rt.system.settings.effect_speed = speed;
+            rt.scene.effects = Default::default();
+            rt.play.shinsou_fx.dim_alpha = 0;
+            assert!(rt.shinsounoise_game(&mut vm, &dim).is_some());
+            frames.push(
+                rt.scene.effects.blocking_ms().unwrap() / crate::games::apeiria::anim::TICK_MS - 1,
+            );
+        }
+        assert_eq!(frames, [32, 16, 1]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
