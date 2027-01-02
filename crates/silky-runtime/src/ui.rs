@@ -219,6 +219,10 @@ pub struct Ui {
     pub shinsou_sheet: i32,
     /// シンソウノイズ: the message window's bar of buttons is folded away.
     pub shinsou_bar_closed: bool,
+    /// シンソウノイズ's window is the one up, and whether a scene replay
+    /// runs.
+    pub shinsou_window: bool,
+    pub shinsou_replay: bool,
     /// Animation clock in milliseconds.
     pub clock: u64,
     /// Whether there are saves to load (enables Continue and Load).
@@ -431,6 +435,9 @@ impl Ui {
             Button::Bar(a) if crate::games::kanoseka::window::skip_greys(self, a) => false,
             Button::Bar(bar::BACKLOG) if self.window.on => self.has_log,
             Button::Title(t) if self.locked_titles.contains(&t) => false,
+            Button::Bar(a) if self.shinsou_window => {
+                crate::games::shinsounoise::window::enabled(self, a)
+            }
             Button::Bar(a) if self.k1_bar.is_some() => self
                 .k1_bar
                 .as_ref()
@@ -2617,7 +2624,8 @@ impl Layout {
         // screen with one picture (`skip.akb`); plain skipping does not.
         // The latter two and ふゆから、くるる。 keep it up between messages too, for the whole
         // jump.
-        let jump_picture = (self.doujin.is_some() && text_shown) || self.jumps();
+        let jump_picture =
+            (self.doujin.is_some() && text_shown) || self.jumps() || ui.shinsou_window;
         if let (Some(n), true, None) = (&self.nanairo, ui.nanairo.scene_skip, ui.title) {
             return n.draw_skip(canvas, assets);
         }

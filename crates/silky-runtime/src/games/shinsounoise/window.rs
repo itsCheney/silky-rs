@@ -27,6 +27,7 @@ use std::sync::Arc;
 use silky_format::akb::Image;
 
 use crate::canvas::Canvas;
+use crate::games::apeiria::keys::Arrow;
 use crate::text::TextRenderer;
 use crate::ui::{bar, bar_active, Button, Ui};
 
@@ -193,6 +194,53 @@ pub fn on_window(ui: &Ui, x: i32, y: i32) -> bool {
         && hit(ui, x, y).is_none()
 }
 
+/// Whether a bar button takes a press now.
+pub fn enabled(ui: &Ui, id: i32) -> bool {
+    // A running skip greys these.
+    if ui.skip && ui.skip_all {
+        if matches!(
+            id,
+            bar::MENU | bar::SKIP | bar::AUTO | bar::NEXT_CHOICE | bar::LOOP_VOICE
+        ) {
+            return false;
+        }
+    } else if ui.skip && matches!(id, bar::SKIP_ALL | bar::AUTO) {
+        return false;
+    }
+    match id {
+        bar::BACKLOG => ui.has_log,
+        bar::NEXT_CHOICE => !ui.jump_off,
+        bar::SAVE | bar::QUICK_SAVE => !ui.shinsou_replay,
+        bar::LOAD => ui.has_saves && !ui.shinsou_replay,
+        bar::QUICK_LOAD => ui.has_quick && !ui.shinsou_replay,
+        _ => true,
+    }
+}
+
+/// The pointer's next place along the bar for a left or right arrow.
+pub(crate) fn arrow_to(ui: &Ui, x: i32, y: i32, key: Arrow) -> (i32, i32) {
+    let centre = |i: usize| {
+        let left = BAR_X0 - BAR_PITCH * i as i32;
+        (left + BAR_W as i32 / 2, BAR_Y + BAR_H as i32 / 2)
+    };
+    let n = if ui.shinsou_bar_closed {
+        1
+    } else {
+        BAR_IDS.len()
+    };
+    let from = (0..n).find(|&i| {
+        let (cx, _) = centre(i);
+        (x - cx).abs() <= BAR_W as i32 / 2 && (BAR_Y..BAR_Y + BAR_H as i32).contains(&y)
+    });
+    // The first button is the rightmost.
+    let to = match (from, key) {
+        (None, _) => 0,
+        (Some(i), Arrow::Left) => (i + 1) % n,
+        (Some(i), _) => (i + n - 1) % n,
+    };
+    centre(to)
+}
+
 /// The button under the pointer, with the bar folded or not.
 pub fn hit(ui: &Ui, x: i32, y: i32) -> Option<Button> {
     let close_y = CLOSE_Y + ui.window.shift;
@@ -239,8 +287,7 @@ pub fn draw_bar(canvas: &mut Canvas, parts: &Arc<Image>, ui: &Ui, help: Option<&
         }
         let b = Button::Bar(id);
         let active = bar_active(ui, id);
-        let grey = ui.skip && !active && !matches!(id, bar::MENU | bar::HIDE);
-        let state = ui.state(b, ui.enabled(b) && !grey, active) as u32;
+        let state = ui.state(b, ui.enabled(b), active) as u32;
         let sx = BAR_SX0 - BAR_SX_PITCH * i as u32;
         let sy = BAR_SY0 + BAR_SY_PITCH * state;
         let left = BAR_X0 - BAR_PITCH * i as i32;

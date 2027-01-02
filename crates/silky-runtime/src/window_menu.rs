@@ -1,6 +1,6 @@
 //! The window menu, its keys and the window's close box, as the programs
-//! of なないろリンカネーション and the two きまぐれテンプテーション games
-//! have them.
+//! of なないろリンカネーション, the two きまぐれテンプテーション games and
+//! シンソウノイズ have them.
 //!
 //! The menu is the program's menu resource 105 (see
 //! [`crate::games::nanairo::program`]): the quit and title commands, the
@@ -131,12 +131,13 @@ pub fn checkable(id: u16) -> bool {
     )
 }
 
-/// The program of a きまぐれテンプテーション game, whose menu and keys are
-/// read from it.
+/// The program of a きまぐれテンプテーション game or of シンソウノイズ, whose
+/// menu and keys are read from it.
 pub(crate) fn kimaten_program(game: &silky_format::game::Game) -> Option<Program> {
     let name = match game.title {
         Title::Kimaten1 => "kimaten.exe",
         Title::Kimaten2 => "kimaten2.exe",
+        Title::ShinsouNoise => "shinsounoise.exe",
         _ => return None,
     };
     Some(Program::of_file(game, name))
@@ -167,6 +168,7 @@ impl Session {
             .map(|p| match (&p.title, self.rt.assets.game().title) {
                 (None, Title::Kimaten1) => "きまぐれテンプテーション".to_string(),
                 (None, Title::Kimaten2) => "きまぐれテンプテーション2".to_string(),
+                (None, Title::ShinsouNoise) => "シンソウノイズ～受信探偵の事件簿～".to_string(),
                 _ => p.window_title(),
             })
     }
@@ -196,7 +198,7 @@ impl Session {
         if self.layout.is_kimaten1() {
             (self.ui.skip && !self.ui.skip_all && !self.play.skip_to_choice) || self.ui.k1_read_wait
         } else {
-            self.ui.skip
+            self.ui.skip && !(self.is_shinsou() && self.ui.skip_all)
         }
     }
 
@@ -206,10 +208,15 @@ impl Session {
         let g = self.vm.var_g(MENU_VAR).int();
         let m = &self.window_menu_state;
         let nanairo = self.is_nanairo();
+        // シンソウノイズ has no bits for the two commands: they wait for a
+        // game to be running.
+        let shinsou = self.is_shinsou();
+        let running = matches!(self.state, State::Text | State::Choice);
         let (enabled, checked) = match id {
             QUIT => (!self.window_box_up(), false),
             // The kimaten programs clear the two bits while they ask, and
             // the settings bit while a system screen is open.
+            TITLE if shinsou => (running && !self.window_box_up(), false),
             TITLE => (g & 4 != 0 && (nanairo || !self.window_box_up()), false),
             MINIMISE => (true, m.display == Display::Minimised),
             FULL_SCREEN => (true, m.display == Display::FullScreen),
@@ -218,6 +225,10 @@ impl Session {
             SKIP => (true, self.read_skip_on()),
             AUTO => (true, self.ui.auto),
             FIXED_WINDOW => (nanairo, self.rt.system.settings.fixed_window),
+            SETTINGS if shinsou => (
+                running && !self.window_box_up() && self.play.screen.is_none(),
+                false,
+            ),
             SETTINGS => (
                 g & 8 != 0 && (nanairo || !self.window_box_up() && self.play.screen.is_none()),
                 false,
@@ -262,7 +273,8 @@ impl Session {
             }
             SKIP => {
                 // The skip of read text, as the window button.
-                self.ui.skip = !self.ui.skip;
+                self.ui.skip = !self.read_skip_on();
+                self.ui.skip_all = false;
                 self.ui.nanairo.right_skip = false;
             }
             AUTO if self.layout.is_kimaten1() => {
@@ -302,7 +314,7 @@ impl Session {
     /// (`/Screen/Status`; only full screen counts there, so a window left
     /// minimised starts windowed).
     pub(crate) fn keep_full_screen(&mut self) {
-        if !self.is_kimaten() {
+        if !(self.is_kimaten() || self.is_shinsou()) {
             return;
         }
         let full = self.window_menu_state.display == Display::FullScreen;
@@ -316,7 +328,7 @@ impl Session {
     /// The settings were read: a きまぐれテンプテーション window goes full
     /// screen if it was so when it last changed.
     pub(crate) fn kimaten_display_start(&mut self) {
-        if !self.is_kimaten() {
+        if !(self.is_kimaten() || self.is_shinsou()) {
             return;
         }
         self.window_menu_state.requests.clear();

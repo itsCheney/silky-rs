@@ -156,6 +156,9 @@ pub(crate) struct InPlay {
     /// `k1_restart_line`).
     pub(crate) line_skipped_to: bool,
     pub(crate) skip_to_choice: bool,
+    /// シンソウノイズ: the phone or board under a screen its secondary click
+    /// opened.
+    pub(crate) shinsou_under: Option<Box<Screen>>,
     /// The player clicked while the message was still appearing.
     pub(crate) reveal_all: bool,
     /// Characters of the message drawn; `None` for all.
@@ -359,6 +362,9 @@ impl Session {
         self.rt.system_changed = false;
         self.k1_saves_set();
         self.shinsou_sync_saves();
+        if self.is_shinsou() {
+            self.kimaten_display_start();
+        }
         self.kanoseka_window_sync();
         self.shinsou_window_sync();
         self.haitoku_window_sync();
@@ -677,6 +683,7 @@ impl Session {
             ..Ui::default()
         };
         self.shinsou_sync_saves();
+        self.shinsou_ui_sync();
         // New notices are timed from now, not from 0.
         self.rt.play.k1_notices.advance(self.ui.clock);
         self.k1_take_kept();
@@ -1815,6 +1822,16 @@ impl Session {
 
     /// Primary button released at (x, y): a click.
     pub fn pointer_up(&mut self, x: i32, y: i32) -> Result<()> {
+        // シンソウノイズ: a click brings the hidden window back over a
+        // selection too.
+        if self.shinsou_choosing() && self.play.screen.is_none() && self.ui.window_hidden {
+            self.ui.window_hidden = false;
+            self.press_done = false;
+            self.ui.pressed = None;
+            self.base = None;
+            self.frame = None;
+            return Ok(());
+        }
         if self.nanairo_pointer_up(x, y)? {
             self.press_done = false;
             self.ui.pressed = None;
@@ -2028,6 +2045,10 @@ impl Session {
                 }
                 if self.ui.auto && !self.ui.skip && self.kanoseka_click_keeps_auto() {
                     self.advance()
+                } else if self.is_shinsou() && self.ui.skip && self.ui.skip_all {
+                    self.ui.skip = false;
+                    self.ui.skip_all = false;
+                    self.advance()
                 } else if self.ui.auto || self.ui.skip {
                     self.ui.auto = false;
                     self.ui.skip = false;
@@ -2116,8 +2137,8 @@ impl Session {
         if self.nanairo_cancel()? {
             return Ok(());
         }
-        if self.shinsou_choosing() {
-            return self.shinsou_choice_secondary();
+        if self.shinsou_message_up() {
+            return self.shinsou_message_secondary();
         }
         if self.state != State::Text {
             return Ok(());
@@ -2148,7 +2169,7 @@ impl Session {
     /// Escape: ends the walk on the map, closes what is up, or on the
     /// mail forward screen does what a secondary click does.
     pub fn escape(&mut self) -> Result<()> {
-        if self.notebook_active() {
+        if self.notebook_active() || self.shinsou_message_up() {
             return self.secondary_click();
         }
         if self.search_select_active() || self.fill_blank_active() || self.case_allocation_active()
@@ -2200,7 +2221,7 @@ impl Session {
     /// Keypad 0: a cancel on a dialog or notice of 同級生 Remake, as
     /// Escape and Delete are; nothing else.
     pub fn numpad0(&mut self) -> Result<()> {
-        if self.shinsou_cancel_key_up() {
+        if self.shinsou_cancel_key_up() || self.shinsou_message_up() {
             return self.secondary_click();
         }
         // Butterfly Seeker's tutorial: a cancel key, as Escape is.
@@ -2263,6 +2284,9 @@ impl Session {
             }
             self.frame = None;
             return Ok(());
+        }
+        if self.shinsou_message_up() {
+            return self.shinsou_message_enter();
         }
         if let Some(done) = self.game_screen_enter() {
             return done;
@@ -2404,7 +2428,7 @@ impl Session {
     }
 
     pub fn delete_key(&mut self) -> Result<()> {
-        if self.shinsou_cancel_key_up() {
+        if self.shinsou_cancel_key_up() || self.shinsou_message_up() {
             return self.secondary_click();
         }
         // Butterfly Seeker's tutorial: a cancel key, as Escape is.
@@ -2446,6 +2470,9 @@ impl Session {
     /// Backspace: on 同級生 Remake's room and place screens with their
     /// buttons up, opens the backlog as the menu's backlog button does.
     pub fn backspace_key(&mut self) -> Result<()> {
+        if self.shinsou_backspace()? {
+            return Ok(());
+        }
         if self.nanairo_backspace() {
             return Ok(());
         }
@@ -2481,6 +2508,9 @@ impl Session {
     /// scene list) and its text waits, so a secondary click, Escape or Delete
     /// asks about going back to the list.
     fn replaying(&self) -> bool {
+        if self.shinsou_message_up() {
+            return self.shinsou_replay();
+        }
         let title = self.rt.assets.game().title;
         (title.is_apeiria()
             || title == silky_format::game::Title::Doujin
@@ -2506,6 +2536,9 @@ impl Session {
     /// リルカは幾重に夜を彩る restarts `omake.mes` directly (as its replay
     /// exit dialog does) while preserving the scene page.
     pub(crate) fn leave_replay(&mut self) -> Result<()> {
+        if self.shinsou_leave_replay()? {
+            return Ok(());
+        }
         if self.state != State::Text {
             return Ok(());
         }
@@ -2971,6 +3004,9 @@ impl Session {
         if let Some(to) = self.kano_title_arrow(key) {
             return Ok(to);
         }
+        if self.shinsou_message_up() {
+            return Ok(self.shinsou_message_arrow(key));
+        }
         if let Some(to) = self.shinsou_system_arrow(key) {
             return Ok(to);
         }
@@ -3090,6 +3126,7 @@ impl Session {
             return Ok(());
         }
         let d = if up { -1 } else { 1 };
+        let (choosing, shinsou) = (self.shinsou_choosing(), self.is_shinsou());
         match &mut self.play.screen {
             Some(Screen::SaveLoad(s)) => s.scroll_by(d),
             Some(Screen::Settings(s)) => {
@@ -3185,12 +3222,12 @@ impl Session {
                     b.scroll_by(d, self.log.len());
                 }
             }
-            None if up && self.state == State::Text => {
+            None if up && (self.state == State::Text || choosing) => {
                 self.room_system(room::Sys::Backlog);
                 return Ok(());
             }
             // きまぐれテンプテーション2 and リルカは幾重に夜を彩る: down goes on like a click.
-            None if (self.layout.is_kimaten2() || self.menus.is_riruka())
+            None if (self.layout.is_kimaten2() || self.menus.is_riruka() || shinsou)
                 && self.state == State::Text =>
             {
                 return self.proceed();
@@ -4138,6 +4175,10 @@ impl Session {
     /// The space bar: as [`Session::proceed`], but for なないろリンカネーション,
     /// where it does nothing.
     pub fn space(&mut self) -> Result<()> {
+        // Space is not bound at シンソウノイズ's message window.
+        if self.shinsou_message_up() {
+            return Ok(());
+        }
         if self.nanairo_space() {
             return Ok(());
         }
@@ -4462,6 +4503,7 @@ impl Session {
                 if self.rt.assets.game().title == silky_format::game::Title::ShinsouNoise =>
             {
                 self.ui.shinsou_bar_closed = !self.ui.shinsou_bar_closed;
+                self.shinsou_keep_bar();
             }
             Button::Bar(bar::MENU) => self.toggle_side_menu(),
             Button::Bar(bar::RING) if self.kanoseka_toggle_row() => {}
@@ -4495,7 +4537,10 @@ impl Session {
                     self.play.skip_to_choice = false;
                     self.ui.auto = false;
                 }
-                bar::LOOP_VOICE => self.ui.loop_voice = !self.ui.loop_voice,
+                bar::LOOP_VOICE => {
+                    self.ui.loop_voice = !self.ui.loop_voice;
+                    self.shinsou_keep_bar();
+                }
                 bar::NEXT_CHOICE => {
                     self.ui.skip = true;
                     self.play.skip_to_choice = true;
@@ -4587,7 +4632,7 @@ impl Session {
     /// きまぐれテンプテーション2 is on, which the original's script sees as
     /// the scene skip setting.
     fn jump_running(&self) -> bool {
-        self.layout.jumps() && self.ui.skip && self.play.skip_to_choice
+        (self.layout.jumps() || self.is_shinsou()) && self.ui.skip && self.play.skip_to_choice
     }
 
     pub fn tick(&mut self, ms: u64) -> Result<bool> {
@@ -4596,6 +4641,9 @@ impl Session {
         self.rt.play.jump_scene_skip = self.jump_running();
         if self.layout.greys_jump() {
             self.refresh_jump_button();
+        }
+        if self.is_shinsou() {
+            self.shinsou_refresh_bar();
         }
         let voice = self.rt.voice_playing();
         if voice != self.ui.voice {
@@ -5107,7 +5155,7 @@ impl Session {
         // both きまぐれテンプテーション and ふゆから、くるる。 (to the next
         // unread text or selection), else as the settings say.
         let stops_at_unread = if self.play.skip_to_choice {
-            self.layout.jumps()
+            self.layout.jumps() || self.is_shinsou()
         } else {
             !self.ui.skip_all && (st.skip_read_only || self.layout.is_kimaten1())
         };
@@ -5130,7 +5178,7 @@ impl Session {
             // The jump of both きまぐれテンプテーション shows no read
             // message: it goes on at once (the skip picture covers the
             // screen).
-            let jump = self.layout.jumps() && self.play.skip_to_choice;
+            let jump = (self.layout.jumps() || self.is_shinsou()) && self.play.skip_to_choice;
             let due = if self.ui.skip && jump {
                 Some(0)
             } else if self.ui.skip || self.nanairo_forced() || self.ctrl_skips() {

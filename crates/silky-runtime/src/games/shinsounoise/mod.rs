@@ -6,6 +6,7 @@ pub mod commands;
 pub mod config;
 pub mod effects;
 pub mod eyecatch;
+mod keys;
 pub mod letter;
 pub mod logo;
 pub mod omake;

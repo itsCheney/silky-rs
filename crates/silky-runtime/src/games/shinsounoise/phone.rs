@@ -193,10 +193,6 @@ impl Session {
         self.run()
     }
 
-    pub(crate) fn cancel_shinsou_phone(&mut self) -> crate::Result<()> {
-        self.finish_shinsou_phone(0)
-    }
-
     pub(crate) fn tick_shinsou_phone(&mut self) {
         let want = match &self.play.screen {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) => {
@@ -220,7 +216,9 @@ impl Session {
         if let Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(s)))) =
             &self.play.screen
         {
-            draw_panel(&mut canvas, &mut self.rt.assets, s, &self.ui)?;
+            if !self.ui.window_hidden {
+                draw_panel(&mut canvas, &mut self.rt.assets, s, &self.ui)?;
+            }
         }
         if !self.ui.window_hidden {
             self.renderer.draw_shinsou_window(

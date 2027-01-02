@@ -570,6 +570,8 @@ fn the_backlog_reaches_seventy_two_messages_and_opens_at_a_choice() {
 fn a_selection_of_ten_pages_and_keeps_the_backlog() {
     let (mut s, dir) = in_game("choice");
     logged(&mut s, 1);
+    // The button bar learns of the log on the next tick.
+    s.tick(1).unwrap();
     s.state = State::Choice;
     s.ui.choices = (0..10).map(|i| format!("{i}")).collect();
     s.ui.choice_status = Vec::new();
@@ -599,5 +601,78 @@ fn a_selection_of_ten_pages_and_keeps_the_backlog() {
     s.secondary_click().unwrap();
     assert!(!s.ui.window_hidden);
     assert_eq!(s.state, State::Choice);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_keys_of_the_message_window() {
+    let (mut s, dir) = in_game("keys");
+    logged(&mut s, 2);
+    s.tick(1).unwrap();
+    s.space().unwrap();
+    assert_eq!(s.state, State::Text);
+    s.escape().unwrap();
+    assert!(s.ui.window_hidden);
+    s.enter().unwrap();
+    assert!(!s.ui.window_hidden);
+    s.delete_key().unwrap();
+    assert!(s.ui.window_hidden);
+    s.numpad0().unwrap();
+    assert!(!s.ui.window_hidden);
+    s.backspace_key().unwrap();
+    settle(&mut s);
+    assert!(backlog(&s).is_some());
+    s.backspace_key().unwrap();
+    settle(&mut s);
+    assert!(backlog(&s).is_none());
+    // A secondary click only stops a running skip.
+    s.ui.skip = true;
+    s.secondary_click().unwrap();
+    assert!(!s.ui.skip && !s.ui.window_hidden);
+    // Skip all greys the other modes, skip read the skip all button.
+    (s.ui.skip, s.ui.skip_all) = (true, true);
+    assert!(!s.ui.enabled(Button::Bar(bar::SKIP)));
+    assert!(!s.ui.enabled(Button::Bar(bar::AUTO)));
+    s.ui.skip_all = false;
+    assert!(!s.ui.enabled(Button::Bar(bar::SKIP_ALL)));
+    assert!(s.ui.enabled(Button::Bar(bar::SKIP)));
+    s.ui.skip = false;
+    // The arrows walk along the bar.
+    let first = s.arrow(Arrow::Left).unwrap().unwrap();
+    let next = s.arrow(Arrow::Left).unwrap().unwrap();
+    assert_eq!((first.0, next.0), (972, 912));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_replay_greys_saving_and_asks_before_leaving() {
+    let (mut s, dir) = in_game("replay");
+    logged(&mut s, 1);
+    s.vm.set_h(crate::games::apeiria::REPLAY_VAR, 1);
+    s.tick(1).unwrap();
+    for b in [
+        bar::SAVE,
+        bar::LOAD,
+        bar::QUICK_SAVE,
+        bar::QUICK_LOAD,
+        bar::NEXT_CHOICE,
+    ] {
+        assert!(!s.ui.enabled(Button::Bar(b)), "{b}");
+    }
+    s.escape().unwrap();
+    assert!(s.play.dialog.is_some() && !s.ui.window_hidden);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_folded_bar_and_the_voice_loop_are_kept() {
+    let (mut s, dir) = in_game("kept");
+    s.press(Button::Bar(bar::MENU)).unwrap();
+    s.press(Button::Bar(bar::LOOP_VOICE)).unwrap();
+    assert!(!s.rt.system.settings.bar_open && s.rt.system.settings.voice_loop);
+    s.ui.shinsou_bar_closed = false;
+    s.ui.loop_voice = false;
+    s.shinsou_ui_sync();
+    assert!(s.ui.shinsou_bar_closed && s.ui.loop_voice);
     let _ = std::fs::remove_dir_all(&dir);
 }

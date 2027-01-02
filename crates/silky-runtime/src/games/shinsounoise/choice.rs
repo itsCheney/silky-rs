@@ -107,6 +107,14 @@ pub fn bars(count: usize, page: usize) -> Vec<(Hit, i32)> {
     out
 }
 
+/// The middle of each bar of a page, for the arrow keys.
+pub(crate) fn centres(count: usize, page: usize) -> Vec<i32> {
+    bars(count, page)
+        .into_iter()
+        .map(|(h, top)| top + h.height() / 2)
+        .collect()
+}
+
 pub fn hit(count: usize, page: usize, x: i32, y: i32) -> Option<Hit> {
     if !(LEFT..LEFT + WIDTH).contains(&x) {
         return None;

@@ -13,7 +13,7 @@ use crate::screens::{Mode, Screen};
 use crate::session::{Session, State};
 use crate::system::Settings;
 use crate::ui::title::{BACK, EXTRAS};
-use crate::ui::{bar, Button};
+use crate::ui::Button;
 use crate::Result;
 
 impl Session {
@@ -119,6 +119,7 @@ impl Session {
         });
         self.ui.window.shift = shift;
         self.renderer.kanoseka_shift = shift;
+        self.shinsou_ui_sync();
     }
 
     /// Starts dragging the message window when it is not fixed.
@@ -322,37 +323,6 @@ impl Session {
 }
 
 impl Session {
-    /// The selection is up.
-    pub(crate) fn shinsou_choosing(&self) -> bool {
-        self.is_shinsou() && self.state == State::Choice && !self.ui.choices.is_empty()
-    }
-
-    /// A secondary click at a selection does what it does at a message.
-    pub(crate) fn shinsou_choice_secondary(&mut self) -> Result<()> {
-        use crate::system::RightClick;
-        self.frame = None;
-        if std::mem::take(&mut self.ui.window_hidden) {
-            self.base = None;
-            return Ok(());
-        }
-        match self.rt.system.settings.right_click {
-            RightClick::HideWindow => {
-                self.ui.window_hidden = true;
-                self.ui.hover = None;
-                self.base = None;
-            }
-            RightClick::Auto => self.press(Button::Bar(bar::AUTO))?,
-            RightClick::Skip => self.press(Button::Bar(bar::SKIP))?,
-            // A screen that cannot come up gives way to the settings.
-            RightClick::Load if self.ui.has_saves => self.open_save_load(Mode::Load),
-            RightClick::Save if self.can_save_here() && self.saves.is_some() => {
-                self.open_save_load(Mode::Save)
-            }
-            RightClick::Settings | RightClick::Load | RightClick::Save => self.open_settings(),
-        }
-        Ok(())
-    }
-
     /// An option was picked.
     pub(crate) fn shinsou_choice_sound(&mut self) {
         // A game folder without its sounds stays silent.
@@ -532,7 +502,7 @@ impl Session {
                 self.cancel_shinsou_omake()?;
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Phone(_)))) => {
-                self.cancel_shinsou_phone()?;
+                self.shinsou_phone_secondary()?;
             }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Logo(_)))) => {
                 self.close_shinsou_logo()?;
@@ -546,7 +516,9 @@ impl Session {
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::KeyHit(_)))) => {
                 self.close_shinsou_key_hit()?;
             }
-            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {}
+            Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Reasoning))) => {
+                self.shinsou_board_secondary()?;
+            }
             Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::SaveLoad(_)))) => {
                 self.shinsou_save_cancel();
             }
@@ -646,6 +618,7 @@ impl Session {
     }
 
     pub(crate) fn shinsou_screen_tick(&mut self) -> Result<()> {
+        self.shinsou_uncover();
         let changed = match (&mut self.play.screen, &self.ui, &self.rt.system.settings) {
             (Some(Screen::Game(GameScreen::ShinsouNoise(ShinsouScreen::Config(s)))), ui, st) => {
                 s.tick(ui.clock, st, ui)
@@ -758,6 +731,7 @@ mod tests {
     use crate::games::shinsounoise::Screen as ShinsouScreen;
     use crate::games::GameScreen;
     use crate::save::Saves;
+    use crate::ui::bar;
     use crate::ui::title;
     use crate::{Config, Language};
 
